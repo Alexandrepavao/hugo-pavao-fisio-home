@@ -92,8 +92,8 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
     <Switcher compact={compact} onNavigate={onNavigate} />
     {isManagerLike && hasRole("physio") && (   /* gestão que também atende como fisioterapeuta: atalho sempre visível, em qualquer aplicativo */
       <div className="hp-sb-back">
-        <Link to="/fisio" className="hp-sb-link" onClick={onNavigate} title={compact ? "Alterar para a área de fisio" : undefined} aria-label="Alterar para a área de fisio" data-testid="go-fisio"
-          style={{ background: "color-mix(in srgb, var(--app-accent, #1d4ed8) 12%, transparent)", fontWeight: 600 }}><Stethoscope aria-hidden /><span className="hp-sb-text">Alterar para a área de fisio</span></Link>
+        <Link to="/fisio" className="hp-sb-link" onClick={onNavigate} title="Alterar para a área de fisio" aria-label="Ir para a Área fisio" data-testid="go-fisio"
+          style={{ background: "color-mix(in srgb, var(--app-accent, #1d4ed8) 12%, transparent)", fontWeight: 600 }}><Stethoscope aria-hidden /><span className="hp-sb-text">Área fisio</span></Link>
       </div>
     )}
     {!isHub && (
