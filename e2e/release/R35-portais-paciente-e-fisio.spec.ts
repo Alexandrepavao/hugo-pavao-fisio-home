@@ -39,7 +39,7 @@ test.describe.serial("@release Portais do paciente e do fisio", () => {
     await uiLogin(page, QA.fisio, PASS); await expect(page).toHaveURL(/\/fisio$/, { timeout: 40_000 });
     await expect(page.getByTestId("physio-home")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Pacientes ativos")).toBeVisible();
-    for (const [name, url, heading] of [["Agenda", /\/fisio\/agenda$/, /Agenda/], ["Meu dia", /\/fisio\/dia$/, /Meu dia/], ["Desempenho", /\/fisio\/desempenho$/, /Meu resumo/]] as const) {
+    for (const [name, url, heading] of [["Agenda", /\/fisio\/agenda$/, /Agenda/], ["Meu dia", /\/fisio\/dia$/, /Meu dia/], ["Desempenho", /\/fisio\/desempenho$/, /Desempenho/]] as const) {
       await page.getByRole("complementary", { name: "Menu Portal do fisioterapeuta" }).getByRole("link", { name }).click(); await expect(page).toHaveURL(url);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible({ timeout: 30_000 });
     }

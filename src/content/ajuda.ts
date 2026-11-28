@@ -7,10 +7,10 @@ export type TourTarget = "banner" | "acoes" | "filtros" | "abas" | "cartoes" | "
 export const TARGET_SELECTOR: Record<TourTarget, string> = {
   banner: '[data-testid="page-banner"]',
   acoes: '[data-testid="page-toolbar"], [data-tour="acoes"]',
-  filtros: '[data-testid="period-filter"], [data-tour="filtros"]',
+  filtros: '[data-testid="period-filter"], [data-tour="filtros"], main .fx-filters',
   abas: 'main [role="tablist"]',
-  cartoes: "main .hp-kpi-grid",
-  graficos: "main .recharts-wrapper",
+  cartoes: "main .hp-kpi-grid, main .fx-kpis",
+  graficos: "main .recharts-wrapper, main .fx-chart",
   tabela: "main table",
   conteudo: "#conteudo",
 };
@@ -36,6 +36,8 @@ const FILTERS: [TourTarget, string, string] = ["filtros", "Filtros", "Escolha o 
 /** Chave da tela: caminho + parâmetro que a distingue (aba/tipo/seção), a mesma regra do menu lateral. */
 export const helpKeyFor = (pathname: string, search: string): string => {
   const sp = new URLSearchParams(search);
+  if (pathname === "/fisio/pacientes" && sp.get("pessoa")) return "/fisio/pacientes?pessoa";
+  if (pathname.startsWith("/apresentacao/avaliacao/")) return "/apresentacao/avaliacao";
   if (pathname === "/admin/adm/pendencias") return `${pathname}?aba=${["pendencias", "documentos", "contratos", "contatos", "requisitos"].includes(sp.get("aba") ?? "") ? sp.get("aba") : "pendencias"}`;
   if (pathname === "/admin/adm/diretorio") return sp.get("tipo") === "pj" ? `${pathname}?tipo=pj` : pathname;
   if (pathname === "/admin/configuracoes") return sp.get("secao") === "org" || sp.get("secao") === "operacao" ? `${pathname}?secao=${sp.get("secao")}` : pathname;
@@ -170,7 +172,52 @@ const MODULOS: Record<string, HelpEntry> = {
   "/admin/conta": m("Configurações da conta", "Seus dados de acesso e preferências.", "Atualizar seus dados.", "—", [], ["conteudo"]),
 };
 
-export const HELP: Record<string, HelpEntry> = { ...HELP_BASE, ...MODULOS };
+
+/** Portal do Fisioterapeuta (um tutorial por área). Textos conferidos nas telas reais; o tour só destaca elementos e nunca executa, publica ou envia nada. */
+const FISIO: Record<string, HelpEntry> = {
+  "/fisio": e("Início", "Painel de trabalho do dia: quem atender agora, o que registrar e quem precisa da sua atenção.", "Começar o dia sabendo a próxima ação.",
+    ["Veja o próximo atendimento no destaque azul e use o botão principal.", "Leia os quatro números: hoje, ainda a realizar, pacientes ativos e pendências.", "Abra os pacientes em atenção e registre as evoluções pendentes."],
+    [["banner", "Onde você está", "A saudação, a data e o fuso (Brasília) ficam no topo."], ["cartoes", "Seus quatro números", "Clique num cartão para abrir os registros que o compõem; o ícone “i” mostra fórmula, fonte e período. Sem base, aparece “—”, nunca um zero inventado."], ["conteudo", "Agenda, atenção e registros", "Um cartão por paciente em atenção (com os motivos juntos) e a lista de atendimentos realizados sem registro. Depois do atendimento, a próxima área é Pacientes › Evolução."]],
+    { numeros: ["Pendências = atendimentos realizados (14 dias) sem registro + pacientes seus com algum alerta.", "Pacientes ativos não inclui os pendentes de pagamento."], relacionadas: [{ rotulo: "Pacientes", para: "/fisio/pacientes" }, { rotulo: "Agenda", para: "/fisio/agenda" }] }),
+  "/fisio/pacientes": e("Pacientes", "Sua carteira: busque, filtre por situação e abra a ficha.", "Encontrar um paciente e abrir a ficha.",
+    ["Busque pelo nome (sem acento).", "Filtre por Ativos, Pendentes de pagamento, Sem retorno marcado ou Plano perto do fim.", "Abra o cartão do paciente."],
+    [["filtros", "Busca e filtros", "Os números ao lado de cada filtro são do recorte atual. Os filtros ficam na URL: você pode voltar para a mesma lista."], ["conteudo", "Cartões de paciente", "Estado, último e próximo atendimento e o andamento do plano de sessões. Homônimos mostram a unidade e o ano de nascimento."]],
+    { numeros: ["Pendente = avaliação feita, aguardando a 1ª parcela quitada. “Venda feita” não ativa o paciente."], relacionadas: [{ rotulo: "Início", para: "/fisio" }] }),
+  "/fisio/pacientes?pessoa": e("Ficha do paciente", "Uma ficha única, com resumo e seções: Avaliação, Evolução, Plano e exercícios, Agenda, Apresentação e documentos.", "Ver o que importa agora e registrar o atendimento.",
+    ["Leia o cabeçalho: estado, objetivo e próximo atendimento.", "Abra “Avaliação e apresentação” para a avaliação guiada.", "Registre a evolução na seção Evolução."],
+    [["abas", "Seções da ficha", "Cada seção abre os formulários que você já usava. O Resumo mostra o essencial sem abrir tudo."], ["cartoes", "Resumo", "Plano de sessões, último e próximo atendimento e última dor registrada. Ausência de registro não é dor zero."], ["conteudo", "Atenção e registros pendentes", "Mostram o motivo e levam para a ação concreta."]],
+    { relacionadas: [{ rotulo: "Pacientes", para: "/fisio/pacientes" }, { rotulo: "Agenda", para: "/fisio/agenda" }] }),
+  "/apresentacao/avaliacao": e("Avaliação guiada", "Etapas: dados, avaliação, evidências, apresentação, publicação e PDF. O salvamento é automático e o estado aparece no topo.", "Concluir a avaliação e preparar a apresentação ao paciente.",
+    ["Siga as etapas na ordem; as marcações mostram o que falta.", "Confirme que aparece “Salvo” antes de sair.", "Publicar, convidar e confirmar pagamento são ações separadas."],
+    [["abas", "Etapas", "A etapa atual e o progresso ficam sempre visíveis. Você pode voltar a qualquer etapa."], ["conteudo", "Formulário da etapa", "Relato do paciente, avaliação do profissional e anotações internas ficam separados e identificados."]],
+    { relacionadas: [{ rotulo: "Pacientes", para: "/fisio/pacientes" }] }),
+  "/fisio/agenda": e("Agenda", "Seus atendimentos por dia, semana ou mês, com detalhes e ações ao selecionar.", "Ver a agenda e marcar a situação dos atendimentos.",
+    ["Escolha Dia, Semana ou Mês.", "Selecione um atendimento para ver detalhes, abrir a ficha ou marcar a situação.", "Para agendar ou remarcar, use “Agendar e gerir”."],
+    [["abas", "Calendário × Agendar e gerir", "O calendário mostra os seus atendimentos; “Agendar e gerir” tem agendamento, remarcação, pacotes, espera e disponibilidade."], ["conteudo", "Calendário", "Cores e texto indicam a situação. Os horários seguem o fuso de Brasília."]],
+    { relacionadas: [{ rotulo: "Meu dia", para: "/fisio/dia" }] }),
+  "/fisio/dia": e("Meu dia", "Suas tarefas, compromissos e a rota dos atendimentos do dia.", "Planejar o dia e a ordem dos atendimentos.",
+    ["Veja as tarefas e compromissos do dia.", "Na aba Rota, escolha a data para ver a ordem e o deslocamento estimado."],
+    [["abas", "Abas", "Tarefas, compromissos e Rota. A sugestão de encaixe é só uma sugestão: nada na agenda muda sozinho."], ["conteudo", "Conteúdo", "Tempos de deslocamento são estimativas, não trânsito em tempo real."]],
+    { relacionadas: [{ rotulo: "Agenda", para: "/fisio/agenda" }] }),
+  "/fisio/desempenho": e("Desempenho", "Seus indicadores por área: agenda, pacientes, resultado e qualidade. Sem ranking com colegas.", "Acompanhar seus números do período.",
+    ["Escolha o período.", "Leia os gráficos junto com a base (quantos registros entraram).", "Use o “i” para ver como cada número é calculado."],
+    [["filtros", "Período", "Escolha o recorte; os cartões e gráficos mudam juntos."], ["cartoes", "Indicadores", "Cada cartão traz fórmula, fonte, período e escopo. Sem base, aparece “—”."], ["graficos", "Gráficos", "Mostram sempre a base. Variação de dor e adesão são descritivas e não provam eficácia."]],
+    { relacionadas: [{ rotulo: "Repasses", para: "/fisio/repasses" }] }),
+  "/fisio/repasses": e("Repasses", "O que você tem a receber: previsto, pendente, autorizado e pago, com o extrato por atendimento.", "Conferir seu extrato.",
+    ["Escolha o período.", "Confira cada lançamento no extrato.", "Dúvida sobre um lançamento: fale com a gestão da unidade."],
+    [["filtros", "Período", "O extrato e os gráficos seguem o período escolhido."], ["cartoes", "Resumo", "Previsto não é lançamento e nunca é mostrado como pago."], ["tabela", "Extrato", "Uma linha por atendimento, com origem, produto, valor e situação."]],
+    { relacionadas: [{ rotulo: "Desempenho", para: "/fisio/desempenho" }] }),
+  "/fisio/treinos": e("Biblioteca de exercícios", "Exercícios da clínica para montar prescrições.", "Encontrar ou cadastrar um exercício.",
+    ["Busque e filtre por região, nível, material ou especialidade.", "Abra o cartão para ver os detalhes antes de editar.", "Prescreva na ficha do paciente › Plano e exercícios."],
+    [["filtros", "Busca e filtros", "Os filtros ficam na URL."], ["conteudo", "Cartões", "“Sem mídia” indica que ainda não há vídeo. Contraindicações são só suas."]],
+    { relacionadas: [{ rotulo: "Pacientes", para: "/fisio/pacientes" }] }),
+  "/fisio/chamados": e("Chamados", "Chamados de pacientes, com prazo de primeira resposta.", "Responder dentro do prazo.",
+    ["Veja os chamados abertos.", "Abra um chamado clínico e responda.", "Marque como resolvido quando terminar."],
+    [["conteudo", "Fila de chamados", "Chamado clínico só é lido por você (se vinculado) e pelo gestor."]],
+    { relacionadas: [{ rotulo: "Início", para: "/fisio" }] }),
+};
+
+export const HELP: Record<string, HelpEntry> = { ...HELP_BASE, ...MODULOS, ...FISIO };
 
 /** Telas sem entrada própria ganham uma ajuda gerada do que o sistema já sabe delas (título do banner + descrição declarada pela página), sem inventar. */
 export const genericHelp = (titulo: string, descricao?: string): HelpEntry => e(titulo, descricao || `Tela “${titulo}”.`, "Use os filtros e as ações desta tela.", ["Leia o título e a frase de finalidade.", "Ajuste os filtros, se houver.", "Use a ação principal no topo da lista."], [OPEN, FILTERS, ["tabela", "Lista", "Os registros do recorte escolhido."], ["cartoes", "Números", "Clique para ver os registros que compõem cada número."]]);

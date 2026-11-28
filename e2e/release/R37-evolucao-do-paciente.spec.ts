@@ -31,7 +31,7 @@ test.describe.serial("@release Evolução do paciente (registro rápido, linha d
 
   test("fisio: registro rápido pela tela (dor antes/depois, resumo, nota restrita, goniometria) e a evolução aparece para ele", async ({ page, context }) => {
     const errors = collectErrors(page); await loginAs(context, QA.fisio);
-    await page.goto(`/fisio/pacientes?pessoa=${S.person}`);
+    await page.goto(`/fisio/pacientes?pessoa=${S.person}&aba=evolucao`);
     const box = page.getByRole("region", { name: "Evolução do paciente" }); await expect(box).toBeVisible({ timeout: 40_000 });
     const form = box.getByRole("form", { name: "Registro rápido da sessão" });
     await form.getByLabel("Atendimento").selectOption(appts[2]);

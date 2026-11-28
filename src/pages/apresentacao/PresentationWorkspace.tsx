@@ -2,7 +2,9 @@ import { DeckTab } from "@/pages/deck/DeckPanels";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, CloudOff, Loader2, Plus, RefreshCw, Send, Smartphone, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, CloudOff, Loader2, Plus, RefreshCw, Search, Send, Smartphone, Trash2, X } from "lucide-react";
+import { HelpInvite, HelpMenu, HelpProvider } from "@/components/hp/ajuda/ajuda";
+import { useAppTheme } from "@/components/hp/theme";
 import logo from "@/assets/hp-logo.png";
 import { supabase } from "@/lib/supabase";
 import { btnGhost, btnPrimary, confirmDialog, inputCls, Msg, State, useMsg } from "@/lib/ui";
@@ -166,10 +168,51 @@ const PortalPreview = ({ d, pv, onRefresh }: { d: PresentationDraft; pv: Preview
   );
 };
 
+const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Seleção múltipla pesquisável das 16 áreas (catálogo existente): chips das escolhidas + lista filtrável. Área é categoria de organização, não diagnóstico. */
+const AreaPicker = ({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) => {
+  const [q, setQ] = useState(""); const list = AREAS.filter((a) => norm(a.label).includes(norm(q)));
+  const toggle = (k: string) => onChange(value.includes(k) ? value.filter((x) => x !== k) : [...value, k]);
+  return (
+    <div className="grid gap-2" data-testid="pw-area-picker">
+      <div className="pw-chips" aria-label="Áreas selecionadas">{value.length === 0 ? <span className="pw-help">Nenhuma área selecionada.</span> : value.map((k) => <span key={k} className="pw-chip">{AREAS.find((a) => a.key === k)?.label ?? k}<button type="button" onClick={() => toggle(k)} aria-label={`Remover ${AREAS.find((a) => a.key === k)?.label ?? k}`}><X size={12} aria-hidden /></button></span>)}</div>
+      <div className="pw-search"><Search size={14} aria-hidden /><input className={inputCls} type="search" aria-label="Buscar área" placeholder="Buscar área (ex.: ortopédica, respiratória)" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="pw-arealist" role="group" aria-label="Áreas da fisioterapia">{list.length === 0 ? <p className="pw-help m-0">Nenhuma área com este nome.</p> : list.map((a) => { const on = value.includes(a.key); return <button key={a.key} type="button" aria-pressed={on} data-on={on} className="pw-areaopt" onClick={() => toggle(a.key)}><span aria-hidden className="pw-check">{on && <Check size={12} />}</span>{a.label}</button>; })}</div>
+    </div>
+  );
+};
+
+/** Aviso de revisão (nunca corrige sozinho): frequência × semanas não é regra rígida, pode haver sessões iniciais menores ou maiores. */
+const PlanConsistency = ({ freq, weeks, sessions }: { freq: number | null; weeks: number | null; sessions: number | null }) => {
+  if (!freq || !weeks || !sessions || sessions === freq * weeks) return null;
+  return <div className="pw-warn" role="note" data-testid="pw-plan-warn">Confira o plano: {freq}× por semana durante {weeks} semana(s) somam {freq * weeks} sessão(ões), e você propôs {sessions}. Pode ser intencional (por exemplo, sessões iniciais); nada foi alterado automaticamente.</div>;
+};
+
+/** Resumo lateral (computador) ou recolhível (celular): o que já está definido, o que falta para publicar e o estado da versão. */
+const SummaryAside = ({ d, form, tab }: { d: PresentationDraft; form: Form; tab: Tab }) => {
+  const rows: [string, string][] = [
+    ["Áreas", form.area_keys.length ? form.area_keys.map((k) => AREAS.find((a) => a.key === k)?.label ?? k).join(", ") : "—"],
+    ["Condições", String((form.conditions ?? []).length || "—")],
+    ["Objetivo", form.goal_title || "—"],
+    ["Plano", [form.freq_per_week ? `${form.freq_per_week}×/sem` : null, form.duration_weeks ? `${form.duration_weeks} sem` : null, form.initial_sessions ? `${form.initial_sessions} sessões` : null].filter(Boolean).join(" · ") || "—"],
+    ["Versão", d.published_version > 0 ? `v${d.published_version}${d.unpublished_changes ? " (há alterações não publicadas)" : " publicada"}` : "Ainda não publicada"],
+  ];
+  return (
+    <aside className="pw-aside" aria-label="Resumo da avaliação" data-testid="pw-aside">
+      <details open={typeof window !== "undefined" && window.innerWidth >= 1100}>
+        <summary>Resumo{d.missing.length > 0 && <span className="pw-miss">{d.missing.length} pendência(s)</span>}</summary>
+        <dl className="pw-sum">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        {d.missing.length > 0 ? <div><p className="pw-sum-t">Falta para publicar</p><ul className="pw-miss-list">{d.missing.map((x) => <li key={x}>{x}</li>)}</ul></div> : <p className="pw-help m-0">Nada falta para publicar.</p>}
+        {tab !== "publicar" && <p className="pw-help m-0">Estado: {d.enrollment_status === "pending" ? "paciente pendente" : "paciente ativo"}. Publicar não ativa o paciente.</p>}
+      </details>
+    </aside>
+  );
+};
+
 const PresentationWorkspace = () => {
   const { enrollmentId = "" } = useParams(); const qc = useQueryClient(); const [msg, m] = useMsg();
   const [tab, setTab] = useState<Tab>("avaliacao"); const [form, setForm] = useState<Form | null>(null); const [draft, setDraft] = useState<PresentationDraft | null>(null);
-  const [save, setSave] = useState<"idle" | "saving" | "saved" | "error" | "conflict">("idle"); const [savedAt, setSavedAt] = useState<string | null>(null); const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [save, setSave] = useState<"idle" | "dirty" | "saving" | "saved" | "error" | "conflict">("idle"); const [savedAt, setSavedAt] = useState<string | null>(null); const [saveErr, setSaveErr] = useState<string | null>(null);
   const rev = useRef(0); const pending = useRef<Record<string, unknown>>({}); const timer = useRef<number | undefined>(undefined); const [publishing, setPublishing] = useState(false);
 
   const q = useQuery({ queryKey: ["presentation", enrollmentId], retry: false, refetchOnWindowFocus: false, queryFn: () => presentationOpen(enrollmentId) });
@@ -180,8 +223,11 @@ const PresentationWorkspace = () => {
     try { const r = await presentationSave(draft.id, rev.current, patch); rev.current = r.rev; setSavedAt(r.saved_at); setSave("saved"); setSaveErr(null); }
     catch (e) { pending.current = { ...patch, ...pending.current }; setSave(isConflict(e) ? "conflict" : "error"); setSaveErr(apiText(e)); }
   }, [draft]);
-  const change = <K extends keyof Form>(k: K, v: Form[K]) => { setForm((f) => (f ? { ...f, [k]: v } : f)); pending.current[k] = v === "" ? null : v; setSave("idle"); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void flush(), 800); };
+  const change = <K extends keyof Form>(k: K, v: Form[K]) => { setForm((f) => (f ? { ...f, [k]: v } : f)); pending.current[k] = v === "" ? null : v; setSave("dirty"); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void flush(), 800); };
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // nunca perder alteração em silêncio: avisa ao fechar/recarregar enquanto houver algo não salvo
+  useEffect(() => { if (save !== "dirty" && save !== "saving" && save !== "error" && save !== "conflict") return; const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h); }, [save]);
+  useAppTheme();
   const reload = async () => { pending.current = {}; setForm(null); setSave("idle"); await qc.invalidateQueries({ queryKey: ["presentation", enrollmentId] }); };
   const refreshMeta = useCallback(async () => { await flush(); const r = await q.refetch(); if (r.data) { setDraft(r.data); rev.current = r.data.rev; } }, [flush, q]);
   const goTab = async (t: Tab) => { await flush(); if (t !== tab && (t === "apresentar" || t === "publicar" || t === "evidencias" || t === "deck")) { const r = await q.refetch(); if (r.data) { setDraft(r.data); rev.current = r.data.rev; } } setTab(t); };
@@ -200,21 +246,28 @@ const PresentationWorkspace = () => {
   const stepsContent = useMemo(() => draft?.patient_payload, [draft]);
 
   return (
-    <div className="pw" data-testid="presentation-workspace">
+    <main className="pw" id="conteudo" tabIndex={-1} aria-labelledby="titulo-secao" data-testid="presentation-workspace">
       <header className="pw-head">
-        <div className="flex items-center gap-3"><img src={logo} alt="HP Fisioterapia" /><div><p className="text-xs text-muted-foreground">Avaliação e apresentação personalizada</p><h1 className="text-lg font-semibold">{draft?.person_name ?? "…"}</h1></div></div>
+        <div className="flex items-center gap-3"><img src={logo} alt="HP Fisioterapia" /><div><p className="text-xs text-muted-foreground">Avaliação e apresentação personalizada</p><h1 id="titulo-secao" className="text-lg font-semibold">{draft?.person_name ?? "…"}</h1></div></div>
         <div className="flex items-center gap-3 flex-wrap">
-          <span className="pw-save" role="status" aria-live="polite" data-testid="pw-save-state" data-state={save}>{save === "saving" ? <><Loader2 size={12} className="inline animate-spin" aria-hidden /> Salvando…</> : save === "saved" && savedAt ? <><CheckCircle2 size={12} className="inline" aria-hidden /> Salvo às {fmtDateTime(savedAt).split(" ").pop()}</> : save === "error" ? <><CloudOff size={12} className="inline" aria-hidden /> Não salvo</> : save === "conflict" ? "Conflito de edição" : "Salvamento automático"}</span>
-          <Link to="/fisio/pacientes" className={btnGhost}><ArrowLeft size={14} className="mr-1 inline" aria-hidden />Voltar</Link>
+          <span className="pw-save" role="status" aria-live="polite" data-testid="pw-save-state" data-state={save}>{save === "saving" ? <><Loader2 size={12} className="inline animate-spin" aria-hidden /> Salvando…</> : save === "dirty" ? <>Alterações ainda não salvas…</> : save === "saved" && savedAt ? <><CheckCircle2 size={12} className="inline" aria-hidden /> Salvo às {fmtDateTime(savedAt).split(" ").pop()}</> : save === "error" ? <><CloudOff size={12} className="inline" aria-hidden /> Não salvo</> : save === "conflict" ? "Conflito de edição" : "Salvamento automático"}</span>
+          <HelpMenu />
+          <Link to={draft ? `/fisio/pacientes?pessoa=${draft.person_id}` : "/fisio/pacientes"} className={btnGhost}><ArrowLeft size={14} className="mr-1 inline" aria-hidden />Voltar à ficha</Link>
         </div>
       </header>
+      <HelpInvite />
       <State loading={q.isLoading} error={q.error ? new Error(apiText(q.error)) : undefined} />
       {draft && form && (<>
         {save === "conflict" && <div className="pw-conflict" role="alert" data-testid="pw-conflict"><span>{saveErr}</span><button type="button" className={btnPrimary} onClick={() => void reload()}>Recarregar a versão mais recente</button></div>}
         {save === "error" && <div className="pw-warn" role="alert">Não foi possível salvar agora: {saveErr} Suas alterações continuam na tela; tente de novo em instantes.</div>}
-        <div className="pw-tabs" role="tablist" aria-label="Etapas">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className="pw-tab" onClick={() => void goTab(k)} data-testid={`pw-tab-${k}`}>{l}</button>)}</div>
+        <nav className="pw-stepper" aria-label="Etapas da avaliação">
+          <div className="pw-stepbar" role="progressbar" aria-label="Progresso" aria-valuemin={1} aria-valuemax={TABS.length} aria-valuenow={TABS.findIndex(([k]) => k === tab) + 1} aria-valuetext={`Etapa ${TABS.findIndex(([k]) => k === tab) + 1} de ${TABS.length}`}><span style={{ width: `${((TABS.findIndex(([k]) => k === tab) + 1) / TABS.length) * 100}%` }} /></div>
+          <div className="pw-tabs" role="tablist" aria-label="Etapas">{TABS.map(([k, l], idx) => <button key={k} role="tab" aria-selected={tab === k} aria-current={tab === k ? "step" : undefined} className="pw-tab" onClick={() => void goTab(k)} data-testid={`pw-tab-${k}`}><span className="pw-tab-n" aria-hidden>{idx + 1}</span>{l.replace(/^\d+\.\s*/, "")}</button>)}</div>
+          <p className="pw-help m-0">Etapa {TABS.findIndex(([k]) => k === tab) + 1} de {TABS.length}: <b>{TABS.find(([k]) => k === tab)?.[1].replace(/^\d+\.\s*/, "")}</b>. Você pode voltar a qualquer etapa; o que já foi preenchido fica salvo.</p>
+        </nav>
         <Msg m={msg} />
-
+        <div className="pw-layout">
+        <div className="pw-main">
         {tab === "dados" && (
           <div className="pw-card" data-testid="pw-dados">
             <h2 className="font-semibold">Dados do paciente</h2>
@@ -231,7 +284,7 @@ const PresentationWorkspace = () => {
             <div className="pw-card">
               <h2 className="font-semibold">Áreas da fisioterapia</h2>
               <p className="pw-help">Categorias de organização. Uma área <b>não é um diagnóstico</b> e não define tratamento nem quantidade de sessões.</p>
-              <div className="pw-areas" role="group" aria-label="Áreas da fisioterapia">{AREAS.map((a) => { const on = form.area_keys.includes(a.key); return <button key={a.key} type="button" className="pw-area" data-on={on} aria-pressed={on} onClick={() => change("area_keys", on ? form.area_keys.filter((x) => x !== a.key) : [...form.area_keys, a.key])}>{a.label}</button>; })}</div>
+              <AreaPicker value={form.area_keys} onChange={(v) => change("area_keys", v)} />
             </div>
             <div className="pw-card">
               <h2 className="font-semibold">Relato do paciente <Tag k="pac" /></h2>
@@ -265,6 +318,7 @@ const PresentationWorkspace = () => {
                 <div className="pw-field"><label htmlFor="f-sm">Duração de cada sessão (minutos)</label><input id="f-sm" type="number" min={10} max={240} className={inputCls} value={form.session_minutes ?? ""} onChange={(e) => change("session_minutes", (e.target.value === "" ? null : Number(e.target.value)) as Form["session_minutes"])} data-testid="pw-session-minutes" /></div>
                 <div className="pw-field"><label htmlFor="f-ra">Próxima reavaliação</label><input id="f-ra" type="date" className={inputCls} value={form.reassessment_on ?? ""} onChange={(e) => change("reassessment_on", e.target.value)} /></div>
               </div>
+              <PlanConsistency freq={form.freq_per_week} weeks={form.duration_weeks} sessions={form.initial_sessions} />
               <div className="pw-field"><label htmlFor="f-rt">Rotina orientada</label><textarea id="f-rt" className={inputCls} rows={2} maxLength={2000} value={form.routine_text ?? ""} onChange={(e) => change("routine_text", e.target.value)} /></div>
               <div className="pw-field"><label htmlFor="f-ap">Abordagem prevista (em linguagem simples)</label><textarea id="f-ap" className={inputCls} rows={2} maxLength={2000} value={form.approach_text ?? ""} onChange={(e) => change("approach_text", e.target.value)} data-testid="pw-approach" /></div>
               <div className="pw-field"><label htmlFor="f-rc">O que será reavaliado (critérios)</label><input id="f-rc" className={inputCls} maxLength={1000} value={form.reassessment_criteria ?? ""} onChange={(e) => change("reassessment_criteria", e.target.value)} /></div>
@@ -293,8 +347,14 @@ const PresentationWorkspace = () => {
           </div>)}
         {tab === "publicar" && <AccessCard person={draft.person_id} />}
         {tab === "deck" && <DeckTab enrollmentId={draft.enrollment_id} presentationId={draft.id} publishedVersion={draft.published_version} unpublished={draft.unpublished_changes} canPublish={draft.can_publish} onPublished={() => void refreshMeta()} />}
+        </div>
+        <SummaryAside d={draft} form={form} tab={tab} />
+        </div>
       </>)}
-    </div>
+    </main>
   );
 };
-export default PresentationWorkspace;
+
+/** Cada tela de avaliação vive dentro do provedor de ajuda (menu “Ajuda” e tutorial da etapa). */
+const PresentationWorkspaceWithHelp = () => <HelpProvider><PresentationWorkspace /></HelpProvider>;
+export default PresentationWorkspaceWithHelp;
