@@ -65,7 +65,7 @@ test.describe.serial("@novos Jornada visual do paciente e demonstração", () =>
 
   test("fisioterapeuta define a jornada e publica um conteúdo; o paciente vê exatamente isso, e nada avança por número de sessões", async ({ page, context, browser }) => {
     const errors = collectErrors(page); await loginAs(context, QA.fisio);
-    await page.goto(`/fisio/pacientes?pessoa=${A.id}`); const ed = page.getByTestId("journey-editor"); await expect(ed).toBeVisible({ timeout: 40_000 });
+    await page.goto(`/fisio/pacientes?pessoa=${A.id}&aba=apresentacao`); const ed = page.getByTestId("journey-editor"); await expect(ed).toBeVisible({ timeout: 40_000 });
     await expect(ed.getByRole("button", { name: "Salvar jornada" })).toBeEnabled({ timeout: 20_000 });
     await ed.getByLabel("Etapa atual: Movimento").check(); await ed.getByRole("button", { name: "Salvar jornada" }).click(); await expect(page.getByText(/Jornada salva/)).toBeVisible({ timeout: 20_000 });
     await ed.getByLabel("Título").fill("Por que a rotina em casa importa"); await ed.getByLabel(/Texto \(você escreve/).fill("A rotina prescrita complementa as consultas e é ajustada a cada reavaliação."); await ed.getByRole("button", { name: "Publicar para o paciente" }).click(); await expect(page.getByText(/Conteúdo publicado/)).toBeVisible({ timeout: 20_000 });
@@ -122,7 +122,7 @@ test.describe.serial("@novos Jornada visual do paciente e demonstração", () =>
 
   test("demonstração: abre pela ficha, é navegável, tem tour guiado e fica ISOLADA (nenhuma gravação, nada guardado no navegador)", async ({ page, context }) => {
     const errors = collectErrors(page); await loginAs(context, QA.fisio); const antes = await counts(A.id);
-    await page.goto(`/fisio/pacientes?pessoa=${A.id}`); await page.getByTestId("apresentar").click(); await expect(page).toHaveURL(/\/fisio\/apresentar$/, { timeout: 30_000 }); await expect(page.getByTestId("demo-root")).toBeVisible();
+    await page.goto(`/fisio/pacientes?pessoa=${A.id}&aba=apresentacao`); await page.getByTestId("apresentar").click(); await expect(page).toHaveURL(/\/fisio\/apresentar$/, { timeout: 30_000 }); await expect(page.getByTestId("demo-root")).toBeVisible();
     // gravações = qualquer chamada não-GET para a API do Supabase (REST, funções, auth/admin) depois que a demonstração abriu
     const writes: string[] = []; page.on("request", (r) => { const u = r.url(); if (u.startsWith(SUPABASE_URL) && r.method() !== "GET" && !/\/auth\/v1\/token/.test(u)) writes.push(`${r.method()} ${u.replace(SUPABASE_URL, "")}`); });
     await expect(page.getByTestId("demo-banner")).toContainText("DEMONSTRAÇÃO — Dados ilustrativos"); await expect(page.getByTestId("demo-badge-app")).toContainText("Dados ilustrativos");

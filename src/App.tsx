@@ -79,8 +79,9 @@ const Team = lazy(() => import("./pages/admin/Team"));
 const PreviewIos = lazy(() => import("./preview-ios/PreviewIos"));
 const Representations = lazy(() => import("./pages/admin/Representations"));
 const PhysioPricing = lazy(() => import("./pages/admin/finance/PhysioPricing"));
-const ExerciseLibraryPage = lazy(() => import("./portal/Training").then((m) => ({ default: m.ExerciseLibraryPage })));
-const PhysioPerformance = lazy(() => import("./portal/Performance"));
+const ExerciseLibraryPage = lazy(() => import("./fisio/Exercises"));
+const PhysioPerformance = lazy(() => import("./fisio/Performance"));
+const PhysioPayouts = lazy(() => import("./fisio/Payouts"));
 const Programs = lazy(() => import("./pages/admin/Programs"));
 const SupportAdmin = lazy(() => import("./pages/admin/SupportAdmin"));
 const PatientTicketsPage = lazy(() => import("./portal/PatientPages").then((m) => ({ default: m.PatientTicketsPage })));
@@ -94,8 +95,10 @@ const PatientAgenda = lazy(() => import("./portal/PatientPages").then((m) => ({ 
 const PatientEvolution = lazy(() => import("./portal/PatientPages").then((m) => ({ default: m.PatientEvolution })));
 const PatientTraining = lazy(() => import("./portal/PatientPages").then((m) => ({ default: m.PatientTraining })));
 const PatientMore = lazy(() => import("./portal/PatientPages").then((m) => ({ default: m.PatientMore })));
-const PhysioShell = lazy(() => import("./portal/PhysioShell"));
-const PhysioHome = lazy(() => import("./portal/PhysioHome"));
+const PhysioShell = lazy(() => import("./fisio/FisioShell"));
+const PhysioHome = lazy(() => import("./fisio/Home"));
+const PhysioPatients = lazy(() => import("./fisio/Patients"));
+const PhysioAgenda = lazy(() => import("./fisio/Agenda"));
 const Partner = lazy(() => import("./pages/portal/Partner"));
 const AcademyHome = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.AcademyHome })));
 const CourseView = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.CourseView })));
@@ -287,10 +290,11 @@ const App = () => (
               <Route path="/fisio/apresentar" element={g(["physio"], <DemoPresenter />)} />
               <Route path="/fisio" element={g(["physio"], <PhysioShell />)}>
                 <Route index element={<PhysioHome />} />
-                <Route path="pacientes" element={<Care />} />
-                <Route path="agenda" element={<Agenda />} />
+                <Route path="pacientes" element={<PhysioPatients />} />
+                <Route path="agenda" element={<PhysioAgenda />} />
                 <Route path="dia" element={<Productivity />} />
                 <Route path="desempenho" element={<PhysioPerformance />} />
+                <Route path="repasses" element={<PhysioPayouts />} />
                 <Route path="treinos" element={<ExerciseLibraryPage />} />
                 <Route path="chamados" element={<SupportAdmin />} />
               </Route>

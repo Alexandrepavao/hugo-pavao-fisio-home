@@ -1,7 +1,7 @@
 ﻿import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { ANON, PASSWORD, SUPABASE_URL, signIn, useSession as injetarSessao, type Session } from "../helpers";
+import { ANON, PASSWORD, SUPABASE_URL, pickUnit, signIn, useSession as injetarSessao, type Session } from "../helpers";
 import { QA, devSql, moveAppointment, rest, runId, spDate } from "../release/helpers-release";
 
 // @novo — PROCESSO COMERCIAL DA HP FISIO, DE PONTA A PONTA (Dev, organização HP): lead → cadastro → admin recebe → envia ao fisioterapeuta → atendimento com a apresentação (prévia) → apresentação PDF com valores e acesso ao
@@ -80,7 +80,7 @@ test.describe.serial("@novo HP Fisio — jornada comercial de ponta a ponta", ()
 
   test("3. o ADMIN envia o lead ao FISIOTERAPEUTA: agenda a avaliação → paciente PENDENTE com vínculo assistencial", async ({ page, context }) => {
     await entrar(context, QA.manager); S.day = spDay(3);
-    await page.goto("/admin/agenda"); await page.locator("#pf-unit").selectOption(S.unit); await page.locator("#pf-day").fill(S.day); await page.locator("#ap").selectOption(S.prof); await page.locator("#as").selectOption(S.svc);
+    await page.goto("/admin/agenda"); await pickUnit(page, S.unit); await page.locator("#pf-day").fill(S.day); await page.locator("#ap").selectOption(S.prof); await page.locator("#as").selectOption(S.svc);
     await page.locator("#apn").fill(NOME); await page.getByRole("button", { name: NOME, exact: true }).click();
     const sel = page.locator("#ash"); await expect.poll(async () => (await sel.locator("option").count())).toBeGreaterThan(1);
     const opts = await sel.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean)); await sel.selectOption(opts[0]); await page.locator("#aop").selectOption(S.opp);
@@ -91,7 +91,7 @@ test.describe.serial("@novo HP Fisio — jornada comercial de ponta a ponta", ()
     expect(e).toMatchObject({ status: "pending", n: 1, care: 1 }); S.appt = e.appt; S.enr = (await q1<{ id: string }>(`select id::text from public.patient_enrollments where person_id = '${S.person}'`)).id;
     // o fisioterapeuta recebe: agenda do dia, lista de pacientes e Meu dia
     const pc = await page.context().browser()!.newContext({ timezoneId: "America/Sao_Paulo", locale: "pt-BR", viewport: { width: 1440, height: 900 } }); const pp = await pc.newPage(); await injetarSessao(pc, await signIn(QA.fisio));
-    await pp.goto("/admin/agenda"); await pp.locator("#pf-unit").selectOption(S.unit); await pp.locator("#pf-day").fill(S.day); await expect(pp.getByRole("row").filter({ hasText: SVC_NOME })).toBeVisible({ timeout: 30_000 }); await shot(pp, "11-fisio-agenda-recebeu-a-avaliacao");
+    await pp.goto("/admin/agenda"); await pickUnit(pp, S.unit); await pp.locator("#pf-day").fill(S.day); await expect(pp.getByRole("row").filter({ hasText: SVC_NOME })).toBeVisible({ timeout: 30_000 }); await shot(pp, "11-fisio-agenda-recebeu-a-avaliacao");
     await pp.goto(`/fisio/pacientes?pessoa=${S.person}`); await expect(pp.getByTestId("presentation-entry")).toContainText("Paciente pendente", { timeout: 30_000 }); await shot(pp, "12-fisio-ficha-paciente-pendente");
     await pp.goto("/fisio"); await expect(pp.getByRole("heading").first()).toBeVisible(); await shot(pp, "13-fisio-inicio"); await pc.close();
     registrar("3. Admin envia ao fisio (agenda)", { matricula: "pending", vinculo_assistencial: 1, funil: "Avaliação agendada", fisio_ve: "agenda do dia + ficha do paciente pendente" });
@@ -100,7 +100,7 @@ test.describe.serial("@novo HP Fisio — jornada comercial de ponta a ponta", ()
   test("4. o FISIO faz o atendimento: presença, captura da avaliação e PRÉVIA da apresentação; publica", async ({ page, context }) => {
     const phys = await entrar(context, QA.fisio); S.fisTok = phys.access_token;
     await moveAppointment(S.appt, `${spDay(PASSADO)}T10:00:00-03:00`);   // o tempo passa (Dev): a avaliação já ocorreu
-    await page.goto("/admin/agenda"); await page.locator("#pf-unit").selectOption(S.unit); await page.locator("#pf-day").fill(spDay(PASSADO));
+    await page.goto("/admin/agenda"); await pickUnit(page, S.unit); await page.locator("#pf-day").fill(spDay(PASSADO));
     await page.getByRole("row").filter({ hasText: SVC_NOME }).filter({ hasText: "Agendado" }).getByRole("button", { name: "Compareceu" }).click(); await expect(page.getByText("Status atualizado.")).toBeVisible({ timeout: 20_000 }); await shot(page, "14-fisio-avaliacao-realizada");
     await page.goto(`/apresentacao/avaliacao/${S.enr}`); await expect(page.getByTestId("presentation-workspace")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Traumato-Ortopédica" }).click(); await page.getByLabel("Queixa principal").fill("Dor no ombro direito ao levantar o braço");

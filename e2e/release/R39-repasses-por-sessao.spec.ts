@@ -48,7 +48,7 @@ test.describe.serial("@release Repasse do fisio por sessão atendida", () => {
   });
 
   test("fisio vê o desempenho e o extrato (R$ 100 pago + R$ 200 pendente), sem o nome do paciente; no celular cabe na tela", async ({ page, context }) => {
-    const errors = collectErrors(page); await loginAs(context, QA.fisio); await page.goto("/fisio/desempenho");
+    const errors = collectErrors(page); await loginAs(context, QA.fisio); await page.goto("/fisio/repasses");
     await expect(page.getByTestId("physio-kpis")).toBeVisible({ timeout: 40_000 });
     const rows = page.getByTestId("stmt-row").filter({ hasText: prodName }); await expect(rows).toHaveCount(3, { timeout: 30_000 });
     await expect(page.getByTestId("physio-kpis")).toContainText("Repasse pendente"); await expect(page.getByText(patientName)).toHaveCount(0);

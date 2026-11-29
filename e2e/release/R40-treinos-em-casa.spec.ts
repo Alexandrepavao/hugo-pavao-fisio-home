@@ -20,10 +20,10 @@ test.describe.serial("@release Treinos em casa", () => {
   test("fisio cadastra o exercício na biblioteca e prescreve ao paciente pela tela", async ({ page, context }) => {
     const errors = collectErrors(page); await page.setViewportSize({ width: 1280, height: 900 }); await loginAs(context, QA.fisio);
     await page.goto("/fisio/treinos"); await expect(page.getByRole("heading", { name: "Biblioteca de exercícios" }).first()).toBeVisible({ timeout: 40_000 });
-    const f = page.getByRole("form", { name: "Exercício" }); await f.getByLabel("Nome").fill(ex); await f.getByLabel("Região do corpo").fill("Membros inferiores"); await f.getByLabel("Nível").selectOption("iniciante");
+    await page.getByTestId("novo-exercicio").click(); const f = page.getByRole("form", { name: "Exercício" }); await f.getByLabel("Nome").fill(ex); await f.getByLabel("Região do corpo").fill("Membros inferiores"); await f.getByLabel("Nível").selectOption("iniciante");
     await f.getByLabel("Como fazer (o paciente vê)").fill("Pés na largura dos ombros; desça até 90° com a coluna reta."); await f.getByLabel("Contraindicações (só o fisio vê)").fill("Evitar com dor aguda no joelho");
     await f.getByRole("button", { name: "Cadastrar" }).click(); await expect(page.getByText("Exercício cadastrado.")).toBeVisible({ timeout: 20_000 }); await expect(page.getByTestId("exercise-row").filter({ hasText: ex })).toBeVisible();
-    await page.goto(`/fisio/pacientes?pessoa=${S.person}`); const box = page.getByRole("region", { name: "Treinos em casa do paciente" }); await expect(box).toBeVisible({ timeout: 40_000 });
+    await page.goto(`/fisio/pacientes?pessoa=${S.person}&aba=plano`); const box = page.getByRole("region", { name: "Treinos em casa do paciente" }); await expect(box).toBeVisible({ timeout: 40_000 });
     const form = box.getByRole("form", { name: "Nova prescrição" }); await form.getByLabel("Nome", { exact: true }).fill(plano); await form.getByLabel("Meta (treinos por semana)").fill("3");
     await form.getByLabel("Exercício", { exact: true }).selectOption({ label: ex }); await form.getByLabel("Séries").fill("3"); await form.getByLabel("Repetições").fill("10");
     await form.getByRole("button", { name: "Salvar e liberar" }).click(); await expect(box.getByText("Prescrição salva e liberada ao paciente.")).toBeVisible({ timeout: 20_000 });
@@ -47,10 +47,10 @@ test.describe.serial("@release Treinos em casa", () => {
     const pres = ((await devSql(`select id from public.exercise_prescriptions where person_id = '${S.person}' and title = '${plano}'`)) as { id: string }[])[0].id;
     await devSql(`insert into public.workout_logs (org_id, person_id, prescription_id, workout, done_on, items_done, pain_during, effort, note, logged_by)
       select p.org_id, p.id, '${pres}', 'A', private.today_sp() - 1, '{}', 9, 7, 'doeu muito no final', null from public.people p where p.id = '${S.person}'`);
-    await loginAs(context, QA.fisio); await page.goto(`/fisio/pacientes?pessoa=${S.person}`);
+    await loginAs(context, QA.fisio); await page.goto(`/fisio/pacientes?pessoa=${S.person}&aba=plano`);
     const box = page.getByRole("region", { name: "Treinos em casa do paciente" }); await expect(box.getByTestId("adherence-line")).toContainText("de 3 treinos", { timeout: 40_000 }); await expect(box).toContainText("doeu muito no final");
     await page.goto("/fisio"); await expect(page.getByTestId("physio-alerts")).toContainText("Dor 9/10 durante o treino", { timeout: 40_000 });
-    await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`/fisio/pacientes?pessoa=${S.person}`); await expect(box).toBeVisible({ timeout: 40_000 }); await page.waitForTimeout(500);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`/fisio/pacientes?pessoa=${S.person}&aba=plano`); await expect(box).toBeVisible({ timeout: 40_000 }); await page.waitForTimeout(500);
     const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); expect(w.sw, `rolagem lateral (${w.sw} > ${w.iw})`).toBeLessThanOrEqual(w.iw + 1);
     // privacidade: outro paciente/papel não lê a prescrição
     expect((await api(await signIn(QA.comercial)).rpc("prof_training", { p_person: S.person })).status).not.toBe(200);

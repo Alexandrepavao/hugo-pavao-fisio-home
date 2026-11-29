@@ -117,36 +117,3 @@ export const PrescriptionManager = ({ person }: { person: string }) => {
     </section>
   );
 };
-
-/** Biblioteca de exercícios da clínica (texto; foto e vídeo entram quando o Hugo gravar). */
-export const ExerciseLibraryPage = () => {
-  const qc = useQueryClient(); const [msg, m] = useMsg();
-  const q = useQuery({ queryKey: ["exercise-lib"], retry: false, queryFn: async () => { const { data, error } = await supabase.rpc("exercise_list"); if (error) throw error; return (data ?? []) as Exercise[]; } });
-  const specs = useQuery({ queryKey: ["specialties"], staleTime: 10 * 60_000, queryFn: async () => ((await supabase.from("specialties").select("key, label").order("sort")).data ?? []) as { key: string; label: string }[] });
-  const [edit, setEdit] = useState<string | null>(null); const [f, setF] = useState({ title: "", region: "", level: "", equipment: "", instructions: "", contra: "", specs: [] as string[] });
-  const reset = () => { setEdit(null); setF({ title: "", region: "", level: "", equipment: "", instructions: "", contra: "", specs: [] }); };
-  const save = async (e: FormEvent) => { e.preventDefault();
-    const { error } = await supabase.rpc("exercise_save", { p_id: edit, p_title: f.title, p_instructions: f.instructions || null, p_region: f.region || null, p_level: f.level || null, p_equipment: f.equipment || null, p_contra: f.contra || null, p_specialties: f.specs });
-    if (error) return m.err(errText(error)); m.ok(edit ? "Exercício atualizado." : "Exercício cadastrado."); reset(); void qc.invalidateQueries({ queryKey: ["exercise-lib"] }); };
-  const archive = async (id: string) => { if (!(await confirmDialog("Arquivar exercício?", "Ele deixa de aparecer para novas prescrições; prescrições existentes continuam.", "Arquivar", true))) return; const { error } = await supabase.rpc("exercise_archive", { p_id: id }); if (error) return m.err(errText(error)); void qc.invalidateQueries({ queryKey: ["exercise-lib"] }); };
-  return (
-    <div className="grid gap-6">
-      <div><h1 className="text-2xl">Biblioteca de exercícios</h1><p className="mt-1 text-[13px] text-muted-foreground">Exercícios da clínica para montar prescrições. Hoje com instruções escritas; foto e vídeo entram depois, sem refazer nada.</p></div>
-      <Msg m={msg} />
-      <form onSubmit={save} className="hp-card grid gap-3 p-4 text-sm sm:grid-cols-2" aria-label="Exercício">
-        <h2 className="text-base font-semibold sm:col-span-2">{edit ? "Editar exercício" : "Novo exercício"}</h2>
-        <div><label htmlFor="ex-t" className="mb-1 block text-xs">Nome</label><input id="ex-t" className={inputCls} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required maxLength={120} /></div>
-        <div><label htmlFor="ex-r" className="mb-1 block text-xs">Região do corpo</label><input id="ex-r" className={inputCls} value={f.region} onChange={(e) => setF({ ...f, region: e.target.value })} maxLength={60} /></div>
-        <div><label htmlFor="ex-l" className="mb-1 block text-xs">Nível</label><select id="ex-l" className={inputCls} value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}><option value="">—</option>{Object.entries(LEVEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-        <div><label htmlFor="ex-e" className="mb-1 block text-xs">Material</label><input id="ex-e" className={inputCls} value={f.equipment} onChange={(e) => setF({ ...f, equipment: e.target.value })} maxLength={120} /></div>
-        <div className="sm:col-span-2"><label htmlFor="ex-i" className="mb-1 block text-xs">Como fazer (o paciente vê)</label><textarea id="ex-i" rows={3} className={inputCls} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} maxLength={3000} /></div>
-        <div className="sm:col-span-2"><label htmlFor="ex-c" className="mb-1 block text-xs">Contraindicações (só o fisio vê)</label><input id="ex-c" className={inputCls} value={f.contra} onChange={(e) => setF({ ...f, contra: e.target.value })} maxLength={1000} /></div>
-        <fieldset className="sm:col-span-2"><legend className="mb-1 text-xs">Especialidades</legend><div className="flex flex-wrap gap-3">{specs.data?.map((s) => <label key={s.key} className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={f.specs.includes(s.key)} onChange={(e) => setF({ ...f, specs: e.target.checked ? [...f.specs, s.key] : f.specs.filter((x) => x !== s.key) })} />{s.label.replace("Fisioterapia ", "")}</label>)}</div></fieldset>
-        <div className="flex gap-2 sm:col-span-2"><button className={btnPrimary}>{edit ? "Salvar" : "Cadastrar"}</button>{edit && <button type="button" className={btnGhost} onClick={reset}>Cancelar</button>}</div>
-      </form>
-      <State loading={q.isLoading} error={q.error} empty={q.data?.length === 0} emptyText="A biblioteca está vazia." />
-      <ul className="grid gap-2">{q.data?.map((x) => <li key={x.id} className="hp-card flex flex-wrap items-start justify-between gap-2 p-3 text-sm" data-testid="exercise-row"><span><b>{x.title}</b> <span className="text-muted-foreground">{[x.region, x.level && LEVEL[x.level], x.equipment].filter(Boolean).join(" · ")}</span>{x.instructions && <span className="block text-muted-foreground">{x.instructions}</span>}</span>
-        <span className="flex gap-2"><button className={btnGhost + " hp-btn-sm"} onClick={() => { setEdit(x.id); setF({ title: x.title, region: x.region ?? "", level: x.level ?? "", equipment: x.equipment ?? "", instructions: x.instructions ?? "", contra: x.contraindications ?? "", specs: x.specialties }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Editar</button><button className={btnGhost + " hp-btn-sm"} onClick={() => void archive(x.id)}>Arquivar</button></span></li>)}</ul>
-    </div>
-  );
-};
