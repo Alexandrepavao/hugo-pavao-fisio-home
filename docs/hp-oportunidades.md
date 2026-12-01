@@ -13,6 +13,7 @@ Módulo do HP Group Hub (mesmo login, mesma organização, mesmo banco). Parceir
 | `162_oportunidades_aquisicao` | `marketplace_opportunities`, contato protegido, autorizações de publicação, destinatários, `opportunity_purchases`, `opportunity_access_grants`, **desbloqueio atômico** (`mkt_opp_unlock`), CRM privado (`marketplace_deals`), revisão/estorno em créditos, fluxo de publicação |
 | `163_oportunidades_indicadores` | KPIs do parceiro e da administração (numerador, denominador, período, modo real × sandbox) |
 | `164_oportunidades_extrato_pedidos` | leitura do extrato e dos pedidos do próprio comprador |
+| `165_oportunidades_indicadores_series_funil` | séries no tempo (dia/semana/mês), funis, ocupação das vagas, ticket médio, aproveitamento dos créditos e pontos de atenção (somente leitura) |
 
 Front: `src/features/oportunidades/` (módulo do comprador, rota **`/academy/oportunidades`**) e `src/pages/admin/oportunidades/` (administração, rota **`/admin/oportunidades`**, no aplicativo *Parceiros*). Edge Function `supabase/functions/credits-webhook/` (webhook assinado).
 
@@ -43,7 +44,9 @@ Webhook (`credits-webhook`): assinatura HMAC-SHA256 com timestamp (tolerância 5
 
 **Revisão e estornos (separados):** estorno **em créditos** (problema na oportunidade: contato incorreto, duplicada para o mesmo comprador, inexistente/retirada antes da aquisição, divergência relevante) × **reembolso financeiro** da recarga × **chargeback** (débito do que ainda há na carteira, ocorrência registrada, **bloqueio de novas aquisições** até tratamento). Não fechar o atendimento não é motivo. Ajuste manual = lançamento compensatório com motivo e autor, exige a permissão financeira específica (concedida pelo gestor).
 
-**Indicadores:** cada um devolve numerador/denominador/período; sem base → `null` (“—”), nunca zero. Modo **real** (padrão) não lê simulações nem oportunidades de demonstração; modo **sandbox** lê só simulações. Coorte: aquisições do período e seu andamento. Parceiro+aluno contam uma vez. Receita recebida, créditos disponíveis (obrigação com compradores) e consumo (base provável de reconhecimento — regra contábil a validar) são medidas separadas. Margem e custo de captação: `null` (não há custo registrado).
+**Indicadores (painéis):** a gestão vê *Dinheiro e créditos*, *Oportunidades*, *Qualidade e resultado*, *Tendência* (receita e créditos emitidos × consumidos por período), *Funis* (compradores e oportunidades) e *Origem e quem compra*; todo cartão compara com o período imediatamente anterior de mesmo tamanho (sem base anterior, não mostra percentual). O parceiro vê *Precisa de atenção hoje* (tarefas atrasadas, contatos parados há 7+ dias, revisões em análise, pagamentos pendentes), seus indicadores, o funil real do CRM (etapa alcançada, "perdido" não conta como avanço) e a tendência. Minigráficos só com série real. Gráficos sem verde, sem animação e com resumo textual para leitor de tela.
+
+**Indicadores (regras):** cada um devolve numerador/denominador/período; sem base → `null` (“—”), nunca zero. Modo **real** (padrão) não lê simulações nem oportunidades de demonstração; modo **sandbox** lê só simulações. Coorte: aquisições do período e seu andamento. Parceiro+aluno contam uma vez. Receita recebida, créditos disponíveis (obrigação com compradores) e consumo (base provável de reconhecimento — regra contábil a validar) são medidas separadas. Margem e custo de captação: `null` (não há custo registrado).
 
 ## 3. Roteiro administrativo (Dev)
 
@@ -77,6 +80,7 @@ Webhook (`credits-webhook`): assinatura HMAC-SHA256 com timestamp (tolerância 5
 
 ## 6. Testes
 
-- SQL (`supabase/tests/novos`): **N21** (70 verificações) e **N22** (40) — habilitação, elegibilidade, preços/piso/imutabilidade, recarga, webhook (valor/moeda/recebedor divergentes, duplicado, fora de ordem), extrato imutável, publicação, contato protegido, desbloqueio, CRM privado, isolamento entre compradores e organizações, revisão/estorno, matrícula vencida, suspensão, chargeback, ajustes e permissão financeira, expiração/retirada, KPIs (sem dado = null; sandbox separado).
+- SQL (`supabase/tests/novos`): **N21** (70 verificações), **N22** (40) e **N23** (15: séries, funis, atenção, soma da série = indicador, modo real sem dados = null) — habilitação, elegibilidade, preços/piso/imutabilidade, recarga, webhook (valor/moeda/recebedor divergentes, duplicado, fora de ordem), extrato imutável, publicação, contato protegido, desbloqueio, CRM privado, isolamento entre compradores e organizações, revisão/estorno, matrícula vencida, suspensão, chargeback, ajustes e permissão financeira, expiração/retirada, KPIs (sem dado = null; sandbox separado).
+- Apresentação dos indicadores (`src/features/oportunidades/kpi.test.ts`, Vitest, 8): período anterior de mesmo tamanho, granularidade, variação sem base, pontos percentuais, duração legível, minigráfico só com série real.
 - Webhook (`supabase/tests/functions/credits-webhook.test.ts`, Vitest, 9 verificações): assinatura válida, ausente, segredo errado, corpo adulterado, timestamp fora de 5 minutos, provedor não habilitado, tipo desconhecido.
 - E2E (`e2e/novos/N53-oportunidades.spec.ts`): fluxo completo pela interface, **concorrência real** (duas conexões disputando a última vaga; quatro cliques simultâneos com a mesma chave), isolamento, webhook não chamável pelo navegador, administração e mobile 375 px.
