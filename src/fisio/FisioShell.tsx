@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ArrowLeftRight, CalendarCheck, CalendarDays, Download, Dumbbell, Home, LifeBuoy, LogOut, Moon, Sun, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Handshake, CalendarCheck, CalendarDays, Download, Dumbbell, Home, LifeBuoy, LogOut, Moon, Sun, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { useAppTheme, applyTheme, readTheme, THEME_KEY, type ThemeMode } from "@/components/hp/theme";
 import { ROLE_LABEL } from "@/components/hp/nav";
@@ -21,6 +21,7 @@ export const FISIO_NAV: Item[] = [
   { to: "/fisio/repasses", label: "Repasses", icon: Wallet },
   { to: "/fisio/treinos", label: "Biblioteca de exercícios", icon: Dumbbell },
   { to: "/fisio/chamados", label: "Chamados", icon: LifeBuoy },
+  { to: "/academy/oportunidades", label: "Oportunidades", icon: Handshake },   // mesmo módulo da Academy (HP Oportunidades)
 ];
 
 /** Casca do Portal do Fisioterapeuta: barra lateral (computador) e inferior (celular, 5 abas) com vidro discreto; cabeçalho com o título da página e a Ajuda.

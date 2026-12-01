@@ -305,7 +305,7 @@ begin
   select * into w from public.credit_wallets where org_id = v_org and person_id = v_p;
   select credit_value_cents into v_cv from public.credit_price_versions where org_id = v_org and valid_from <= now() order by version desc limit 1;
   return jsonb_build_object('exists', w.id is not null, 'balance_credits', w.balance_credits, 'reserved_credits', w.reserved_credits, 'available_credits', w.balance_credits - w.reserved_credits,
-    'credit_value_cents', v_cv, 'pending_orders', (select count(*) from public.credit_payment_orders where person_id = v_p and org_id = v_org and status = 'pending' and expires_at > now()));
+    'credit_value_cents', v_cv, 'sandbox_payments_enabled', coalesce((select sandbox_payments_enabled from public.marketplace_settings where org_id = v_org), false), 'pending_orders', (select count(*) from public.credit_payment_orders where person_id = v_p and org_id = v_org and status = 'pending' and expires_at > now()));
 end $$;
 revoke all on function public.mkt_my_wallet() from public, anon; grant execute on function public.mkt_my_wallet() to authenticated;
 

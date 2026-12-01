@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { brl, fmtDate } from "@/lib/format";
 import { btnGhost, errText, inputCls, Msg, State, useMsg } from "@/lib/ui";
 import PortalShell from "./PortalShell";
+import { OportunidadesEntrada } from "@/features/oportunidades/Entrada";
 
 const Partner = () => {
   const qc = useQueryClient(); const [msg, m] = useMsg(); const [spec, setSpec] = useState<string | null>(null); const [bio, setBio] = useState<string | null>(null); const [reg, setReg] = useState<string | null>(null);
@@ -19,6 +20,7 @@ const Partner = () => {
   return (
     <PortalShell title="Portal do parceiro">
       <Msg m={msg} />
+      <OportunidadesEntrada />
       <State loading={profile.isLoading} error={profile.error} empty={!p} emptyText="Seu cadastro de parceiro ainda não foi aprovado." />
       {p && <>
         <section className="mb-8 grid gap-6 lg:grid-cols-2">

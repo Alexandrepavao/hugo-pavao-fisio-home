@@ -1,4 +1,4 @@
-import { Eye, FlaskConical, LineChart, BarChart3, Building, Building2, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, FileBarChart2, Filter, Gauge, LayoutGrid, FileSignature, FileText, GraduationCap, Handshake, HeartPulse, Image, Landmark, LayoutDashboard, ListChecks, Lock, Megaphone, MessageCircleQuestion, Package, Plug, Percent, Receipt, Repeat, ScrollText, Settings, ShieldCheck, ShoppingCart, Sunrise, Table2, Target, TrendingUp, LifeBuoy, Users, UsersRound, Wallet } from "lucide-react";
+import { Coins, Eye, FlaskConical, LineChart, BarChart3, Building, Building2, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, FileBarChart2, Filter, Gauge, LayoutGrid, FileSignature, FileText, GraduationCap, Handshake, HeartPulse, Image, Landmark, LayoutDashboard, ListChecks, Lock, Megaphone, MessageCircleQuestion, Package, Plug, Percent, Receipt, Repeat, ScrollText, Settings, ShieldCheck, ShoppingCart, Sunrise, Table2, Target, TrendingUp, LifeBuoy, Users, UsersRound, Wallet } from "lucide-react";
 import type { AppRole } from "@/auth/AuthProvider";
 import type { FrameNavSection } from "./AppFrame";
 import { APPS, appVisible, type AppId } from "./apps";
@@ -117,6 +117,7 @@ export const ACADEMY_NAV: FrameNavSection[] = [
 export const PARCEIROS_NAV: FrameNavSection[] = [
   { label: "Rede", items: [
     { to: "/admin/parceiros", label: "Parceiros", icon: Handshake, keywords: "indicações encaminhamentos repasses" },
+    { to: "/admin/oportunidades", label: "HP Oportunidades", icon: Coins, roles: ["manager", "ops_admin", "finance"], keywords: "créditos oportunidades carteira habilitação aquisição contatos pacotes sandbox" },
   ] },
 ];
 

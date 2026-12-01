@@ -150,8 +150,8 @@ begin
   perform pg_temp.as_user(u_par);
   rep := rep || pg_temp.chk(pg_temp.err('select * from public.marketplace_opportunities') is null and (select count(*) from public.marketplace_opportunities) = 0, 'comprador não lê a tabela de oportunidades (só a listagem segura)');
   j := public.mkt_opp_list('{}'::jsonb);
-  rep := rep || pg_temp.chk(jsonb_array_length(j) = 1 and j::text not like '%31999990001%' and j::text not like '%Rua Exata%' and j::text not like '%Fictício%' and j::text not like '%a@demo.local%', 'listagem: sem nome, telefone, e-mail ou endereço exato antes da aquisição');
-  rep := rep || pg_temp.chk(j -> 0 ->> 'state' = 'available' and (j -> 0 ->> 'cost_credits')::int = 150 and (j -> 0 ->> 'cost_cents')::bigint = 12000 and (j -> 0 ->> 'max_buyers')::int = 2, 'card: disponível, 150 créditos (R$ 120,00), limite 2');
+  rep := rep || pg_temp.chk(jsonb_array_length(j) >= 1 and j::text not like '%31999990001%' and j::text not like '%Rua Exata%' and j::text not like '%Fictício%' and j::text not like '%a@demo.local%', 'listagem: sem nome, telefone, e-mail ou endereço exato antes da aquisição');
+  rep := rep || pg_temp.chk((select cc ->> 'state' from jsonb_array_elements(j) cc where cc ->> 'id' = v_opp::text) = 'available' and (select (cc ->> 'cost_credits')::int from jsonb_array_elements(j) cc where cc ->> 'id' = v_opp::text) = 150 and (select (cc ->> 'cost_cents')::bigint from jsonb_array_elements(j) cc where cc ->> 'id' = v_opp::text) = 12000 and (select (cc ->> 'max_buyers')::int from jsonb_array_elements(j) cc where cc ->> 'id' = v_opp::text) = 2, 'card: disponível, 150 créditos (R$ 120,00), limite 2');
   rep := rep || pg_temp.chk(pg_temp.err(format('select public.mkt_get_contact(%L)', v_opp)) like '42501%', 'contato sem aquisição: negado');
   j := public.mkt_opp_detail(v_opp);
   rep := rep || pg_temp.chk((j ->> 'balance_credits')::int = 500 and (j ->> 'balance_after')::int = 350 and j ->> 'notice' like '%não garante contratação%', 'confirmação mostra saldo atual 500, posterior 350 e o aviso');

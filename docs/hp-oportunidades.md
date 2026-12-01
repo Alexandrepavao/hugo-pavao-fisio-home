@@ -1,0 +1,82 @@
+# HP Oportunidades — carteira de créditos e aquisição de oportunidades
+
+Módulo do HP Group Hub (mesmo login, mesma organização, mesmo banco). Parceiros aprovados e alunos da Academy **habilitados** compram créditos e usam o saldo para liberar o contato de pessoas que procuram fisioterapia, acompanhando cada contato no próprio CRM.
+
+> **Estado desta entrega: somente Dev, pagamento em SANDBOX.** Não há provedor de pagamento contratado: o pagamento real está **bloqueado por constraint no banco** (`marketplace_settings.real_payments_enabled = false`) e os benefícios da Academy estão **desligados** (sem função que os aplique). A política comercial está **PENDENTE de validação**. Nada foi para produção.
+
+## 1. O que foi construído (migrations 160–164)
+
+| Migration | Conteúdo |
+|---|---|
+| `160_oportunidades_base` | Configuração por organização (`marketplace_settings`), permissão financeira específica (`marketplace_permissions`), **preços versionados** (`credit_price_versions`, `credit_packages`, `credit_package_versions`, imutáveis, piso R$ 0,64), benefícios futuros desligados (`credit_benefit_rules`), **habilitação profissional** (`marketplace_enablements` + checklist), elegibilidade (`private.mkt_eligibility`), etapas do CRM do comprador |
+| `161_oportunidades_carteira` | `credit_wallets`, **`credit_ledger` imutável**, `credit_payment_orders`, `credit_webhook_events` (idempotência), `credit_chargebacks`, `private.credit_post` (única porta do saldo), webhook (`credit_webhook_ingest`, só `service_role`), sandbox, reembolso, chargeback, ajuste compensatório, reconciliação |
+| `162_oportunidades_aquisicao` | `marketplace_opportunities`, contato protegido, autorizações de publicação, destinatários, `opportunity_purchases`, `opportunity_access_grants`, **desbloqueio atômico** (`mkt_opp_unlock`), CRM privado (`marketplace_deals`), revisão/estorno em créditos, fluxo de publicação |
+| `163_oportunidades_indicadores` | KPIs do parceiro e da administração (numerador, denominador, período, modo real × sandbox) |
+| `164_oportunidades_extrato_pedidos` | leitura do extrato e dos pedidos do próprio comprador |
+
+Front: `src/features/oportunidades/` (módulo do comprador, rota **`/academy/oportunidades`**) e `src/pages/admin/oportunidades/` (administração, rota **`/admin/oportunidades`**, no aplicativo *Parceiros*). Edge Function `supabase/functions/credits-webhook/` (webhook assinado).
+
+Entradas: aba **Oportunidades** na barra do portal (Academy/Parceiro), cartão no topo da Academy e do Portal do parceiro, item no menu do Portal do Fisioterapeuta e item “HP Oportunidades” no app Parceiros da gestão.
+
+## 2. Regras centrais (todas no servidor)
+
+**Elegibilidade** (`private.mkt_eligibility`) considera **separadamente** parceria ativa, matrícula vigente e habilitação:
+`pode comprar e adquirir = módulo ligado ∧ habilitação aprovada ∧ sem suspensão/bloqueio ∧ (parceria ativa ∨ matrícula vigente)`.
+
+- Matrícula **não** equivale a habilitação: o aluno vê apresentação, checklist e status; não compra nem lista oportunidades até ser aprovado.
+- Quem é parceiro **e** aluno tem **uma** pessoa, **uma** habilitação, **uma** carteira por organização.
+- Suspensão e matrícula vencida bloqueiam **novas** compras/aquisições; saldo, histórico e contatos já adquiridos são preservados. Suspensão exige motivo **e** canal de resolução (visíveis ao profissional).
+- Nada é condicionado à conclusão de cursos; nenhum crédito grátis, bônus ou desconto automático existe.
+
+**Preços (versionados, nunca no front):** 1 crédito = R$ 0,80; pacotes 500/1.000/2.500/5.000 = R$ 400/800/2.000/4.000; custos 150/225/300 créditos (R$ 120/180/240); sem desconto por volume; piso R$ 0,64 por crédito vendido (com bônus) validado por trigger. Versões são imutáveis: pedidos e aquisições guardam o preço da época.
+
+**Recarga:** escolher pacote → revisar → `credit_order_create` (preço/recebedor definidos no servidor) → pagar → **confirmação autenticada** → crédito **uma única vez** (`recharge:<pedido>`) → extrato + evento financeiro + e-mail (fila `notification_queue`, Resend). Retorno do navegador, URL ou estado do front **nunca** creditam.
+Webhook (`credits-webhook`): assinatura HMAC-SHA256 com timestamp (tolerância 5 min), *fail closed* sem segredo; idempotência por (provedor, id do evento); reconciliação de pedido, valor, moeda e recebedor; evento repetido → `duplicate`; estorno/chargeback **antes** do pagamento → `held`, aplicado quando o pagamento chega; `failed/expired` depois de pago nunca rebaixam.
+
+**Desbloqueio (`mkt_opp_unlock`) — uma transação:** trava a oportunidade e depois a carteira (ordem fixa, sem deadlock) → valida elegibilidade, audiência, compatibilidade (área, modalidade, cidade), prazo, autorização vigente, limite de compradores e saldo → desconta (extrato) → concede acesso → registra aquisição → cria o item no CRM do comprador. Chave de idempotência por clique; reenvio devolve a aquisição existente sem nova cobrança; a última vaga nunca é vendida duas vezes. Saldo insuficiente abre a recarga mantendo a seleção; depois de pagar, **pede nova confirmação**.
+
+**Contato protegido:** nome, telefone, e-mail e endereço exato vivem numa tabela **sem policy e sem GRANT**; só `mkt_get_contact` (com concessão ativa; consulta registrada) os devolve. A listagem entrega só campos que o paciente autorizou exibir (`publishable`).
+
+**CRM:** cada aquisição cria um item **privado** em `marketplace_deals` (etapas configuráveis em `marketplace_deal_stages`: contato adquirido → tentativa → em conversa → avaliação agendada → avaliação realizada → proposta → convertido/perdido). Nem outros parceiros nem a gestão leem notas e conversas. **Não** cria paciente, pessoa nem oportunidade interna da HP; o fluxo avaliação → paciente pendente → venda → ativação pela 1ª parcela paga continua intacto. Decisão de projeto: o CRM do comprador usa **etapas próprias** (não a tabela `pipelines` interna) porque o CRM da HP lista todos os funis ativos e passaria a expor itens de parceiros.
+
+**Publicação:** captado → em revisão → aprovado → publicado → (esgotado/encerrado/retirado). Publicar exige: custo definido pela administração, revisão registrada, **autorização do paciente** (quem, como, evidência, escopo, limite de parceiros ≥ limite da oportunidade, validade), meio de contato e destinatários (quando “selecionados”). Limite padrão de 3 parceiros; exclusiva = limite 1 (regime visível antes da aquisição). Revogar a autorização retira a oportunidade. Não há selos “verificado/qualificado”.
+
+**Revisão e estornos (separados):** estorno **em créditos** (problema na oportunidade: contato incorreto, duplicada para o mesmo comprador, inexistente/retirada antes da aquisição, divergência relevante) × **reembolso financeiro** da recarga × **chargeback** (débito do que ainda há na carteira, ocorrência registrada, **bloqueio de novas aquisições** até tratamento). Não fechar o atendimento não é motivo. Ajuste manual = lançamento compensatório com motivo e autor, exige a permissão financeira específica (concedida pelo gestor).
+
+**Indicadores:** cada um devolve numerador/denominador/período; sem base → `null` (“—”), nunca zero. Modo **real** (padrão) não lê simulações nem oportunidades de demonstração; modo **sandbox** lê só simulações. Coorte: aquisições do período e seu andamento. Parceiro+aluno contam uma vez. Receita recebida, créditos disponíveis (obrigação com compradores) e consumo (base provável de reconhecimento — regra contábil a validar) são medidas separadas. Margem e custo de captação: `null` (não há custo registrado).
+
+## 3. Roteiro administrativo (Dev)
+
+1. **Política e acessos**: ligar o módulo; ligar “Simular pagamento (teste)” só em homologação; manter a política como *pendente*; conceder a **permissão financeira** a quem vai ajustar saldo/reembolsar.
+2. **Habilitações**: conferir registro e identidade (itens do checklist) → *Aprovar* (ou *Pedir ajustes*); *Suspender* exige motivo e canal.
+3. **Oportunidades**: *Nova oportunidade* (campos públicos × contato protegido; custo = nível definido pela administração) → *Enviar à revisão* → *Registrar autorização* → *Aprovar* (registrando a revisão) → *Publicar*. *Encerrar/Retirar* quando necessário.
+4. **Carteiras e pagamentos**: extrato por comprador, reconciliação (saldo = soma do extrato), pedidos, reembolso da recarga, tratamento de chargeback, ajustes e o registro dos eventos do provedor.
+5. **Aquisições e revisões**: decidir solicitações (aprovar estorno em créditos / negar com justificativa).
+6. **Pacotes e preços**: nova versão de pacote ou de preços (nunca edita o passado); piso validado.
+
+## 4. Funcional × sandbox × pendente
+
+| Item | Situação |
+|---|---|
+| Habilitação, elegibilidade, carteira, extrato, desbloqueio atômico, contato protegido, CRM privado, revisão/estorno, suspensão, chargeback, ajustes, KPIs, preços versionados, administração | **Funcional em Dev** (testes SQL N21/N22 e E2E N53) |
+| Pagamento | **Só sandbox** (simulado pelo próprio servidor; marcado “teste”; fora dos indicadores reais) |
+| Webhook assinado | **Implementado e testado** (assinatura HMAC em Vitest; idempotência, reconciliação e fora de ordem no banco). A função de borda **ainda não foi publicada no Dev** (publicar e definir `CREDITS_WEBHOOK_SECRET` dependem de autorização — ver pendências); o fluxo de teste usa o caminho sandbox do banco, que passa pelo mesmo núcleo |
+| Provedor real (checkout, assinatura do provedor, reconsulta) | **Não existe.** Depende de contratação e homologação |
+| E-mail de confirmação | Enfileirado em `notification_queue`; envio pela Resend depende da publicação/agendamento do `notify-dispatch` (já era assim para os lembretes) |
+| Benefícios da Academy | Estrutura pronta e **desligada** por constraint |
+
+## 5. Pendências externas (específicas)
+
+1. **Provedor de pagamento** (decisão e contratação do dono): escolher, contratar, cadastrar o recebedor, implementar o adaptador (mapear o formato do provedor para o evento interno da `credits-webhook`) e a reconsulta; só então relaxar a constraint `mkt_real_payments_blocked` por migration revisada. Os testes de assinatura real, eventos fora de ordem do provedor e reconsulta **não foram exercitados** com provedor real.
+2. **Política comercial** (jurídico + comercial): validar textos, preços, janela de revisão, regime de compartilhamento e termos de uso dos dados recebidos (LGPD: base legal do compartilhamento de contato, autorização do paciente e política de retenção).
+3. **Edge Function `credits-webhook`**: publicar no Dev com `verify_jwt=false` e definir `CREDITS_WEBHOOK_SECRET` (painel/CLI do Supabase; nunca no Git). Em produção, o mesmo, depois do provedor.
+4. **Entrega de e-mail** (publicar/agendar `notify-dispatch`; domínio na Resend) e rastreio de entrega.
+5. **Reconhecimento contábil** das recargas (passivo × receita) — regra a definir com a contabilidade.
+6. **Conteúdos da Academy** sobre atendimento comercial/avaliação/proposta/acompanhamento: nenhum curso publicado com esse tema foi encontrado; a tela mostra apenas o que existir.
+7. **Validação do registro no conselho**: hoje é conferência humana (item do checklist); não há consulta automática ao CREFITO.
+
+## 6. Testes
+
+- SQL (`supabase/tests/novos`): **N21** (70 verificações) e **N22** (40) — habilitação, elegibilidade, preços/piso/imutabilidade, recarga, webhook (valor/moeda/recebedor divergentes, duplicado, fora de ordem), extrato imutável, publicação, contato protegido, desbloqueio, CRM privado, isolamento entre compradores e organizações, revisão/estorno, matrícula vencida, suspensão, chargeback, ajustes e permissão financeira, expiração/retirada, KPIs (sem dado = null; sandbox separado).
+- Webhook (`supabase/tests/functions/credits-webhook.test.ts`, Vitest, 9 verificações): assinatura válida, ausente, segredo errado, corpo adulterado, timestamp fora de 5 minutos, provedor não habilitado, tipo desconhecido.
+- E2E (`e2e/novos/N53-oportunidades.spec.ts`): fluxo completo pela interface, **concorrência real** (duas conexões disputando a última vaga; quatro cliques simultâneos com a mesma chave), isolamento, webhook não chamável pelo navegador, administração e mobile 375 px.
