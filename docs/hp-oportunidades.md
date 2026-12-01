@@ -60,7 +60,7 @@ Webhook (`credits-webhook`): assinatura HMAC-SHA256 com timestamp (tolerância 5
 |---|---|
 | Habilitação, elegibilidade, carteira, extrato, desbloqueio atômico, contato protegido, CRM privado, revisão/estorno, suspensão, chargeback, ajustes, KPIs, preços versionados, administração | **Funcional em Dev** (testes SQL N21/N22 e E2E N53) |
 | Pagamento | **Só sandbox** (simulado pelo próprio servidor; marcado “teste”; fora dos indicadores reais) |
-| Webhook assinado | **Implementado e testado** (assinatura HMAC em Vitest; idempotência, reconciliação e fora de ordem no banco). A função de borda **ainda não foi publicada no Dev** (publicar e definir `CREDITS_WEBHOOK_SECRET` dependem de autorização — ver pendências); o fluxo de teste usa o caminho sandbox do banco, que passa pelo mesmo núcleo |
+| Webhook assinado | **Implementado e testado** (assinatura HMAC em Vitest; idempotência, reconciliação e fora de ordem no banco). **Publicada no Dev** (`verify_jwt=false`, segredo `CREDITS_WEBHOOK_SECRET` só no painel do Supabase) e exercitada com chamadas reais em 01/12: sem assinatura → 401; assinatura errada → 401 e saldo intacto; evento assinado → creditado; mesmo evento de novo → `duplicate`, saldo inalterado. O botão de teste da tela usa o caminho sandbox do banco, que passa pelo mesmo núcleo. Em produção, depois do provedor |
 | Provedor real (checkout, assinatura do provedor, reconsulta) | **Não existe.** Depende de contratação e homologação |
 | E-mail de confirmação | Enfileirado em `notification_queue`; envio pela Resend depende da publicação/agendamento do `notify-dispatch` (já era assim para os lembretes) |
 | Benefícios da Academy | Estrutura pronta e **desligada** por constraint |
@@ -69,7 +69,7 @@ Webhook (`credits-webhook`): assinatura HMAC-SHA256 com timestamp (tolerância 5
 
 1. **Provedor de pagamento** (decisão e contratação do dono): escolher, contratar, cadastrar o recebedor, implementar o adaptador (mapear o formato do provedor para o evento interno da `credits-webhook`) e a reconsulta; só então relaxar a constraint `mkt_real_payments_blocked` por migration revisada. Os testes de assinatura real, eventos fora de ordem do provedor e reconsulta **não foram exercitados** com provedor real.
 2. **Política comercial** (jurídico + comercial): validar textos, preços, janela de revisão, regime de compartilhamento e termos de uso dos dados recebidos (LGPD: base legal do compartilhamento de contato, autorização do paciente e política de retenção).
-3. **Edge Function `credits-webhook`**: publicar no Dev com `verify_jwt=false` e definir `CREDITS_WEBHOOK_SECRET` (painel/CLI do Supabase; nunca no Git). Em produção, o mesmo, depois do provedor.
+3. **Edge Function `credits-webhook` em produção**: publicar com `verify_jwt=false` e definir o segredo no painel (nunca no Git), só depois do provedor. No Dev já está publicada.
 4. **Entrega de e-mail** (publicar/agendar `notify-dispatch`; domínio na Resend) e rastreio de entrega.
 5. **Reconhecimento contábil** das recargas (passivo × receita) — regra a definir com a contabilidade.
 6. **Conteúdos da Academy** sobre atendimento comercial/avaliação/proposta/acompanhamento: nenhum curso publicado com esse tema foi encontrado; a tela mostra apenas o que existir.
