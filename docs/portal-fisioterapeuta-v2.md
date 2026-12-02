@@ -1,6 +1,6 @@
 # Portal do Fisioterapeuta v2 (`/fisio/*`) — reformulação
 
-Branch `feat/portal-fisio-v2` (a partir da `origin/main` em `abc9359`, PR #40 em produção). **Só Dev e preview; sem merge, sem produção, sem DNS.** Capturas comparáveis (conta de QA do Dev, dados de teste do próprio Dev — nenhum dado real): `docs/screenshots/fisio-v2/antes` × `docs/screenshots/fisio-v2/depois` (computador 1440, tablet 820, celular 390), geradas por `e2e/tools/shots-fisio.mjs`.
+Fase 1: branch `feat/portal-fisio-v2` (PR #45, **em produção desde 29/11/2026**, commit `8bb8a1c6cc1a`). Fase 2: §9 (branch `feat/portal-fisio-v2b`, PR rascunho, só Dev/preview até aprovação). Capturas comparáveis (conta de QA do Dev, dados de teste do próprio Dev — nenhum dado real): `docs/screenshots/fisio-v2/antes` × `docs/screenshots/fisio-v2/depois` (computador 1440, tablet 820, celular 390), geradas por `e2e/tools/shots-fisio.mjs`.
 
 ## 1. Estado verificado antes de mexer
 - `main` local estava 29 commits atrás; o trabalho foi feito em worktree próprio `D:\Claude\hp-fisio` (junção de `node_modules` para `hp-mkt-dash`, `.env.local` do Dev, Vite próprio na 5191 com `cacheDir` fora do repositório — `vite.fisio.config.ts` não versionado).
@@ -62,7 +62,7 @@ Gráficos: situação dos atendimentos; realizados por semana (8 semanas); seman
 
 ## 5. Funções novas (Dev; somente leitura; `revoke … from public, anon; grant … to authenticated`)
 - `20261128000156_prof_carteira.sql` — carteira do profissional com estado da matrícula (`patient_enrollments` só é legível por função), último/próximo atendimento e plano; mesmo critério de vínculo do `prof_home` (totais reconciliam: N44-2).
-- `20261128000157_prof_registros_pendentes.sql` — atendimentos realizados sem `session_notes`. **Aplicadas só no Dev** (`aplicar-dev.mjs`); produção ainda não as tem — ver §8.
+- `20261128000157_prof_registros_pendentes.sql` — atendimentos realizados sem `session_notes`. **Em produção desde 29/11/2026** (aplicadas pelo `promover`, com backup); o Dev as tem desde 28/11. As funções da fase 2 estão na §9.
 
 ## 6. Preservado
 Regras de agenda (disponibilidade, conflito, remarcação, pacotes/sessões, Google Calendar) — usadas pela tela existente dentro de “Agendar e gerir”; vínculo profissional–paciente e revogação (RPCs/RLS); restrições clínicas (nota clínica e contraindicações só do profissional); plano sempre definido pelo profissional; “venda feita” não ativa paciente; publicar/convidar/vender/confirmar pagamento separados; atalho gestão↔fisio (`go-gestao`); PWA; “ver como”. Nenhum valor de repasse fixo no código.
@@ -79,5 +79,23 @@ Typecheck e lint: limpos nos arquivos novos/alterados (o único erro de lint do 
 ## 8. Pendências reais e bloqueios
 - **Não feito** (escopo pedido): agendamento em gaveta; miniaturas/painel de revisão da apresentação e do orçamento; agrupamento de áreas; redesenho do editor de condições; refazer Meu dia e Chamados por dentro; tela de configurações do profissional; contestação de repasse; KPIs de conversão/objetivos/chamados por profissional; ocupação ao longo do tempo; miniatura real de exercício.
 - Integração CRM/venda/pagamento/ativação: **verificada apenas pelas suítes existentes (N36-1, N42)**; não alterei essas regras.
-- As 2 funções novas precisam de migration em produção antes de qualquer promoção (`node supabase/tools/promover.mjs --pr=<n>` cuida do fluxo; **não promovi**).
 - Revogar o token do Supabase ao final desta rodada.
+
+## 9. Fase 2 (02/12/2026) — o que foi fechado
+Branch `feat/portal-fisio-v2b` a partir da `main` que já inclui o redesign glass (#47). **Só Dev/preview**; produção só com aprovação.
+| Item aberto na fase 1 | Resultado |
+|---|---|
+| Novo agendamento em gaveta | **Feito** — `NewAppointment.tsx`: paciente da carteira, serviço, dia, horário livre (`available_slots`), formato; usa `book_appointment` e `appointment_set_mode` (mesmas regras de conflito, sessões e fuso). Aceite: N45-1 (agenda de verdade e cancela o próprio teste). |
+| Miniaturas e painel de revisão do orçamento/apresentação | **Feito** — `DeckReview.tsx`: miniaturas (cada uma é o slide real, reduzido), prévia principal sincronizada, painel lateral com o que entra, produto e orçamento, faixa de estado (Rascunho → Revisão → Versão aprovada). Regras comerciais e testids preservados; aceite: N42 (jornada inteira). |
+| Agrupamento das 16 áreas | **Feito como PROPOSTA a aprovar** — 6 grupos (`AREA_GROUPS` em `PresentationWorkspace.tsx`), só organização da tela; o catálogo e os dados salvos não mudam. Trocar os grupos é editar a constante. Aceite: N45-4. |
+| Meu dia e Chamados por dentro | **Parcial** — as explicações longas (Google Calendar e prazo/privacidade dos chamados) passaram para “Como funciona”, com a frase essencial visível. A estrutura interna dessas telas continua a existente (já recebe o visual glass da casca). Aceite: N45-5, R10 ajustado. |
+| Editor de condições | **Não alterado** — já era em cards compactos e envolve decisão clínica; fica como está. |
+| Configurações do profissional | **Feito** — `/fisio/configuracoes`: Meus dados (tela de conta existente + “como apareço”, sem inventar credenciais), Preferências (aparência, reiniciar tutoriais, instalar) e atalhos de disponibilidade e Google Agenda. Aceite: N45-2. |
+| Contestação de repasse | **Feito** — botão “Contestar” no extrato → gaveta → registro; a gestão vê e responde em Financeiro › Preços e repasses › Contestações. **Não usa `support_tickets`** (aqueles chamados pertencem ao paciente e ele os vê): tabela própria `payout_disputes`, auditada, um pedido aberto por lançamento. Não altera valor, não estorna, não notifica fora. Aceite: N45-6/7. |
+| Conversão, objetivos, chamados por profissional | **Feito com base real** — `prof_kpis_extra`: avaliações → contratação (oportunidade ganha no CRM) e → ativação por pagamento (separadas, com tempo médio só das ativadas); objetivos alcançados; chamados clínicos (abertos, resolvidos, 1ª resposta). Sem base = “—”. Aceite: N45-3. |
+| Ocupação ao longo do tempo | **Feito** — `prof_occupancy_weekly`: gráfico por semana (8 semanas), semana sem disponibilidade fica de fora. |
+| Miniatura real de exercício | **Bloqueado** — o vídeo é Bunny (reprodução por link assinado) e o sistema não guarda nem expõe uma imagem de capa; precisaria de configuração do Bunny e de uma função nova. Os cartões seguem com “Sem mídia”/“Vídeo disponível”. |
+| Tema escuro | **Coberto pelo redesign glass (#47)**, que passou a ser o visual padrão dos três ambientes; não repeti a varredura de contraste de todas as telas. |
+
+Funções novas (somente leitura, exceto as de contestação): `20261202000165_prof_kpis_extra.sql` (`prof_kpis_extra`, `prof_occupancy_weekly`) e `20261202000166_payout_disputes.sql` (`payout_disputes` + `prof_payout_dispute_open`, `prof_payout_disputes`, `payout_disputes_admin`, `payout_dispute_resolve`). **Aplicadas só no Dev.**
+Testes: novo `N45` (7), N34 (8/8), N33 (5/5), N36 (7/7), `vitest` 183 ✔, lint sem erros. N34/N36/N33/vitest/lint voltaram a passar: eram falhas de dado de teste no Dev (atendimentos de teste antigos colidindo), de rótulo desatualizado (N36-2 agora usa o editor de condições), de premissa de usuário (N33-1) e de coleta (um script do Node no Vitest; erros `any` do R06).

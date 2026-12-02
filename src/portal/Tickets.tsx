@@ -92,7 +92,7 @@ export const SupportQueue = () => {
   const k = useQuery({ queryKey: ["support-kpis"], retry: false, enabled: hasRole("manager", "ops_admin", "unit_manager"), queryFn: async () => { const { data, error } = await supabase.rpc("support_kpis"); if (error) throw error; return data as Kpis; } });
   return (
     <div>
-      <p className="mb-3 flex items-center gap-2 text-sm text-muted-foreground"><LifeBuoy size={16} aria-hidden />Primeira resposta em até 24 horas (clínico: corridas; demais: úteis). Chamado clínico só é lido pelo fisio vinculado e pelo gestor; aqui a equipe vê que ele existe.</p>
+      <details className="mb-3 text-sm text-muted-foreground"><summary className="flex cursor-pointer items-center gap-2" data-testid="tk-como-funciona"><LifeBuoy size={16} aria-hidden />Prazo de resposta e quem lê cada chamado <span className="underline">(como funciona)</span></summary><p className="mt-2">Primeira resposta em até 24 horas (clínico: corridas; demais: úteis). Chamado clínico só é lido pelo fisio vinculado e pelo gestor; aqui a equipe vê que ele existe.</p></details>
       {k.data && <div className="mb-4"><KpiGrid>
         <StatCard label="Abertos" value={k.data.open} basis={`${k.data.total} nos últimos 30 dias`} />
         <StatCard label="Fora do prazo" value={k.data.breached} tone={k.data.breached > 0 ? "danger" : undefined} basis="sem 1ª resposta e prazo vencido" />

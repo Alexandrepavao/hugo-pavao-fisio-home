@@ -7,6 +7,7 @@ import { btnGhost, btnPrimary, confirmDialog, EmptyState, inputCls, Msg, State, 
 import { apiText, deckQuoteUpdate, presentationPublish, type QuoteInput, deckApprove, deckExportLog, deckGet, deckGenerate, deckOptions, deckRead, deckUpdate, myDeck, myDeckRespond, type DeckOption } from "@/pages/apresentacao/api";
 import { PAY_METHOD_LABEL, SELECTION_LABEL, type DeckData, type DeckSelection } from "./deckModel";
 import DeckViewer from "./DeckViewer";
+import DeckReview from "./DeckReview";
 import { ensureDeckFonts } from "./fonts";
 
 /** Endereço do aplicativo para os links do PDF: origem desta página (nunca recebida do servidor ou digitada) + base da organização. A identificação da proposta é o id; o acesso exige login. */
@@ -93,7 +94,10 @@ export const DeckTab = ({ enrollmentId, presentationId, publishedVersion, unpubl
     <div className="grid gap-3" data-testid="pw-deck">
       <div className="pw-card">
         <h2 className="font-semibold">Apresentação em PDF (16:9) para o paciente</h2>
-        <p className="text-sm">Fluxo: <b>gerar rascunho</b> (retrato da avaliação e da apresentação publicada) → <b>revisar</b> (escolher o que entra e a oferta) → <b>aprovar versão</b> (fica congelada) → <b>visualizar</b> → <b>exportar PDF</b>. Anotações internas nunca entram; nada é enviado ao paciente sozinho.</p>
+        <ol className="dr-flow" aria-label="Estado da versão" data-testid="pw-deck-state">
+          {([["Rascunho", !!draft || !!st.data?.versions.length], ["Revisão", !!draft], ["Versão aprovada", !!st.data?.versions.length]] as [string, boolean][]).map(([l, on], n) => <li key={l} data-on={on ? "1" : undefined} data-current={(!draft && !st.data?.versions.length ? n === 0 : draft ? n === 1 : n === 2) ? "1" : undefined}><span aria-hidden>{n + 1}</span>{l}</li>)}
+        </ol>
+        <p className="pw-help m-0">{draft ? "Rascunho em revisão: o paciente ainda não o vê." : st.data?.versions.length ? `Última versão aprovada: ${Math.max(...st.data.versions.map((v) => v.version))}. Para mudar algo, gere um novo rascunho.` : "Nenhum rascunho ainda."} Anotações internas nunca entram; nada é enviado ao paciente sozinho.</p>
         {publishedVersion === 0 && <div className="pw-warn" data-testid="pw-deck-needs-publish">{canPublish ? "Ainda não há apresentação publicada: ao gerar, ela será publicada antes (com a sua confirmação), porque o documento usa exatamente o que o paciente pode ver." : "Complete a avaliação (área, queixa e objetivo) para poder gerar a apresentação."}</div>}{publishedVersion > 0 && unpublished && <div className="pw-warn" data-testid="pw-deck-unpublished">Há alterações na avaliação ainda não publicadas: ao gerar, elas serão publicadas antes (com a sua confirmação).</div>}
         <Msg m={msg} /><State loading={st.isLoading} error={st.error ? new Error(apiText(st.error)) : undefined} />
         <div className="flex flex-wrap items-center gap-2"><button type="button" className={btnPrimary} disabled={gen.isPending || (publishedVersion === 0 && !canPublish)} onClick={() => void startLive()} data-testid="pw-deck-live"><Presentation size={14} className="mr-1 inline" aria-hidden />Gerar apresentação para mostrar ao paciente</button><span className="text-xs text-muted-foreground">Usa os dados que você acabou de registrar, gera o rascunho e abre em tela cheia. Depois você revisa e aprova a versão que o paciente recebe.</span></div>
@@ -101,7 +105,10 @@ export const DeckTab = ({ enrollmentId, presentationId, publishedVersion, unpubl
       </div>
 
       {live && <LiveDeck d={live} appBase={appBase} onClose={closeLive} />}
-      {draft && (<>
+      {draft && (
+        <div className="dr-layout">
+          <div className="dr-stage"><DeckReview d={draft} appBase={appBase} /></div>
+          <aside className="dr-side" aria-label="Conteúdo e configurações do documento">
         <div className="pw-card" data-testid="pw-deck-review">
           <h3 className="font-semibold">Revisão do rascunho <span className="text-xs font-normal text-muted-foreground">· dados de {fmtDateTime(draft.snapshot.generated_at)}</span></h3>
           <fieldset className="grid gap-1 sm:grid-cols-2"><legend className="text-xs text-muted-foreground mb-1">O que entra no documento</legend>
@@ -117,8 +124,8 @@ export const DeckTab = ({ enrollmentId, presentationId, publishedVersion, unpubl
           <p className="pw-help">O rascunho é só para revisão: o paciente <b>não</b> o vê. Aprovar não envia nada, não cria venda nem ativa o paciente.</p>
         </div>
         {draft.offer && <div className="pw-card"><QuoteEditor d={draft} onDraft={() => void refresh()} /></div>}
-        <div data-testid="pw-deck-preview"><DeckViewer d={draft} ctx={{ appBase, interactive: false }} /></div>
-      </>)}
+          </aside>
+        </div>)}
 
       <div className="pw-card" data-testid="pw-deck-versions">
         <h3 className="font-semibold">Versões aprovadas</h3>
