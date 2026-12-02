@@ -57,7 +57,7 @@ test.describe.serial("@novo HP — gestor que também é fisioterapeuta", () => 
   test("3. alterna entre gestão e portal do fisioterapeuta", async ({ browser }) => {
     const c = await browser.newContext(); await injetarSessao(c, await entrar()); const p = await c.newPage();
     await p.goto("/admin"); await expect(p.getByTestId("go-fisio")).toBeVisible({ timeout: 30_000 });
-    await p.getByTestId("go-fisio").click(); await expect(p).toHaveURL(/\/fisio/); await expect(p.getByRole("heading", { name: "Portal do fisioterapeuta" })).toBeVisible({ timeout: 30_000 });
+    await p.getByTestId("go-fisio").click(); await expect(p).toHaveURL(/\/fisio/); await expect(p.getByTestId("banner-title")).toBeVisible({ timeout: 30_000 });
     await expect(p.getByText(/Sem permissão ou falha ao carregar/)).toHaveCount(0, { timeout: 30_000 });   // o início do portal abre (exige o cadastro de profissional ligado à conta)
     await expect(p.getByTestId("go-gestao")).toContainText("Alterar para a gestão");   // atalho sempre visível na barra lateral do portal
     await p.getByTestId("go-gestao").click(); await expect(p).toHaveURL(/\/admin/);

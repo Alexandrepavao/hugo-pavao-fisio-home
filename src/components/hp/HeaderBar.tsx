@@ -9,15 +9,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { BUILD_INFO, IS_PRODUCTION } from "@/lib/release";
 import { ROLE_LABEL } from "./nav";
 import { useAttention } from "./attention";
-import { applyTheme, readTheme, THEME_KEY, type ThemeMode } from "./theme";
+import ThemeMenu, { ThemeRadioItems } from "./ThemeMenu";
+import SelectEnhancer from "./SelectEnhancer";
 import { HelpMenu } from "./ajuda/ajuda";
 import type { HpApp } from "./apps";
-
-const useThemeMode = () => {
-  const [theme, setTheme] = useState<ThemeMode>(readTheme);
-  useEffect(() => { applyTheme(theme); try { localStorage.setItem(THEME_KEY, theme); } catch { /* sem storage */ } }, [theme]);
-  return [theme, () => setTheme((t) => (t === "dark" ? "light" : "dark"))] as const;
-};
 
 /** Selo do ambiente: fora de produção, teste/preview usa banco Dev com dados fictícios. Fica no cabeçalho (nunca sobre a barra lateral). */
 const EnvPill = () => {
@@ -66,13 +61,13 @@ const HeaderBar = ({ app, section, apps, collapsed, onToggleCollapsed, drawerOpe
   homeTo?: string; profileExtra?: ReactNode;
 }) => {
   const { user, roles, signOut, hasRole } = useAuth();
-  const [theme, toggleTheme] = useThemeMode();
   const account = useMyAccount();
   const roleNames = [...new Set(roles.map((r) => ROLE_LABEL[r.role]))].join(", ");
   const who = shownName(account.data, user?.email);
   const initials = initialsOf(who);
   return (
     <header className="hp-header">
+      <SelectEnhancer />
       <div className="hp-hd-brandcol">
         <button className="hp-hd-iconbtn hp-menu-mobile" onClick={onOpenDrawer} aria-label="Abrir menu" aria-expanded={drawerOpen}><Menu size={19} /></button>
         <Link to={homeTo} className="hp-hd-brand" aria-label="HP Group — início do aplicativo"><img src={logo} alt="" /></Link>
@@ -103,8 +98,7 @@ const HeaderBar = ({ app, section, apps, collapsed, onToggleCollapsed, drawerOpe
       <button className="hp-hd-iconbtn md:hidden" onClick={onSearch} aria-label="Buscar"><Search size={18} /></button>
       <HelpMenu />
       <Notifications />
-      <button className="hp-hd-iconbtn hidden sm:inline-flex" onClick={toggleTheme} aria-label={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Tema claro" : "Tema escuro"}>
-        {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
+      <ThemeMenu className="hp-hd-iconbtn hidden sm:inline-flex" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="hp-hd-user" aria-label="Menu do usuário">
@@ -121,7 +115,7 @@ const HeaderBar = ({ app, section, apps, collapsed, onToggleCollapsed, drawerOpe
           {hasRole("manager", "ops_admin") && <DropdownMenuItem asChild><Link to="/admin/configuracoes" data-testid="menu-configuracoes-sistema"><Settings className="mr-2 h-4 w-4" aria-hidden />Configurações do sistema</Link></DropdownMenuItem>}
           <DropdownMenuSeparator />
           {profileExtra}
-          <DropdownMenuItem className="sm:hidden" onSelect={toggleTheme}>{theme === "dark" ? <Sun className="mr-2 h-4 w-4" aria-hidden /> : <Moon className="mr-2 h-4 w-4" aria-hidden />}{theme === "dark" ? "Tema claro" : "Tema escuro"}</DropdownMenuItem>
+          <ThemeRadioItems className="sm:hidden" />
           <DropdownMenuItem onSelect={() => void signOut()}><LogOut className="mr-2 h-4 w-4" aria-hidden />Sair</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

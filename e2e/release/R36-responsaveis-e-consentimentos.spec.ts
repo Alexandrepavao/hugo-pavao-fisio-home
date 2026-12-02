@@ -40,7 +40,7 @@ test.describe.serial("@release Responsável legal, consentimentos e acesso do ad
     await uiLogin(page, emailMae, pass); await expect(page).toHaveURL(/\/paciente$/, { timeout: 40_000 }); await expect(page.getByTestId("patient-home")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("acting-banner")).toHaveCount(0);
     await page.getByRole("button", { name: "Menu do usuário" }).click(); await page.getByTestId("acting-option").filter({ hasText: crianca }).click();
-    await expect(page.getByTestId("acting-banner")).toContainText(crianca); await expect(page.getByRole("heading", { level: 1 })).toContainText(`Olá, ${crianca.split(" ")[0]}`, { timeout: 30_000 });
+    await expect(page.getByTestId("acting-banner")).toContainText(crianca); await expect(page.getByRole("heading", { level: 1 })).toContainText(new RegExp(`(Bom dia|Boa tarde|Boa noite), ${crianca.split(" ")[0]}`), { timeout: 30_000 });   // a saudação do banner é da pessoa atendida (não de quem está logado)
     await page.goto("/paciente/evolucao"); await expect(page.getByText(`Meta E2E ${runId}`)).toBeVisible({ timeout: 30_000 });   // dado clínico da criança, visto pela mãe
     await page.goto("/paciente/mais"); await expect(page.getByTestId("acting-banner")).toBeVisible();
     const c = page.getByTestId("consent-saude"); await c.getByRole("button", { name: "Conceder" }).click();
