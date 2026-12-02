@@ -68,6 +68,32 @@ export const ChartCard = ({ title, hint, children, summary }: { title: string; h
   <section className="hp-card p-4 min-w-0" aria-label={title}><h3 className="text-sm font-semibold">{title}</h3>{hint && <p className="text-[12px] text-muted-foreground mb-2">{hint}</p>}{children}{summary && <p className="sr-only">{summary}</p>}</section>
 );
 
+/** Três números de destaque, lado a lado, separados por linhas finas (sem caixas nem ícones). A comparação com o período anterior vira texto discreto. */
+export const BigNumbers = ({ items }: { items: { label: string; value: ReactNode; note?: string; delta?: CardDelta | null; unavailable?: boolean }[] }) => (
+  <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-border" data-testid="big-numbers">
+    {items.map((it) => (
+      <div key={it.label} className="py-3 border-t border-border first:border-t-0 sm:border-t-0 sm:border-l sm:first:border-l-0 sm:px-4 sm:first:pl-0">
+        <p className="text-[12px] text-muted-foreground">{it.label}</p>
+        <p className={`text-[1.75rem] leading-tight font-semibold tabular ${it.unavailable ? "text-muted-foreground" : ""}`}>{it.value}</p>
+        {it.note && <p className="text-[12px] text-muted-foreground">{it.note}</p>}
+        {it.delta && <p className="text-[12px] text-muted-foreground">{it.delta.dir === "up" ? "▲" : it.delta.dir === "down" ? "▼" : "■"} {it.delta.text}</p>}
+      </div>
+    ))}
+  </div>
+);
+
+/** Lista simples para o que é só consulta: rótulo, observação curta e valor, em linhas com filete. */
+export const RowList = ({ title, hint, rows }: { title: string; hint?: string; rows: { label: string; note?: string; value: ReactNode; unavailable?: boolean }[] }) => (
+  <section aria-label={title} data-testid="row-list"><h3 className="text-sm font-semibold">{title}</h3>{hint && <p className="text-[12px] text-muted-foreground mb-1">{hint}</p>}
+    <dl className="border-b border-border">{rows.map((r) => (
+      <div key={r.label} className="flex justify-between gap-4 py-2 border-t border-border text-[13px]">
+        <dt>{r.label}{r.note && <span className="text-muted-foreground text-[12px] ml-1.5">{r.note}</span>}</dt>
+        <dd className={`font-medium tabular text-right ${r.unavailable ? "text-muted-foreground" : ""}`}>{r.value}</dd>
+      </div>))}
+    </dl>
+  </section>
+);
+
 export interface SeriesRow { bucket: string; [k: string]: unknown }
 /** Barras de uma série (ex.: receita por semana). */
 export const BarSeries = ({ rows, bucket, dataKey, name, money }: { rows: SeriesRow[]; bucket: "day" | "week" | "month"; dataKey: string; name: string; money?: boolean }) => (

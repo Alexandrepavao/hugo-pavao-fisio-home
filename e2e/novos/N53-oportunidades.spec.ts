@@ -122,7 +122,7 @@ test.describe("@novo HP Oportunidades", () => {
   test("gestão: indicadores, habilitações e publicação visíveis; sem erros no console", async ({ context, page }) => {
     const errors = collectErrors(page); await loginAs(context, Q.manager);
     await page.goto("/admin/oportunidades"); await expect(page.getByTestId("mkt-admin-visao")).toBeVisible();
-    await page.getByRole("button", { name: "Simulações (teste)" }).click(); await expect(page.getByText("Receita recebida (recargas)")).toBeVisible(); await shot(page, "oport-10-admin-visao");
+    await page.getByRole("button", { name: "Simulações (teste)" }).click(); await expect(page.getByTestId("big-numbers")).toContainText("Receita recebida"); await expect(page.getByTestId("funnel").first()).toBeVisible(); await expect(page.getByTestId("row-list")).toContainText("Outros indicadores"); await shot(page, "oport-10-admin-visao");
     await page.getByRole("tab", { name: "Oportunidades" }).click(); await expect(page.getByTestId("mkt-a-opps")).toBeVisible(); await shot(page, "oport-11-admin-oportunidades");
     await page.getByRole("tab", { name: "Habilitações" }).click(); await expect(page.getByTestId("mkt-a-enab")).toBeVisible();
     await page.getByRole("tab", { name: "Carteiras e pagamentos" }).click(); await expect(page.getByTestId("mkt-a-fin")).toBeVisible(); await expect(page.getByText("Reconciliado: saldo = soma do extrato")).toBeVisible();
