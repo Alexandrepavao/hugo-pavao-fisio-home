@@ -108,7 +108,7 @@ test.describe.serial("@novo Usabilidade — Gestão", () => {
     await page.goto("/admin/adm"); await expect(page.getByTestId("page-banner")).toBeVisible({ timeout: 30_000 });
     const menu = page.getByRole("navigation", { name: /Navegação do Gestão/ });
     for (const off of ["Configurações", "Ver como", "Auditoria", "Equipe e acessos"]) await expect(menu.getByRole("link", { name: off, exact: true }), `${off} não aparece para este papel`).toHaveCount(0);
-    for (const rota of ["/admin/auditoria", "/admin/equipe", "/admin/ver-como"]) { await page.goto(rota); await expect(page.getByTestId("banner-title")).toHaveCount(0); }   // bloqueado pela rota
+    for (const rota of ["/admin/auditoria", "/admin/equipe", "/admin/ver-como"]) { await page.goto(rota); await expect(page.getByRole("alert").filter({ hasText: "Sem permissão" }), `${rota} bloqueada pela rota`).toBeVisible({ timeout: 30_000 }); }   // bloqueado pela rota (antes: "sem banner", que dependia de a tela ainda estar carregando)
     await page.goto("/admin/adm/pendencias?aba=contratos&cadastro=00000000-0000-0000-0000-000000000000"); await expect(page.getByTestId("page-banner")).toBeVisible({ timeout: 30_000 });
     expect(await noH(page)).toBe(true);
   });

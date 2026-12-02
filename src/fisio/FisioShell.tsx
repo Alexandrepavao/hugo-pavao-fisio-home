@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ArrowLeftRight, Handshake, CalendarCheck, CalendarDays, Download, Dumbbell, Home, LifeBuoy, LogOut, Moon, Sun, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CalendarDays, Download, Dumbbell, Handshake, Home, LifeBuoy, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/auth/AuthProvider";
-import { useAppTheme, applyTheme, readTheme, THEME_KEY, type ThemeMode } from "@/components/hp/theme";
+import { useAppTheme } from "@/components/hp/theme";
+import ThemeMenu from "@/components/hp/ThemeMenu";
+import SelectEnhancer from "@/components/hp/SelectEnhancer";
 import { ROLE_LABEL } from "@/components/hp/nav";
 import { PageMetaProvider, usePageMetaContext } from "@/components/hp/pageMeta";
 import { DEFAULT_BANNER_BRAND } from "@/components/hp/PageBanner";
@@ -34,27 +37,32 @@ const Inner = () => {
   const { user, roles, hasRole, signOut } = useAuth(); const pwa = usePwaInstall(); const loc = useLocation();
   const meta = usePageMetaContext()?.meta ?? null;
   const brand = DEFAULT_BANNER_BRAND;   // white label: a marca da organização entra aqui (mesmo ponto do banner da gestão)
-  const [theme, setTheme] = useState<ThemeMode>(readTheme);
-  useEffect(() => { applyTheme(theme); try { localStorage.setItem(THEME_KEY, theme); } catch { /* sem storage */ } }, [theme]);
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem("hp-fx-collapsed") === "1"; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem("hp-fx-collapsed", collapsed ? "1" : "0"); } catch { /* sem storage */ } }, [collapsed]);
+  const Tip = ({ label, children }: { label: string; children: ReactNode }) => collapsed
+    ? <Tooltip><TooltipTrigger asChild>{children}</TooltipTrigger><TooltipContent side="right" sideOffset={10}>{label}</TooltipContent></Tooltip> : <>{children}</>;
   const gestao = hasRole("manager", "ops_admin", "unit_manager");
   const active = FISIO_NAV.find((i) => (i.end ? loc.pathname === i.to : loc.pathname === i.to || loc.pathname.startsWith(i.to + "/")));
   const title = meta?.title ?? active?.label ?? "Portal do fisioterapeuta"; const desc = meta?.description;
   const side = FISIO_NAV; const tabs = FISIO_NAV.filter((i) => i.tab);
   return (
-    <div className="fx fx-root" data-testid="fisio-shell">
+    <div className="fx fx-root" data-testid="fisio-shell" data-collapsed={collapsed}>
+      <SelectEnhancer />
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2">Ir para o conteúdo</a>
       <aside className="fx-side" aria-label="Menu Portal do fisioterapeuta">
         <div className="fx-brand"><Link to="/fisio" aria-label={brand.name}><img src={brand.logoSrc} alt={brand.name} /></Link><span>Portal do<br />fisioterapeuta</span></div>
-        <nav className="fx-nav" aria-label="Seções do portal">{side.map((i) => <NavLink key={i.to} to={i.to} end={i.end}><i.icon size={18} aria-hidden />{i.label}</NavLink>)}</nav>
-        {gestao && <div className="fx-side-foot"><Link to="/admin" data-testid="go-gestao" className="fx-btn fx-btn-ghost"><ArrowLeftRight size={16} aria-hidden />Alterar para a gestão</Link></div>}
+        <button type="button" className="fx-side-toggle" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"} aria-pressed={collapsed} data-testid="sidebar-toggle">
+          {collapsed ? <PanelLeftOpen size={15} aria-hidden /> : <PanelLeftClose size={15} aria-hidden />}</button>
+        <nav className="fx-nav" aria-label="Seções do portal">{side.map((i) => <Tip key={i.to} label={i.label}><NavLink to={i.to} end={i.end} aria-label={collapsed ? i.label : undefined}><i.icon size={18} aria-hidden /><span className="fx-label">{i.label}</span></NavLink></Tip>)}</nav>
+        {gestao && <div className="fx-side-foot"><Tip label="Alterar para a gestão"><Link to="/admin" data-testid="go-gestao" className="fx-btn fx-btn-ghost" aria-label="Alterar para a gestão"><ArrowLeftRight size={16} aria-hidden /><span className="fx-label">Alterar para a gestão</span></Link></Tip></div>}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="fx-top" data-testid="page-banner">
+        <header className="fx-top">
           <Link to="/fisio" className="fx-top-brand" aria-label={brand.name}><img src={brand.logoSrc} alt="" /></Link>
-          <div className="fx-top-title"><h1 id="titulo-secao" data-testid="banner-title">{title}</h1>{desc && <p title={desc} data-testid="banner-desc">{desc}</p>}</div>
+          <div className="fx-top-title fx-crumb"><strong>Portal do fisioterapeuta</strong>{active && !active.end && <><span aria-hidden>›</span><span>{active.label}</span></>}</div>
           <div className="fx-top-actions">
             <HelpMenu />
-            <button type="button" className="fx-iconbtn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}>{theme === "dark" ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}</button>
+            <ThemeMenu className="fx-iconbtn" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className="fx-iconbtn" aria-label="Menu do usuário" data-testid="portal-conta" style={{ border: "1px solid hsl(var(--border))", fontWeight: 700 }}>{(user?.email ?? "?").slice(0, 1).toUpperCase()}</button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="fx w-64">
@@ -73,7 +81,15 @@ const Inner = () => {
           </div>
         </header>
         <main id="conteudo" tabIndex={-1} className="fx-main" aria-labelledby="titulo-secao">
-          {desc && <p className="fx-mdesc">{desc}</p>}
+          <section className="hp-banner" data-variant={active?.end ? "hub" : "page"} data-testid="page-banner" aria-labelledby="titulo-secao">
+            <img src={brand.logoSrc} alt="" aria-hidden className="hp-banner-mark" data-mono="1" />
+            <div className="hp-banner-text">
+              {!active?.end && <p className="hp-banner-eyebrow">Portal do fisioterapeuta</p>}
+              <h1 id="titulo-secao" data-testid="banner-title">{title}</h1>
+              {desc && <p className="hp-banner-desc" title={desc} data-testid="banner-desc">{desc}</p>}
+            </div>
+            <img src={brand.logoSrc} alt={brand.name} className="hp-banner-logo" data-mono="1" />
+          </section>
           <HelpInvite />
           <Outlet />
         </main>

@@ -17,6 +17,6 @@ const PatientShell = () => {
   const links: ShellLink[] = [{ to: "/academy", label: "Academy" }];
   if (hasRole("physio")) links.unshift({ to: "/fisio", label: "Portal do fisioterapeuta" });
   if (hasRole("manager", "ops_admin", "unit_manager", "sales", "finance", "teacher")) links.unshift({ to: "/admin", label: "Painel de gestão" });
-  return <ActingProvider><AppShell brand="Meu acompanhamento" items={ITEMS} links={links} menuExtra={<ActingMenuItems />} banner={<ActingBanner />} /></ActingProvider>;
+  return <ActingProvider><AppShell brand="Meu acompanhamento" items={ITEMS} links={links} routeTitles={{ "/paciente/proposta": "Meu plano de cuidado", "/paciente/apresentacao": "Apresentação do meu plano", "/paciente/chamados": "Suporte e chamados" }} menuExtra={<ActingMenuItems />} banner={<ActingBanner />} /></ActingProvider>;
 };
 export default PatientShell;

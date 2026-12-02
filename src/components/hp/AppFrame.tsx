@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronsUpDown, LayoutDashboard, Settings, Stethoscope, type LucideIcon } from "lucide-react";
+import { ChevronsUpDown, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings, Stethoscope, type LucideIcon } from "lucide-react";
+import logo from "@/assets/hp-logo.png";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth, type AppRole } from "@/auth/AuthProvider";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -88,17 +90,26 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
     </DropdownMenu>
   );
 
+  /** Item da sidebar; recolhida, o nome completo aparece em tooltip (hover e foco de teclado). */
+  const Tip = ({ compact, label, children }: { compact: boolean; label: string; children: ReactNode }) => compact
+    ? <Tooltip><TooltipTrigger asChild>{children}</TooltipTrigger><TooltipContent side="right" sideOffset={10}>{label}</TooltipContent></Tooltip> : <>{children}</>;
+
   const SidebarBody = ({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) => (<>
+    {!onNavigate && <>
+      <Link to={flatItems[0]?.to ?? "/admin"} className="hp-sb-logo" aria-label="HP Group — início do aplicativo"><img src={logo} alt="" /></Link>
+      <button type="button" className="hp-sb-toggle" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"} aria-pressed={collapsed} data-testid="sidebar-toggle">
+        {collapsed ? <PanelLeftOpen size={15} aria-hidden /> : <PanelLeftClose size={15} aria-hidden />}</button>
+    </>}
     <Switcher compact={compact} onNavigate={onNavigate} />
     {isManagerLike && hasRole("physio") && (   /* gestão que também atende como fisioterapeuta: atalho sempre visível, em qualquer aplicativo */
       <div className="hp-sb-back">
-        <Link to="/fisio" className="hp-sb-link" onClick={onNavigate} title="Alterar para a área de fisio" aria-label="Ir para a Área fisio" data-testid="go-fisio"
-          style={{ background: "color-mix(in srgb, var(--app-accent, #1d4ed8) 12%, transparent)", fontWeight: 600 }}><Stethoscope aria-hidden /><span className="hp-sb-text">Área fisio</span></Link>
+        <Tip compact={compact} label="Alterar para a área de fisioterapia"><Link to="/fisio" className="hp-sb-link" onClick={onNavigate} aria-label="Ir para a Área fisio" data-testid="go-fisio"
+          style={{ background: "color-mix(in srgb, var(--app-accent, #1d4ed8) 12%, transparent)", fontWeight: 600 }}><Stethoscope aria-hidden /><span className="hp-sb-text">Área fisio</span></Link></Tip>
       </div>
     )}
     {!isHub && (
       <div className="hp-sb-back">
-        <Link to="/admin" className="hp-sb-link" onClick={onNavigate} title={compact ? "Voltar ao Hub" : undefined} aria-label="Voltar ao Hub"><LayoutDashboard aria-hidden /><span className="hp-sb-text">Voltar ao Hub</span></Link>
+        <Tip compact={compact} label="Voltar ao Hub"><Link to="/admin" className="hp-sb-link" onClick={onNavigate} aria-label="Voltar ao Hub"><LayoutDashboard aria-hidden /><span className="hp-sb-text">Voltar ao Hub</span></Link></Tip>
       </div>
     )}
     <nav aria-label={isHub ? "Navegação principal" : `Navegação do ${app.label}`} className="hp-sb-nav">
@@ -106,18 +117,18 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
         <div key={si} className="hp-sb-group">
           {s.label && <p className="hp-sb-group-label">{s.label}</p>}
           {s.items.map((i) => (
-            <Link key={i.to} to={i.to} onClick={onNavigate} title={i.label} aria-label={compact ? i.label : undefined} aria-current={activeItem === i ? "page" : undefined} className="hp-sb-link">
+            <Tip key={i.to} compact={compact} label={i.label}><Link to={i.to} onClick={onNavigate} aria-label={compact ? i.label : undefined} aria-current={activeItem === i ? "page" : undefined} className="hp-sb-link">
               <i.icon aria-hidden /><span className="hp-sb-text">{i.label}</span>
-            </Link>
+            </Link></Tip>
           ))}
         </div>
       ))}
     </nav>
     {footer}
     <div className="hp-sb-foot" style={footer ? { borderTop: 0, marginTop: 0, paddingTop: 0 } : undefined}>
-      <Link to="/admin/conta" onClick={onNavigate} title={compact ? "Configurações" : undefined} aria-label={compact ? "Configurações" : undefined} aria-current={onAccount ? "page" : undefined} className="hp-sb-link" data-testid="sidebar-configuracoes">
+      <Tip compact={compact} label="Configurações"><Link to="/admin/conta" onClick={onNavigate} aria-label={compact ? "Configurações" : undefined} aria-current={onAccount ? "page" : undefined} className="hp-sb-link" data-testid="sidebar-configuracoes">
         <Settings aria-hidden /><span className="hp-sb-text">Configurações</span>
-      </Link>
+      </Link></Tip>
     </div>
   </>);
 

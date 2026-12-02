@@ -34,7 +34,7 @@ export const JourneyHero = ({ m, now }: { m: JourneyModel; now?: Date }) => {
   const na = nextAction(m, now);
   return (
     <section className="jr-card jr-hero jr-c8" aria-label="Saudação e próximo passo" data-testid="jr-hero">
-      <div><h1 className="jr-hello">Olá, {m.firstName}</h1><p className="jr-muted">{m.goal ? "Seu objetivo definido com seu fisioterapeuta" : "Seu acompanhamento em um só lugar."}</p></div>
+      <div><h2 className="jr-hello">Olá, {m.firstName}</h2><p className="jr-muted">{m.goal ? "Seu objetivo definido com seu fisioterapeuta" : "Seu acompanhamento em um só lugar."}</p></div>
       {m.goal ? (
         <div className="jr-hero-goal" data-testid="jr-goal"><span className="jr-goal-ico" aria-hidden><Target size={22} /></span>
           <div><p className="jr-eyebrow">Meu objetivo</p><p className="jr-big" style={{ fontSize: 19 }}>{m.goal.title}</p>{m.goal.target_date && <p className="jr-small jr-muted">Meta para {new Date(m.goal.target_date + "T12:00:00Z").toLocaleDateString("pt-BR")}</p>}</div></div>
