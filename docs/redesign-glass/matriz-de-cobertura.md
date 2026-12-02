@@ -99,6 +99,6 @@ Total: 86 rotas × 2 tamanhos.
 
 - `/admin/financeiro/pessoal/*` (8 rotas): a conta de teste de gestão não tem acesso individual às Finanças pessoais (o acesso não depende de papel); só o banner e a tela de acesso restrito foram vistos.
 - Rotas dinâmicas (`/admin/paginas/:id`, fichas por ID, `/apresentacao/avaliacao/:id`, `/apresentacao/proposta/:id`) e os aliases `/admin/gestao/*`, `/admin/operacao/*`, `/admin/pages/*`, `/admin/produtividade/*` herdam a mesma moldura, mas não foram abertos um a um.
-- Portais **Academy** (`/academy`) e **Parceiro** (`/parceiro`): recebem o fundo, os tokens e as superfícies de vidro, mas mantêm a navegação superior atual; cápsula lateral e banner por página ainda NÃO foram aplicados a eles.
+- Portais **Academy** (`/academy`, `/academy/:slug`), **Parceiro** (`/parceiro`), **Pesquisas** (`/pesquisas`) e **Tutorial** (`/boas-vindas`): passaram a usar a mesma casca dos portais (cápsula lateral, cabeçalho de vidro e banner com o título da página); validados em desktop 1440 e celular 360 com as contas de teste de aluno, parceiro e gestor.
 - Modais, gavetas e estados de erro foram cobertos pelos tokens e pela regra de menus/overlays; só o seletor de unidades, o seletor de módulos e o menu de usuário foram conferidos visualmente aberto.
 - Capturas e testes foram feitos com dados de teste do Dev; nada foi publicado em produção.

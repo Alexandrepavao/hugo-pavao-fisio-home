@@ -15,7 +15,7 @@ const KIND: Record<string, string> = { course: "Curso", mentoring: "Mentoria", p
 
 /** Capa gerada localmente (sem imagem externa): faixa azul com a inicial e o tipo. */
 const Cover = ({ title, kind }: { title: string; kind: string }) => (
-  <div aria-hidden className="relative aspect-[16/9] grid place-items-center overflow-hidden rounded-t-lg" style={{ background: "linear-gradient(135deg, hsl(var(--navy-700)), hsl(var(--navy-900)))" }}>
+  <div aria-hidden className="hp-course-thumb relative aspect-[16/9] grid place-items-center overflow-hidden rounded-t-lg" style={{ background: "linear-gradient(135deg, hsl(var(--navy-700)), hsl(var(--navy-900)))" }}>
     <span className="text-white/90 font-bold" style={{ fontFamily: "Manrope, Inter, sans-serif", fontSize: "2.5rem" }}>{title.trim().slice(0, 1).toUpperCase()}</span>
     <span className="absolute left-3 bottom-2 text-[11px] font-medium text-white/70 uppercase tracking-wide">{KIND[kind] ?? kind}</span>
   </div>
