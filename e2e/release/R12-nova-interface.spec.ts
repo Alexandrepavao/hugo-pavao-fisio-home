@@ -29,7 +29,7 @@ test.describe.serial("@release Nova interface (desktop)", () => {
     await expect(header.getByTestId("crumb-section")).toContainText("Visão geral");
     await expect(header.getByRole("button", { name: "Buscar (Ctrl+K)" })).toBeVisible();
     await expect(header.getByRole("button", { name: /^Notificações/ })).toBeVisible();
-    await expect(header.getByRole("button", { name: "Usar tema escuro" })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Aparência do sistema" })).toBeVisible();
     await expect(header.getByRole("button", { name: "Menu do usuário" })).toBeVisible();
     await expect(header.getByRole("button", { name: "Trocar de aplicativo" })).toBeVisible();
     // selo de ambiente: um só, no cabeçalho, sem sobrepor a barra lateral
@@ -44,13 +44,13 @@ test.describe.serial("@release Nova interface (desktop)", () => {
     await header.getByRole("button", { name: /^Notificações/ }).click();
     await expect(page.getByText("Precisa da sua atenção")).toBeVisible();
     const pop = page.locator("[data-radix-popper-content-wrapper]"); await expect(async () => { expect((await pop.locator("li").count()) > 0 || (await pop.getByText("Nada atrasado sob a sua responsabilidade").count()) > 0, "itens reais do usuário ou a mensagem de nada atrasado").toBe(true); }).toPass({ timeout: 20_000 }); await page.keyboard.press("Escape");
-    // tema escuro persiste ao recarregar
-    await header.getByRole("button", { name: "Usar tema escuro" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", "dark", { timeout: 30_000 });
-    await expect(page.locator("header.hp-header").getByRole("button", { name: "Usar tema claro" })).toBeVisible();
-    await page.locator("header.hp-header").getByRole("button", { name: "Usar tema claro" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    // aparência escolhida persiste ao recarregar (padrão: Glass azul; escolhas: Escuro clássico e Claro)
+    await expect(page.locator("html")).toHaveAttribute("data-skin", "glass");
+    await header.getByTestId("theme-menu").click(); await page.getByTestId("theme-dark").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); await expect(page.locator("html")).toHaveAttribute("data-skin", "dark");
+    await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-skin", "dark", { timeout: 30_000 });
+    await page.locator("header.hp-header").getByTestId("theme-menu").click(); await page.getByTestId("theme-light").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light"); await expect(page.locator("html")).toHaveAttribute("data-skin", "light");
     await expectNoFatal(page); expect(errors, errors.join("\n")).toEqual([]);
   });
 
