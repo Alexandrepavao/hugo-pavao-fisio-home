@@ -35,7 +35,7 @@ const PREFIXES: Record<Exclude<AppId, "hub">, string[]> = {
   marketing: ["/admin/marketing"],
   operacao: ["/admin/agenda", "/admin/acompanhamento"],
   academy: ["/admin/academy"],
-  parceiros: ["/admin/parceiros"],
+  parceiros: ["/admin/parceiros", "/admin/oportunidades"],
   produtividade: ["/admin/meu-dia", "/admin/meu-resumo"],
 };
 const under = (p: string, base: string) => p === base || p.startsWith(base + "/");

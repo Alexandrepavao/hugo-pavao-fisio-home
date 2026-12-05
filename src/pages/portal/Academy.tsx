@@ -7,6 +7,7 @@ import { safeUrl } from "@/features/pages/blocks";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { Badge, EmptyState, errText, Msg, State, Tabs, useMsg } from "@/lib/ui";
 import PortalShell from "./PortalShell";
+import { OportunidadesEntrada } from "@/features/oportunidades/Entrada";
 
 interface Course { id: string; title: string; slug: string; description: string | null; kind: string }
 interface Lesson { id: string; title: string; kind: string; body: string | null; external_url: string | null; storage_path: string | null; position: number; starts_at: string | null; module_id: string | null; course_id?: string }
@@ -46,6 +47,7 @@ export const AcademyHome = () => {
 
   return (
     <PortalShell title="HP Academy" subtitle="Cursos, mentorias e comunidade para fisioterapeutas e alunos.">
+      <OportunidadesEntrada />
       <State loading={courses.isLoading} error={courses.error} />
       {courses.data?.length === 0 && (
         <EmptyState icon={Lock} title="Você ainda não tem cursos liberados">O acesso é liberado após a confirmação do pagamento, pela sua turma ou pela equipe do HP Group. Se você já pagou e não vê o curso, fale com a equipe — o acesso é conferido no servidor a cada consulta.</EmptyState>

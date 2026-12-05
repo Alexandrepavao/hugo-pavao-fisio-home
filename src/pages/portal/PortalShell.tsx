@@ -19,7 +19,9 @@ const PortalShell = ({ title, subtitle, actions, children }: { title: string; su
         <div className="flex items-center gap-4 px-4 sm:px-6 h-14 max-w-7xl mx-auto">
           <Link to="/" aria-label="Site HP Fisioterapia" className="inline-flex"><img src={logo} alt="HP Fisioterapia" style={{ height: "1.75rem", width: "auto" }} /></Link>
           <nav aria-label="Áreas" className="flex items-center overflow-x-auto">
-            <NavLink to="/academy" className={link}>Academy</NavLink>
+            {hasRole("physio") && <NavLink to="/fisio" end className={link}>Portal do fisioterapeuta</NavLink>}
+            <NavLink to="/academy" end className={link}>Academy</NavLink>
+            {hasRole("partner", "member", "physio") && <NavLink to="/academy/oportunidades" className={link}>Oportunidades</NavLink>}
             {hasRole("member") && <NavLink to="/paciente" className={link}>Meu acompanhamento</NavLink>}
             {hasRole("partner") && <NavLink to="/parceiro" className={link}>Parceiro</NavLink>}
             <NavLink to="/pesquisas" className={link}>Pesquisas</NavLink>

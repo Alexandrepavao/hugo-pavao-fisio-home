@@ -103,6 +103,8 @@ const PhysioSettings = lazy(() => import("./fisio/Settings"));
 const Partner = lazy(() => import("./pages/portal/Partner"));
 const AcademyHome = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.AcademyHome })));
 const CourseView = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.CourseView })));
+const Oportunidades = lazy(() => import("./features/oportunidades/Oportunidades"));
+const OportunidadesAdmin = lazy(() => import("./pages/admin/oportunidades/OportunidadesAdmin"));
 const PortalResearch = lazy(() => import("./pages/portal/Research"));
 const Avaliacao = lazy(() => import("./pages/quiz/Avaliacao"));
 const SejaParceiro = lazy(() => import("./pages/quiz/SejaParceiro"));
@@ -250,6 +252,7 @@ const App = () => (
                 <Route path="academy" element={g(R.academy, <AcademyAdmin />)} />
                 <Route path="acompanhamento" element={g(R.care, <Care />)} />
                 <Route path="parceiros" element={g(R.partners, <Partners />)} />
+                <Route path="oportunidades" element={g(["manager", "ops_admin", "finance"], <OportunidadesAdmin />)} />
                 <Route path="pesquisas" element={g(R.research, <Research />)} />
                 <Route path="contas-corporativas" element={g(R.corporate, <CorporateAccounts />)} />
                 <Route path="captacao-leads" element={g(R.leads, <LeadCapture />)} />
@@ -275,6 +278,7 @@ const App = () => (
               </Route>
               <Route path="/boas-vindas" element={g(R.portal, <Welcome />)} />
               <Route path="/academy" element={g(R.portal, <AcademyHome />)} />
+              <Route path="/academy/oportunidades" element={g(R.portal, <Oportunidades />)} />
               <Route path="/academy/:slug" element={g(R.portal, <CourseView />)} />
               {/* Portal do paciente (celular: barra inferior; computador: barra lateral). A autorização real é do banco. */}
               <Route path="/paciente" element={g(["member"], <PatientShell />)}>

@@ -99,3 +99,10 @@ Branch `feat/portal-fisio-v2b` a partir da `main` que já inclui o redesign glas
 
 Funções novas (somente leitura, exceto as de contestação): `20261202000165_prof_kpis_extra.sql` (`prof_kpis_extra`, `prof_occupancy_weekly`) e `20261202000166_payout_disputes.sql` (`payout_disputes` + `prof_payout_dispute_open`, `prof_payout_disputes`, `payout_disputes_admin`, `payout_dispute_resolve`). **Aplicadas só no Dev.**
 Testes: novo `N45` (7), N34 (8/8), N33 (5/5), N36 (7/7), `vitest` 183 ✔, lint sem erros. N34/N36/N33/vitest/lint voltaram a passar: eram falhas de dado de teste no Dev (atendimentos de teste antigos colidindo), de rótulo desatualizado (N36-2 agora usa o editor de condições), de premissa de usuário (N33-1) e de coleta (um script do Node no Vitest; erros `any` do R06).
+
+### Antes da publicação (04/12/2026)
+- `main` (HP Oportunidades, PR #46) integrada à branch; conflito só no menu do portal (`FisioShell.tsx`): ficaram “Oportunidades” e “Configurações”.
+- **Academy no menu do portal** (pedido do responsável): item “Academy” abre os cursos (`/academy`; a administração continua na gestão) e o cabeçalho da Academy ganhou “Portal do fisioterapeuta” para voltar. Não existia nem no portal antigo. Aceite: N45-8.
+- Corrigido: depois de respondida, a contestação não podia ser refeita e, com duas no mesmo lançamento, a tela mostraria a mais antiga. Agora vale a mais recente e há “Contestar novamente”. Aceite: N45-7.
+- Os 6 grupos de áreas foram publicados como propostos (“pode publicar”); ajustar é editar `AREA_GROUPS`.
+

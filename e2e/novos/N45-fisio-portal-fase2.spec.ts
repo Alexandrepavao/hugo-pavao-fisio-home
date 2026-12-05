@@ -86,10 +86,21 @@ test.describe.serial("@novo Portal do fisioterapeuta v2 — fase 2", () => {
     const st = (await call(t, "prof_commission_statement", { p_from: spDate(-89), p_to: spDate(0) })).body as { entries: { id: string; status: string }[] };
     const e = st.entries.find((x) => x.status !== "void"); test.skip(!e, "sem lançamento do fisioterapeuta de QA nos últimos 90 dias (os dados de teste do R39 são removidos no fim)");
     await page.goto("/fisio/repasses?periodo=90"); await expect(page.getByTestId("physio-kpis")).toBeVisible({ timeout: 40_000 });
-    const row = page.getByTestId("stmt-row").first(); await row.getByRole("button", { name: "Contestar" }).click(); const dlg = page.getByRole("dialog"); await dlg.getByLabel("Motivo").fill("N45: conferir o valor deste lançamento"); await dlg.getByTestId("dispute-send").click();
+    const row = page.locator(`[data-testid="stmt-row"][data-payout="${e!.id}"]`); await row.getByRole("button", { name: /^Contestar/ }).click(); const dlg = page.getByRole("dialog"); await dlg.getByLabel("Motivo").fill("N45: conferir o valor deste lançamento"); await dlg.getByTestId("dispute-send").click();
     await expect(page.getByText("Contestação enviada à gestão.")).toBeVisible({ timeout: 30_000 }); await expect(row.getByTestId("dispute-status")).toContainText("em análise");
     const m = await signIn(QA.manager); const list = (await call(m.access_token, "payout_disputes_admin")).body as { id: string; note: string; status: string }[]; const mine = list.find((d) => d.note.startsWith("N45:") && d.status === "open"); expect(mine).toBeTruthy();
     expect((await call(m.access_token, "payout_dispute_resolve", { p_id: mine!.id, p_response: "N45: conferido" })).status).toBeLessThan(300);       // limpeza: encerra o que o teste abriu
-    await page.reload(); await expect(page.getByTestId("stmt-row").first().getByTestId("dispute-status")).toContainText("respondida", { timeout: 30_000 });
+    await page.reload(); await expect(row.getByTestId("dispute-status")).toContainText("respondida", { timeout: 30_000 }); await expect(row.getByRole("button", { name: "Contestar novamente" })).toBeVisible();   // depois de respondida, dá para contestar de novo
+  });
+
+  test("N45-8 Academy no menu do portal: abre os cursos e há caminho de volta (computador e celular)", async ({ page, context }) => {
+    await loginAs(context, QA.fisio); const errors = collectErrors(page);
+    await page.goto("/fisio"); const side = page.getByRole("complementary", { name: "Menu Portal do fisioterapeuta" });
+    await expect(side.getByRole("link", { name: "Oportunidades" })).toBeVisible({ timeout: 40_000 }); await expect(side.getByRole("link", { name: "Configurações" })).toBeVisible();
+    await side.getByRole("link", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/academy$/, { timeout: 30_000 });
+    await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Portal do fisioterapeuta" }).click(); await expect(page).toHaveURL(/\/fisio$/, { timeout: 30_000 });
+    await page.setViewportSize({ width: 390, height: 844 }); await page.reload(); await expect(page.getByTestId("physio-home")).toBeVisible({ timeout: 40_000 });
+    await page.getByTestId("portal-conta").click(); await page.getByRole("menuitem", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/academy$/, { timeout: 30_000 }); await noHScroll(page, "Academy/celular");
+    expect(errors.filter((x) => !/maplibre|tiles|net::/i.test(x)), errors.join("\n")).toEqual([]);
   });
 });
