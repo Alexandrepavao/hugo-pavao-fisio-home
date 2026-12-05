@@ -67,7 +67,7 @@ test.describe.serial("@novos Jornada: avaliação → pendente → apresentaçã
     await page.getByLabel("Queixa principal").fill(COMPLAINT);
     await page.getByLabel("Há quanto tempo").fill("há 3 meses"); await page.getByLabel("Atividades que quer retomar").fill("Voltar a nadar");
     await page.getByLabel("Limitações funcionais").fill("Não consigo pentear o cabelo");
-    await page.getByLabel("A condição é…").selectOption("hypothesis"); await page.getByLabel("Descrição").fill("Possível tendinopatia do manguito");
+    await page.getByTestId("pw-cond-search").fill("manguito"); await page.getByTestId("pw-cond-option-tendinopatia_manguito").click(); await page.getByTestId("pw-cond-row").first().getByLabel("Situação").selectOption("hypothesis");   // editor de condições do PR #41 (substitui o antigo “A condição é…”)
     await page.getByLabel("Objetivo do paciente").fill("Voltar a nadar sem dor");
     await page.getByLabel("Frequência (vezes por semana)").fill("2"); await page.getByLabel("Duração prevista (semanas)").fill("8");
     await page.getByLabel("Rotina orientada").fill("Exercícios 3 vezes por semana em casa");
@@ -80,7 +80,7 @@ test.describe.serial("@novos Jornada: avaliação → pendente → apresentaçã
     await shot(page, "jornada-captura", true);
     await page.reload(); await expect(page.getByTestId("presentation-workspace")).toBeVisible({ timeout: 20_000 });          // retomada: nada se perde ao atualizar
     await page.getByTestId("pw-tab-avaliacao").click();
-    await expect(page.getByLabel("Queixa principal")).toHaveValue(COMPLAINT); await expect(page.getByLabel("A condição é…")).toHaveValue("hypothesis");
+    await expect(page.getByLabel("Queixa principal")).toHaveValue(COMPLAINT); await expect(page.getByTestId("pw-cond-row").first().getByLabel("Situação")).toHaveValue("hypothesis");
     await expect(page.getByTestId("pw-internal")).toHaveValue(INTERNAL);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes("tendinopatia"))).toBe(false);   // dado clínico fora do armazenamento do navegador
   });

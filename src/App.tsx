@@ -99,6 +99,7 @@ const PhysioShell = lazy(() => import("./fisio/FisioShell"));
 const PhysioHome = lazy(() => import("./fisio/Home"));
 const PhysioPatients = lazy(() => import("./fisio/Patients"));
 const PhysioAgenda = lazy(() => import("./fisio/Agenda"));
+const PhysioSettings = lazy(() => import("./fisio/Settings"));
 const Partner = lazy(() => import("./pages/portal/Partner"));
 const AcademyHome = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.AcademyHome })));
 const CourseView = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.CourseView })));
@@ -299,6 +300,7 @@ const App = () => (
                 <Route path="dia" element={<Productivity />} />
                 <Route path="desempenho" element={<PhysioPerformance />} />
                 <Route path="repasses" element={<PhysioPayouts />} />
+                <Route path="configuracoes" element={<PhysioSettings />} />
                 <Route path="treinos" element={<ExerciseLibraryPage />} />
                 <Route path="chamados" element={<SupportAdmin />} />
               </Route>

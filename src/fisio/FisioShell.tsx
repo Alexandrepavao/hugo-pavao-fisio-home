@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ArrowLeftRight, CalendarCheck, CalendarDays, Download, Dumbbell, Handshake, Home, LifeBuoy, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CalendarDays, Download, Dumbbell, GraduationCap, Handshake, Home, LifeBuoy, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon, Sun, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/auth/AuthProvider";
 import { useAppTheme } from "@/components/hp/theme";
@@ -24,7 +24,9 @@ export const FISIO_NAV: Item[] = [
   { to: "/fisio/repasses", label: "Repasses", icon: Wallet },
   { to: "/fisio/treinos", label: "Biblioteca de exercícios", icon: Dumbbell },
   { to: "/fisio/chamados", label: "Chamados", icon: LifeBuoy },
+  { to: "/academy", label: "Academy", icon: GraduationCap, end: true },                       // cursos do próprio profissional (a administração da Academy continua na gestão)
   { to: "/academy/oportunidades", label: "Oportunidades", icon: Handshake },   // mesmo módulo da Academy (HP Oportunidades)
+  { to: "/fisio/configuracoes", label: "Configurações", icon: SettingsIcon },
 ];
 
 /** Casca do Portal do Fisioterapeuta: barra lateral (computador) e inferior (celular, 5 abas) com vidro discreto; cabeçalho com o título da página e a Ajuda.

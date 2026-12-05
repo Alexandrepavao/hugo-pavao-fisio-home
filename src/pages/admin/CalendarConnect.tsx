@@ -38,13 +38,14 @@ const CalendarConnect = () => {
   const g = google.data; const st = g?.status ? STATUS[g.status] : null;
   return (
     <section className="hp-card p-4 grid gap-4" aria-label="Google Calendar">
-      <div><h2 className="text-xl">Google Calendar</h2><p className="text-xs text-muted-foreground">Cada pessoa conecta a própria conta Google e autoriza individualmente. Compromissos externos <b>nunca</b> viram atendimento, cobrança ou consumo de sessão, e tarefas pessoais e dados clínicos <b>nunca</b> saem do HP.</p></div>
+      <div><h2 className="text-xl">Google Calendar</h2><p className="text-xs text-muted-foreground">Conexão opcional, feita por você com a sua conta Google. Dados clínicos <b>nunca</b> saem do HP e compromissos externos <b>nunca</b> viram atendimento ou cobrança.</p></div>
       <Msg m={msg} />
-      <ul className="text-sm text-muted-foreground list-disc pl-5 grid gap-1">
+      <details className="text-sm"><summary className="cursor-pointer font-semibold" data-testid="gc-como-funciona">Como funciona</summary>
+      <ul className="text-sm text-muted-foreground list-disc pl-5 grid gap-1 mt-2">
         <li><b>HP → Google:</b> seus atendimentos aparecem num calendário <b>“HP Group Hub”</b> criado pelo app (o app só escreve nele, nunca no seu calendário principal). <b>Criação, remarcação e cancelamento são enviados automaticamente</b>, sem duplicar. Editar esses eventos no Google <b>não</b> altera o atendimento.</li>
         <li><b>Google → HP:</b> seus compromissos do Google aparecem no “Meu dia” como <b>compromissos externos</b> (só você vê, só leitura).</li>
         <li>Por padrão o evento mostra só “Atendimento HP” e a unidade — sem nome de paciente.</li>
-      </ul>
+      </ul></details>
       {g?.connected ? (<>
         <div className="flex flex-wrap items-center gap-2 text-sm">{st && <Badge tone={st[1]}>{st[0]}</Badge>}<span>{g.google_email ? `Conta: ${g.google_email} · ` : ""}{g.last_sync_at ? `última sincronização ${fmtDateTime(g.last_sync_at)}` : "ainda não sincronizado"}</span></div>
         {g.last_error && <p className="text-sm text-destructive" role="alert">{g.last_error}</p>}

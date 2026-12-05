@@ -59,7 +59,7 @@ export default defineConfig(({ mode, command }) => {
       // e2e/**/*.spec.ts são testes do Playwright (rodam com `npx playwright test`, não com o Vitest);
       // sem essa exclusão o Vitest também os coleta e falha porque test.describe()/test.setTimeout() do
       // Playwright não existem nesse runner.
-      exclude: ["**/node_modules/**", "**/dist/**", "e2e/**"],
+      exclude: ["**/node_modules/**", "**/dist/**", "e2e/**", "supabase/tests/functions/google-sync-plan.test.mjs"],   // script do Node (`node arquivo.test.mjs`, usa process.exit), não do Vitest
     },
   };
 });

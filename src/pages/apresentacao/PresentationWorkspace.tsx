@@ -168,6 +168,15 @@ const PortalPreview = ({ d, pv, onRefresh }: { d: PresentationDraft; pv: Preview
   );
 };
 
+/** Agrupamento das 16 áreas SÓ para facilitar a escolha na tela (não é diagnóstico nem muda o catálogo). PROPOSTA a ser aprovada/ajustada pela clínica: mudar aqui não afeta nenhum dado salvo. */
+const AREA_GROUPS: { label: string; keys: string[] }[] = [
+  { label: "Músculo-esquelético", keys: ["traumato_ortopedica", "esportiva", "reumatologia", "osteopatia", "quiropraxia", "trabalho"] },
+  { label: "Cardiorrespiratório e intensivo", keys: ["cardiovascular", "respiratoria", "terapia_intensiva"] },
+  { label: "Neurológico e envelhecimento", keys: ["neurofuncional", "gerontologia"] },
+  { label: "Saúde da mulher e pele", keys: ["saude_mulher", "dermatofuncional"] },
+  { label: "Oncologia", keys: ["oncologia"] },
+  { label: "Terapias integrativas e aquática", keys: ["acupuntura", "aquatica"] },
+];
 const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** Seleção múltipla pesquisável das 16 áreas (catálogo existente): chips das escolhidas + lista filtrável. Área é categoria de organização, não diagnóstico. */
 const AreaPicker = ({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) => {
@@ -177,7 +186,8 @@ const AreaPicker = ({ value, onChange }: { value: string[]; onChange: (v: string
     <div className="grid gap-2" data-testid="pw-area-picker">
       <div className="pw-chips" aria-label="Áreas selecionadas">{value.length === 0 ? <span className="pw-help">Nenhuma área selecionada.</span> : value.map((k) => <span key={k} className="pw-chip">{AREAS.find((a) => a.key === k)?.label ?? k}<button type="button" onClick={() => toggle(k)} aria-label={`Remover ${AREAS.find((a) => a.key === k)?.label ?? k}`}><X size={12} aria-hidden /></button></span>)}</div>
       <div className="pw-search"><Search size={14} aria-hidden /><input className={inputCls} type="search" aria-label="Buscar área" placeholder="Buscar área (ex.: ortopédica, respiratória)" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <div className="pw-arealist" role="group" aria-label="Áreas da fisioterapia">{list.length === 0 ? <p className="pw-help m-0">Nenhuma área com este nome.</p> : list.map((a) => { const on = value.includes(a.key); return <button key={a.key} type="button" aria-pressed={on} data-on={on} className="pw-areaopt" onClick={() => toggle(a.key)}><span aria-hidden className="pw-check">{on && <Check size={12} />}</span>{a.label}</button>; })}</div>
+      <div className="pw-arealist" role="group" aria-label="Áreas da fisioterapia">{list.length === 0 ? <p className="pw-help m-0">Nenhuma área com este nome.</p> : AREA_GROUPS.map((g) => { const items = list.filter((a) => g.keys.includes(a.key)); return items.length === 0 ? null : (
+        <div key={g.label} className="pw-areagroup"><p className="pw-areagroup-t">{g.label}</p><div className="pw-areagroup-l">{items.map((a) => { const on = value.includes(a.key); return <button key={a.key} type="button" aria-pressed={on} data-on={on} className="pw-areaopt" onClick={() => toggle(a.key)}><span aria-hidden className="pw-check">{on && <Check size={12} />}</span>{a.label}</button>; })}</div></div>); })}</div>
     </div>
   );
 };

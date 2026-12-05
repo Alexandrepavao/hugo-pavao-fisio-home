@@ -7,6 +7,7 @@ import { errText, promptText } from "@/lib/ui";
 import { useRegisterPageMeta } from "@/components/hp/pageMeta";
 import { Msg, useMsg } from "@/lib/ui";
 import { addDays, dayOf, dayStartIso, periodBounds, plural, useHome, usePortfolio, weekStart, ymd } from "./data";
+import NewAppointment from "./NewAppointment";
 import { APPT_STATUS, AppointmentCard, Drawer, Empty, ErrorBox, Loading, Note, StatusPill, Tabs, dateBR, timeBR, type FxTone } from "./ui";
 
 const ManageAgenda = lazy(() => import("@/pages/admin/Agenda"));   // agendar, remarcar, pacotes, lista de espera e disponibilidade: as telas e regras de sempre
@@ -37,7 +38,7 @@ const Calendar = () => {
   const [sp, setSp] = useSearchParams(); const qc = useQueryClient(); const [msg, m] = useMsg();
   const view = VIEWS.some((v) => v.id === sp.get("vista")) ? sp.get("vista")! : "semana"; const today = ymd(new Date()); const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.get("data") ?? "") ? sp.get("data")! : today;
   const home = useHome(); const profId = home.data?.professional.id; const port = usePortfolio(); const names = useMemo(() => new Map((port.data ?? []).map((p) => [p.person_id, p.name])), [port.data]);   // nomes pela carteira (o servidor só devolve pacientes com vínculo seu)
-  const [sel, setSel] = useState<Row | null>(null); const [busy, setBusy] = useState(false);
+  const [sel, setSel] = useState<Row | null>(null); const [busy, setBusy] = useState(false); const [creating, setCreating] = useState(false);
   const range = useMemo(() => {
     if (view === "dia") return { from: date, to: addDays(date, 1) };
     if (view === "semana") { const w = weekStart(date); return { from: w, to: addDays(w, 7) }; }
@@ -74,11 +75,11 @@ const Calendar = () => {
       <div className="fx-filters" style={{ justifyContent: "space-between" }}>
         <div className="fx-filters"><button type="button" className="fx-iconbtn fx-surface" onClick={() => step(-1)} aria-label="Período anterior"><ChevronLeft size={18} aria-hidden /></button><button type="button" className="fx-iconbtn fx-surface" onClick={() => step(1)} aria-label="Próximo período"><ChevronRight size={18} aria-hidden /></button>
           <button type="button" className="fx-btn fx-btn-ghost fx-btn-sm" onClick={() => go(today)}>Hoje</button><h2 className="m-0 text-base first-letter:uppercase" aria-live="polite">{title}</h2></div>
-        <div role="group" aria-label="Visualização" className="fx-filters">{VIEWS.map((v) => <button key={v.id} type="button" className="fx-chip" aria-pressed={view === v.id} onClick={() => go(date, v.id)}>{v.label}</button>)}</div>
+        <div className="fx-filters"><button type="button" className="fx-btn fx-btn-sm" onClick={() => setCreating(true)} data-testid="novo-agendamento">Novo agendamento</button><div role="group" aria-label="Visualização" className="fx-filters">{VIEWS.map((v) => <button key={v.id} type="button" className="fx-chip" aria-pressed={view === v.id} onClick={() => go(date, v.id)}>{v.label}</button>)}</div></div>
       </div>
       <p className="m-0 text-[13px] text-muted-foreground" role="status">{q.isLoading ? "Carregando…" : `${plural(rows.length, "atendimento", "atendimentos")} · ${counts.open} a realizar · ${counts.att} realizado(s) · ${counts.bad} faltas/cancelamentos · horários de Brasília`}</p>
       {home.isLoading || q.isLoading ? <Loading rows={3} h="4.5rem" /> : home.error || q.error ? <ErrorBox onRetry={() => { void home.refetch(); void q.refetch(); }} /> : (<>
-        {view === "dia" && (rows.length === 0 ? <Empty icon={CalendarDays} title="Nenhum atendimento neste dia" action={<Link to="/fisio/agenda?aba=gerir" className="fx-btn fx-btn-sm">Agendar</Link>}>Use “Agendar e gerir” para marcar uma consulta; disponibilidade e conflitos são verificados lá.</Empty> : <ul className="fx-stack m-0 p-0">{rows.map(card)}</ul>)}
+        {view === "dia" && (rows.length === 0 ? <Empty icon={CalendarDays} title="Nenhum atendimento neste dia" action={<button type="button" className="fx-btn fx-btn-sm" onClick={() => setCreating(true)}>Novo agendamento</button>}>Disponibilidade e conflitos são verificados ao agendar.</Empty> : <ul className="fx-stack m-0 p-0">{rows.map(card)}</ul>)}
         {view === "semana" && <div className="fx-weekgrid">{days.map((d) => (
           <section key={d} className="fx-daycol" data-today={d === today ? "1" : undefined} aria-label={new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}>
             <button type="button" className="fx-daycol-head" onClick={() => go(d, "dia")}><span>{new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" }).replace(".", "")}</span><b>{d.slice(8)}</b></button>
@@ -89,8 +90,9 @@ const Calendar = () => {
           {Array.from({ length: Math.round((new Date(`${range.to}T12:00:00Z`).getTime() - new Date(`${range.from}T12:00:00Z`).getTime()) / 864e5) }, (_, i) => addDays(range.from, i)).map((d) => { const n = byDay.get(d)?.length ?? 0; const out = d.slice(0, 7) !== date.slice(0, 7); return (
             <button key={d} type="button" role="gridcell" className="fx-month-d" data-out={out ? "1" : undefined} data-today={d === today ? "1" : undefined} onClick={() => go(d, "dia")} aria-label={`${d.slice(8)}: ${n === 0 ? "sem atendimentos" : plural(n, "atendimento", "atendimentos")}`}><b>{d.slice(8)}</b>{n > 0 && <span className="fx-month-n">{n}</span>}</button>); })}</div>}
       </>)}
-      <Note>Para agendar, remarcar ou ajustar disponibilidade use “Agendar e gerir”. Cancelar ou registrar falta aplica as regras de sessões do pacote do paciente.</Note>
+      <Note>Para remarcar ou ajustar disponibilidade use “Agendar e gerir”. Cancelar ou registrar falta aplica as regras de sessões do pacote do paciente.</Note>
 
+      <NewAppointment open={creating} onOpenChange={setCreating} initialDate={date >= today ? date : today} onBooked={(t) => m.ok(t)} />
       <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)} title={sel?.patient ?? ""} description={sel ? `${dateBR(sel.start, { weekday: "long", day: "2-digit", month: "long" })} às ${timeBR(sel.start)} · ${sel.service}${sel.unit ? ` · ${sel.unit}` : ""}` : undefined}>
         {sel && (<>
           <div><StatusPill tone={(APPT_STATUS[sel.status] ?? ["", "neutral"])[1] as FxTone}>{(APPT_STATUS[sel.status] ?? [sel.status])[0]}</StatusPill></div>

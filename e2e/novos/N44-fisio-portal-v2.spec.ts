@@ -97,7 +97,7 @@ test.describe.serial("@novo Portal do fisioterapeuta v2", () => {
     await page.goto("/fisio/desempenho"); await expect(page.getByTestId("physio-kpis")).toBeVisible({ timeout: 40_000 });
     for (const t of ["Agenda", "Pacientes", "Resultado e qualidade", "Financeiro"]) await expect(page.getByRole("heading", { name: t, exact: true })).toBeVisible();
     await expect(page.getByText(/base: |no período|registro\(s\)/).first()).toBeVisible();
-    await expect(page.locator("li.fx-kpi-li", { hasText: "Conversão das avaliações" }).locator(".fx-kpi-value")).toHaveText("—");   // sem base: nunca zero inventado
+    await expect(page.locator("li.fx-kpi-li", { hasText: "Avaliações que viraram contratação" }).locator(".fx-kpi-value")).toHaveText(/^(—|\d+ de \d+)$/);   // com base explícita (“X de Y”) ou sem base (“—”): nunca zero solto (a fase 2 ligou este cartão ao CRM)
     await page.getByRole("button", { name: "Últimos 7 dias" }).click(); await expect(page).toHaveURL(/periodo=7/);
     await page.getByRole("tab", { name: "Meus atendimentos" }).click(); await expect(page.getByRole("heading", { name: "Meu resumo" }).first()).toBeVisible({ timeout: 30_000 });
     await page.goto("/fisio/repasses"); await expect(page.getByTestId("physio-kpis")).toBeVisible({ timeout: 40_000 });

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Activity, CalendarCheck, CalendarClock, CalendarX2, Clock, Gauge, HeartPulse, MessageSquareHeart, Percent, Repeat, UserPlus, Users, Wallet } from "lucide-react";
 import { useRegisterPageMeta } from "@/components/hp/pageMeta";
 import MySummary from "@/pages/admin/MySummary";
-import { addDays, brl, dayOf, dayStartIso, periodBounds, pct, plural, useHome, useKpis, useMyAppointments, usePortfolio, weekStart, ymd } from "./data";
+import { addDays, brl, dayOf, dayStartIso, periodBounds, pct, plural, useHome, useKpis, useKpisExtra, useMyAppointments, useOccupancyWeekly, usePortfolio, weekStart, ymd } from "./data";
 import { PERIODS, periodLabel, rangeOf } from "./period";
 import { Bars, ChartCard, ChipGroup, ErrorBox, HBars, Kpi, KpiRow, Loading, Meter, Note, Section, Tabs, dateBR } from "./ui";
 
@@ -24,7 +24,7 @@ const Performance = () => {
 };
 
 const Indicators = ({ from, to, per, onPer }: { from: string; to: string; per: string; onPer: (v: string) => void }) => {
-  const k = useKpis(from, to); const port = usePortfolio(); const home = useHome();
+  const k = useKpis(from, to); const x = useKpisExtra(from, to); const occ = useOccupancyWeekly(8); const port = usePortfolio(); const home = useHome();
   const today = ymd(new Date()); const w0 = addDays(weekStart(today), -49);   // 8 semanas (a atual + 7 anteriores)
   const appts = useMyAppointments(home.data?.professional.id, dayStartIso(w0), dayStartIso(addDays(weekStart(today), 7)));
   const weeks = useMemo(() => {
@@ -59,13 +59,11 @@ const Indicators = ({ from, to, per, onPer }: { from: string; to: string; per: s
               <Bars data={weeks.data} />
             </ChartCard>
           </div>
-          <div className="fx-grid mt-4">
-            <div className="fx-surface fx-pad relative">
-              <p className="fx-eyebrow">Ocupação da disponibilidade</p>
-              {d.occupancy ? (<><p className="fx-kpi-value" style={{ margin: ".25rem 0" }}>{pct(d.occupancy.pct)}</p><Meter value={d.occupancy.booked_min} max={d.occupancy.available_min} label="Ocupação da disponibilidade" /><p className="fx-kpi-sub mt-2">{Math.round(d.occupancy.booked_min / 60)} h marcadas de {Math.round(d.occupancy.available_min / 60)} h de disponibilidade · <b>{free} h livres</b></p></>) : <p className="fx-kpi-sub mt-2">Cadastre a sua disponibilidade para calcular a ocupação e os horários livres.</p>}
-              <p className="fx-kpi-sub mt-2">Fórmula: minutos marcados (agendado, confirmado, realizado) ÷ minutos de disponibilidade cadastrada no período. Série ao longo do tempo: ainda não disponível.</p>
-            </div>
-          </div>
+          <div className="mt-4"><ChartCard title="Ocupação da disponibilidade por semana" sub="Minutos marcados ÷ minutos de disponibilidade cadastrada · últimas 8 semanas" empty={occ.isLoading ? false : !occ.data?.some((w) => w.pct != null)} emptyText={occ.error ? "Não foi possível carregar a ocupação." : "Cadastre a sua disponibilidade para calcular a ocupação por semana."}
+            base={d.occupancy ? `Período escolhido: ${pct(d.occupancy.pct)} (${Math.round(d.occupancy.booked_min / 60)} h marcadas de ${Math.round(d.occupancy.available_min / 60)} h · ${free} h livres). Semana sem disponibilidade cadastrada não entra.` : "Semanas sem disponibilidade cadastrada não aparecem."}
+            help={<><p><b>Fórmula:</b> minutos marcados (agendado, confirmado, realizado) ÷ minutos de disponibilidade cadastrada na semana.</p><p><b>Fonte:</b> agenda e regras de disponibilidade (prof_occupancy_weekly). Semana atual incompleta.</p></>}>
+            <Bars data={(occ.data ?? []).filter((w) => w.pct != null).map((w) => ({ label: dateBR(`${w.week_start}T12:00:00Z`), value: w.pct as number, tone: w.week_start === weekStart(today) ? ("info" as const) : ("primary" as const) }))} unit="%" />
+          </ChartCard></div>
         </Section>
 
         <Section title="Pacientes" hint="Situação atual da carteira (não depende do período), exceto novos vínculos.">
@@ -78,16 +76,22 @@ const Indicators = ({ from, to, per, onPer }: { from: string; to: string; per: s
           </KpiRow>
           <div className="mt-4"><KpiRow cols={3}>
             <Kpi label="Continuidade após reavaliação" value={pct(d.continuity.continuity_rate)} icon={Repeat} sub={`${d.continuity.continuity} de ${d.continuity.decisions} reavaliação(ões); ${d.continuity.discharged} alta(s)`} na="Nenhuma reavaliação decidida no período" def={{ formula: "reavaliações com decisão de continuidade ou manutenção ÷ total de reavaliações decididas", source: "reavaliações", ...P }} />
-            <Kpi label="Conversão das avaliações" value={null} icon={Gauge} na="Ainda sem base por profissional: depende de ligar a avaliação à oportunidade do CRM" def={{ formula: "avaliações que viraram contratação ÷ avaliações realizadas", source: "CRM (ainda não ligado ao profissional)", period: "—", note: "Para não inventar número, o cartão fica vazio até haver essa ligação." }} />
-            <Kpi label="Objetivos alcançados" value={null} icon={HeartPulse} na="Ainda não consolidado por profissional" def={{ formula: "objetivos marcados como alcançados no período", source: "objetivos do paciente", period: "—", note: "Será exibido quando houver consolidação por profissional." }} />
+            <Kpi label="Avaliações que viraram contratação" value={x.data ? (x.data.conversion ? `${x.data.conversion.contracted} de ${x.data.conversion.evaluations}` : null) : null} icon={Gauge} sub={x.data?.conversion ? `${pct(Math.round((1000 * x.data.conversion.contracted) / x.data.conversion.evaluations) / 10)} · conforme o estado do CRM` : undefined} na={x.isLoading ? "Carregando…" : x.error ? "Não foi possível calcular" : "Nenhuma avaliação sua no período"}
+              def={{ formula: "avaliações suas (matrículas criadas no período) cuja oportunidade está como “ganha” no CRM ÷ avaliações no período", source: "matrículas + CRM (prof_kpis_extra)", ...P, note: "Contratação ≠ ativação: o paciente só é ativado quando a 1ª parcela é quitada (cartão ao lado). Poucas avaliações oscilam muito: confira a base." }} />
+            <Kpi label="Avaliações ativadas por pagamento" value={x.data ? (x.data.conversion ? `${x.data.conversion.activated} de ${x.data.conversion.evaluations}` : null) : null} icon={Clock} sub={x.data?.conversion?.avg_days_to_activation != null ? `tempo médio avaliação → ativação: ${num(x.data.conversion.avg_days_to_activation)} dia(s) (entre as ${x.data.conversion.activated} ativadas)` : "ativadas = 1ª parcela quitada"} na={x.isLoading ? "Carregando…" : "Nenhuma avaliação sua no período"}
+              def={{ formula: "avaliações do período cuja matrícula está ativa (1ª parcela quitada) ÷ avaliações no período; tempo = média entre a avaliação e a ativação, só das ativadas", source: "matrículas (prof_kpis_extra)", ...P, note: "Separado da contratação, de propósito." }} />
+            <Kpi label="Objetivos alcançados" value={x.data ? x.data.goals.achieved : null} icon={HeartPulse} sub={x.data ? `${x.data.goals.tracked} em acompanhamento hoje` : undefined} na={x.isLoading ? "Carregando…" : "Não foi possível calcular"}
+              def={{ formula: "objetivos dos seus pacientes marcados como alcançados no período; “em acompanhamento” = objetivos ativos hoje", source: "objetivos do paciente (prof_kpis_extra)", ...P, note: "Só conta o que foi registrado como alcançado; não é taxa de sucesso do tratamento." }} />
           </KpiRow></div>
         </Section>
 
         <Section title="Resultado e qualidade" hint="Descritivo. Variação de dor e adesão não provam eficácia do tratamento.">
-          <KpiRow cols={4}>
+          <KpiRow cols={5}>
             <Kpi label="Variação média de dor" value={d.outcome.avg_pain_change == null ? null : `${d.outcome.avg_pain_change > 0 ? "+" : ""}${num(d.outcome.avg_pain_change)}`} icon={Activity} sub={`média de ${plural(d.outcome.patients_with_pain_series, "paciente", "pacientes")} com 2+ registros`} na="Menos de 1 paciente com 2 ou mais registros de dor no período" def={{ formula: "média, entre os seus pacientes, de (último − primeiro) valor de dor no período", source: "medidas (escala numérica de dor)", ...P, note: "Descreve a variação; não diz se houve melhora clínica nem a causa." }} />
             <Kpi label="Adesão registrada aos exercícios" value={d.adherence == null ? null : pct(d.adherence)} icon={HeartPulse} sub="dias com treino registrado ÷ meta semanal" na={d.adherence_note} def={{ formula: "média, entre as suas prescrições ativas, de dias com treino registrado ÷ meta no período (limitada a 100%)", source: "registros de treino dos pacientes", ...P, note: "Falta de registro não prova que o paciente não fez o exercício." }} />
             <Kpi label="Nota média dos pacientes" value={num(d.quality.avg_score)} icon={MessageSquareHeart} sub={`${plural(d.quality.answers, "resposta", "respostas")} (0 a 10)`} na="Nenhuma resposta de satisfação no período" def={{ formula: "média das notas de 0 a 10 das pesquisas ligadas aos seus atendimentos", source: "pesquisas de satisfação", ...P }} />
+            <Kpi label="Chamados clínicos dos seus pacientes" value={x.data ? x.data.tickets.open_now : null} icon={MessageSquareHeart} tone={x.data && x.data.tickets.open_now > 0 ? "warn" : undefined} sub={x.data ? `${x.data.tickets.opened} aberto(s) e ${x.data.tickets.resolved} resolvido(s) no período${x.data.tickets.avg_first_response_h != null ? ` · 1ª resposta em ${num(x.data.tickets.avg_first_response_h)} h (média de ${plural(x.data.tickets.answered, "respondido", "respondidos")})` : ""}` : undefined} to="/fisio/chamados" na={x.isLoading ? "Carregando…" : "Não foi possível calcular"}
+              def={{ formula: "abertos hoje = chamados clínicos de pacientes seus ainda não resolvidos; abertos/resolvidos = no período; tempo = média entre a abertura e a 1ª resposta, só dos chamados abertos no período e já respondidos", source: "chamados (prof_kpis_extra)", ...P, note: "Sem ranking; tempo só aparece se houver chamado respondido." }} />
             <Kpi label="NPS" value={d.quality.nps == null ? null : d.quality.nps} icon={MessageSquareHeart} sub={`base: ${plural(d.quality.answers, "resposta", "respostas")}`} na="Sem respostas para calcular" def={{ formula: "% de notas 9–10 menos % de notas 0–6", source: "pesquisas de satisfação", ...P, note: "Poucas respostas oscilam muito; confira a base." }} />
           </KpiRow>
         </Section>
