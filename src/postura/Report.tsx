@@ -25,6 +25,7 @@ export const PostureReport = ({ data, onDone }: { data: ReportData; onDone: () =
     return () => { cancelled = true; window.clearTimeout(t); window.removeEventListener("afterprint", finish); document.body.classList.remove("px-printing"); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [older, newer] = compareWith && compareWith.assessed_on > a.assessed_on ? [a, compareWith] : [compareWith ?? a, a];     // comparação sempre em ordem de data
   const marks = a.photos.flatMap((p) => p.marks.map((m) => ({ view: p.view, m })));
   return createPortal(
     <div className="px-print-root" ref={root} data-testid="px-report">
@@ -38,8 +39,8 @@ export const PostureReport = ({ data, onDone }: { data: ReportData; onDone: () =
       {a.findings.length > 0 && (<><h2>Achados do fisioterapeuta</h2><table><thead><tr><th>Vista</th><th>Achado</th><th>Lado</th><th>Observação</th></tr></thead><tbody>{a.findings.map((f, i) => <tr key={i}><td>{f.view === "geral" ? "Geral" : viewLabel(f.view)}</td><td>{f.label}</td><td>{f.side ?? "—"}</td><td>{f.note ?? ""}</td></tr>)}</tbody></table></>)}
       {a.patient_summary && (<><h2>Resumo para o paciente</h2><p style={{ whiteSpace: "pre-wrap" }}>{a.patient_summary}</p></>)}
       {data.includeInternal && a.internal_notes && (<><h2>Anotações internas</h2><p style={{ whiteSpace: "pre-wrap" }}>{a.internal_notes}</p></>)}
-      {compareWith && (<><h2>Comparação: {dayBR(compareWith.assessed_on)} × {dayBR(a.assessed_on)}</h2><PairView a={compareWith.photos} b={a.photos} labelA={dayBR(compareWith.assessed_on)} labelB={dayBR(a.assessed_on)} />
-        <p className="px-muted">A diferença é apenas a conta entre as duas medidas. Fotos tiradas com distância ou postura diferentes não são comparáveis com segurança.</p></>)}
+      {compareWith && (<div className="px-newpage"><h2>Comparação: {dayBR(older.assessed_on)} × {dayBR(newer.assessed_on)}</h2><PairView a={older.photos} b={newer.photos} labelA={dayBR(older.assessed_on)} labelB={dayBR(newer.assessed_on)} />
+        <p className="px-muted">A diferença é apenas a conta entre as duas medidas. Fotos tiradas com distância ou postura diferentes não são comparáveis com segurança.</p></div>)}
       <p className="px-foot">Documento com imagens do corpo do paciente (dado de saúde, LGPD). Guarde e compartilhe somente com autorização do paciente. Gerado em {new Date().toLocaleDateString("pt-BR")} pelo HP Group Hub.</p>
     </div>, document.body);
 };

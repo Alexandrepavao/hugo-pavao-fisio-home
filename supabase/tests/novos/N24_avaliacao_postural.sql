@@ -34,7 +34,8 @@ begin
   set local role authenticated; perform pg_temp.as_user(u_phy);
   rep := rep || pg_temp.chk(pg_temp.err('select count(*) from public.posture_assessments') like '42501%' and pg_temp.err('select count(*) from public.posture_photos') like '42501%'
     and pg_temp.err('select count(*) from public.posture_marks') like '42501%' and pg_temp.err('select count(*) from public.posture_publications') like '42501%', 'tabelas sem acesso direto (só funções)');
-  v_a := public.posture_create(p1, current_date);
+  v_a := public.posture_create(p1);
+  rep := rep || pg_temp.chk((public.posture_open(v_a) ->> 'assessed_on')::date = (now() at time zone 'America/Sao_Paulo')::date, 'sem data informada, vale o "hoje" de São Paulo (e não o do relógio UTC do banco)');
   rep := rep || pg_temp.chk(v_a is not null, 'a fisioterapeuta com vínculo cria a avaliação postural');
   j := public.posture_open(v_a); v_rev := (j ->> 'rev')::int;
   rep := rep || pg_temp.chk(j ->> 'status' = 'draft' and (j ->> 'consent_ok')::boolean = false and (j ->> 'can_publish')::boolean = false and jsonb_array_length(j -> 'photos') = 0, 'nasce em rascunho, sem consentimento, sem fotos e sem poder publicar');

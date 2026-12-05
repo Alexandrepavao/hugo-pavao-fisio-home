@@ -35,18 +35,30 @@
 .px-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .px-marks { width: 100%; border-collapse: collapse; font-size: .8125rem; } .px-marks th, .px-marks td { text-align: left; padding: .375rem .5rem; border-bottom: 1px solid hsl(var(--border)); vertical-align: middle; } .px-marks input { width: 100%; min-width: 6rem; }
 .px-marks-wrap { overflow-x: auto; }
+@media (max-width: 599px) {   /* celular: cada marca vira um bloco (tipo e valor em cima, nome e "Remover" embaixo), sem rolagem lateral */
+  .px-marks thead { display: none; }
+  .px-marks tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; padding: .5rem 0; border-bottom: 1px solid hsl(var(--border)); }
+  .px-marks td { border: 0; padding: 0; } .px-marks .px-marks-name { grid-column: 1 / -1; order: 3; } .px-marks td:last-child { grid-column: 1 / -1; order: 4; }
+  .px-thumb[data-empty="true"] { aspect-ratio: auto; min-height: 4.5rem; }
+}
 .px-findrow { display: grid; gap: .5rem; grid-template-columns: 1fr; padding: .625rem; border: 1px solid hsl(var(--border)); border-radius: .625rem; }
 @media (min-width: 760px) { .px-findrow { grid-template-columns: 9rem minmax(0, 1.4fr) 7rem minmax(0, 1fr) auto; align-items: end; } }
 .px-pairs { display: grid; gap: 1rem; } .px-pair { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .px-pair figcaption { font-size: .75rem; color: hsl(var(--muted-foreground)); margin-top: .25rem; }
 .px-photos { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); margin: 0; padding: 0; list-style: none; }
 .px-photos figure { margin: 0; } .px-photos figcaption { font-size: .75rem; margin-top: .25rem; }
+.px-pair .px-stage { max-height: 70vh; }
 .px-diff { width: 100%; border-collapse: collapse; font-size: .8125rem; } .px-diff th, .px-diff td { text-align: left; padding: .375rem .5rem; border-bottom: 1px solid hsl(var(--border)); }
 
 /* relatório (PDF): fica fora da tela e só aparece na impressão */
 .px-print-root { display: none; }
 @media print {
   body.px-printing > *:not(.px-print-root) { display: none !important; }       /* só enquanto o relatório está sendo impresso (não afeta a impressão do deck) */
-  body.px-printing .px-print-root { display: block !important; color: #111; background: #fff; font-size: 12px; line-height: 1.4; }
+  body.px-printing, html:has(body.px-printing) { background: #fff !important; color-scheme: light !important; }    /* sem isto as margens do papel saem escuras no tema padrão */
+  body.px-printing .px-print-root { display: block !important; color: #111; background: #fff; font-size: 12px; line-height: 1.4;
+    --foreground: 0 0% 7%; --muted-foreground: 0 0% 28%; --muted: 0 0% 94%; --border: 0 0% 72%; --card: 0 0% 100%; }      /* o papel é sempre claro, em qualquer tema */
+  .px-print-root :is(h1, h2, h3, h4, p, b, td, th, li, figcaption, span) { color: #111 !important; }
+  .px-print-root .px-pair .px-stage, .px-print-root .px-photos .px-stage { max-height: 105mm; }
+  .px-print-root h2, .px-print-root h4 { break-after: avoid; page-break-after: avoid; } .px-print-root .px-newpage { break-before: page; page-break-before: always; }
   .px-print-root h1 { font-size: 20px; margin: 0 0 4px; } .px-print-root h2 { font-size: 14px; margin: 14px 0 6px; } .px-print-root h3 { font-size: 12px; margin: 8px 0 4px; }
   .px-print-root .px-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .px-print-root figure, .px-print-root table, .px-print-root .px-keep { break-inside: avoid; page-break-inside: avoid; }
   .px-print-root table { width: 100%; border-collapse: collapse; } .px-print-root th, .px-print-root td { border: 1px solid #bbb; padding: 3px 6px; text-align: left; }

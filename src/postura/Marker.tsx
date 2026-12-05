@@ -41,7 +41,7 @@ export const Marker = ({ photo, readOnly, busy, onSave }: { photo: PhotoView; re
         <label className="px-row px-muted" style={{ marginLeft: "auto" }}>Zoom <input type="range" min={100} max={300} step={25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom da foto" /> {zoom}%</label>
       </div>
       <p className="px-muted" aria-live="polite" data-testid="px-hint">{hint}</p>
-      <div className="px-zoom"><div style={{ width: `${zoom}%` }}>
+      <div className="px-zoom"><div data-testid="px-canvas" style={{ width: `calc(min(100%, ${((70 * photo.width) / photo.height).toFixed(2)}vh) * ${zoom / 100})`, margin: "0 auto" }}>{/* em 100% a foto inteira cabe na altura da tela */}
         <Stage ref={svg} photoId={photo.id} width={photo.width} height={photo.height} marks={marks} selected={sel} live alt={`Foto ${viewLabel(photo.view)} com ${marks.length} marcas`}
           style={{ touchAction: tool || drag.current ? "none" : "pan-x pan-y pinch-zoom", cursor: tool ? "crosshair" : "default" }} onPointerDown={down} onPointerMove={move} onPointerUp={up}>
           {pending.map((p, i) => <circle key={i} className="px-dot" cx={p.x * photo.width} cy={p.y * photo.height} r={u * 3} strokeWidth={u * 1.4} />)}
@@ -54,7 +54,7 @@ export const Marker = ({ photo, readOnly, busy, onSave }: { photo: PhotoView; re
             <tbody>{marks.map((m, i) => (
               <tr key={m.id ?? i} data-testid="px-mark-row" style={sel === i ? { background: "hsl(var(--muted) / .6)" } : undefined} onClick={() => setSel(i)}>
                 <td>{markName(m)}</td>
-                <td><input className="hp-input" aria-label={`Nome da marca ${i + 1}`} maxLength={80} disabled={readOnly} value={m.label ?? ""} onChange={(e) => setMarks((ms) => ms.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} /></td>
+                <td className="px-marks-name"><input className="hp-input" aria-label={`Nome da marca ${i + 1}`} maxLength={80} disabled={readOnly} value={m.label ?? ""} onChange={(e) => setMarks((ms) => ms.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} /></td>
                 <td data-testid="px-mark-value">{fmtDeg(markValue(m.kind, m.ref, m.points, photo.width, photo.height))}</td>
                 <td>{!readOnly && <button type="button" className="px-btn px-btn-danger px-btn-sm" onClick={() => { setMarks((ms) => ms.filter((_, k) => k !== i)); setSel(null); }}>Remover</button>}</td>
               </tr>))}</tbody></table>)}

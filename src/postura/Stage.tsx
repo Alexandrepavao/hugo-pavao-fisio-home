@@ -3,9 +3,16 @@ import { fmtDeg, markValue, type Mark } from "./model";
 import { useSignedUrl } from "./api";
 import "./postura.css";
 
+/** Rótulo à direita do ponto; perto da borda direita ele passa para a esquerda, para nunca sair cortado da foto. */
+const labelPos = (at: { x: number; y: number }, text: string, fs: number, u: number, w: number) => {
+  const width = text.length * fs * 0.62; const y = Math.max(fs, at.y - u * 6);
+  if (at.x + u * 6 + width <= w) return { x: at.x + u * 6, y, textAnchor: "start" as const };
+  return { x: Math.max(width + u * 2, Math.min(w - u * 2, at.x - u * 6)), y, textAnchor: "end" as const };
+};
+
 /** Desenho das marcas sobre a foto (SVG em pixels da imagem, então o ângulo visto é o ângulo medido). */
 export const MarkShapes = ({ marks, w, h, selected, labels = true, live }: { marks: Mark[]; w: number; h: number; selected?: number | null; labels?: boolean; live?: boolean }) => {
-  const u = Math.max(w, h) / 360; const fs = u * 9;
+  const u = Math.max(w, h) / 360; const fs = u * 11;
   return (
     <g>
       {marks.map((m, i) => {
@@ -17,7 +24,7 @@ export const MarkShapes = ({ marks, w, h, selected, labels = true, live }: { mar
             {m.kind === "line" && m.ref === "vertical" && <line className="px-guide" y1={Math.min(P[0].y, P[1]?.y ?? P[0].y) - u * 14} y2={Math.max(P[0].y, P[1]?.y ?? P[0].y) + u * 14} x1={P[0].x} x2={P[0].x} strokeWidth={u * 1.1} />}
             <polyline className="px-line" data-sel={sel} points={P.map((p) => `${p.x},${p.y}`).join(" ")} strokeWidth={u * 2} />
             {P.map((p, k) => <circle key={k} className="px-dot" data-sel={sel} cx={p.x} cy={p.y} r={u * 3} strokeWidth={u * 1.4} />)}
-            {labels && at && <text x={at.x + u * 6} y={at.y - u * 6} fontSize={fs} strokeWidth={fs * 0.28}>{text}</text>}
+            {labels && at && <text {...labelPos(at, text, fs, u, w)} fontSize={fs} strokeWidth={fs * 0.28}>{text}</text>}
           </g>
         );
       })}

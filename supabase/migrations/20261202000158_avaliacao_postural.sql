@@ -204,7 +204,7 @@ begin
   if p_assessed_on is not null and p_assessed_on > current_date + 1 then raise exception 'a data da avaliação não pode estar no futuro'; end if;
   select id into v_prof from public.professionals where user_id = (select auth.uid()) and org_id = private.current_org();
   insert into public.posture_assessments (org_id, unit_id, person_id, professional_id, assessed_on, created_by, updated_by)
-    values (private.current_org(), v_unit, p_person, v_prof, coalesce(p_assessed_on, current_date), (select auth.uid()), (select auth.uid())) returning id into v_id;
+    values (private.current_org(), v_unit, p_person, v_prof, coalesce(p_assessed_on, (now() at time zone 'America/Sao_Paulo')::date), (select auth.uid()), (select auth.uid())) returning id into v_id;   -- "hoje" é o de São Paulo (o banco está em UTC: à noite current_date já é amanhã)
   perform private.log_clinical_access(p_person, 'professional', 'postura');
   return v_id;
 end $$;

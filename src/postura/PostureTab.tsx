@@ -110,7 +110,7 @@ const Editor = ({ id, person, name, onBack }: { id: string; person: string; name
           return (
             <div key={v.id} className="px-slot" data-active={selView === v.id} data-testid={`slot-${v.id}`}>
               <h4>{v.label}</h4>
-              <div className="px-thumb">{p ? <Stage photoId={p.id} width={p.width} height={p.height} marks={p.marks} alt={`Foto ${v.short}`} labels={false} /> : "Sem foto"}</div>
+              <div className="px-thumb" data-empty={!p}>{p ? <Stage photoId={p.id} width={p.width} height={p.height} marks={p.marks} alt={`Foto ${v.short}`} labels={false} /> : "Sem foto"}</div>
               {!ro && <div className="px-row">
                 <button type="button" className="px-btn px-btn-ghost px-btn-sm" disabled={busy || !a.consent_ok} onClick={() => choose(v.id, false)} data-testid={`upload-${v.id}`}><ImagePlus size={14} aria-hidden />{p ? "Trocar foto" : "Enviar foto"}</button>
                 <button type="button" className="px-btn px-btn-ghost px-btn-sm" disabled={busy || !a.consent_ok} onClick={() => choose(v.id, true)}><Camera size={14} aria-hidden />Câmera</button>
