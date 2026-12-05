@@ -1,5 +1,5 @@
 /* HP Group Academy — prévia. Tudo escopado em .acx. Azul profundo da HP, composição editorial; vidro só no cabeçalho e na navegação. */
-.acx { --bg: #07131f; --bg2: #0c2033; --sur: #0f2740; --sur2: #143352; --line: rgba(188,220,248,.13); --tx: #f4f8fc; --tx2: #aec6da; --blue: #247bb5; --sky: #8acbee; --r: 14px; --top: 40px;
+.acx { --bg: #07131f; --bg2: #0c2033; --sur: #0f2740; --sur2: #143352; --line: rgba(188,220,248,.13); --tx: #f4f8fc; --tx2: #aec6da; --blue: #247bb5; --sky: #8acbee; --r: 14px; --top: 0px;
   color: var(--tx); background: var(--bg); font: 15px/1.55 Inter, system-ui, sans-serif; min-height: 100vh; }
 .acx * { box-sizing: border-box; }
 .acx h1, .acx h2, .acx h3 { font-family: Manrope, Inter, system-ui, sans-serif; color: var(--tx); margin: 0; letter-spacing: -.015em; }
@@ -7,8 +7,6 @@
 .acx button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .acx :focus-visible, .acx-previa :focus-visible { outline: 2px solid #8acbee; outline-offset: 3px; border-radius: 6px; }
 .acx-skip { position: absolute; left: -999px; } .acx-skip:focus { left: 12px; top: 52px; z-index: 90; background: #fff; color: #07131f !important; padding: 8px 12px; border-radius: 8px; }
-.acx-previa { position: sticky; top: 0; z-index: 80; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; overflow-x: auto; background: #03090f; border-bottom: 1px solid rgba(188,220,248,.16); font: 12px Inter, system-ui, sans-serif; color: #aec6da; white-space: nowrap; scrollbar-width: none; }
-.acx-previa b { color: #ffd58a; margin-right: 8px; } .acx-previa a { color: #aec6da; padding: 4px 10px; border-radius: 99px; text-decoration: none; } .acx-previa a[aria-current] { background: #247bb5; color: #fff; }
 
 .acx-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--sky); }
 .acx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 10px; border: 1px solid rgba(255,255,255,.28) !important; background: rgba(255,255,255,.07) !important; font-weight: 700; font-size: 14px; transition: transform .15s, background-color .15s; }
@@ -77,17 +75,12 @@
 /* aplicativo do aluno */
 .acx-app { display: grid; grid-template-columns: 250px minmax(0, 1fr); }
 .acx-side { position: sticky; top: calc(var(--top) + 12px); height: calc(100vh - var(--top) - 24px); margin: 12px 0 12px 12px; display: flex; flex-direction: column; padding: 14px 10px; border-radius: 28px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(30,86,134,.42), rgba(12,38,62,.5)); backdrop-filter: blur(20px); }
-.acx-logo { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 14px; } .acx-logo img { height: 34px; width: auto; filter: brightness(0) invert(1); } .acx-logo span { font: 700 10px Inter, sans-serif; letter-spacing: .42em; color: var(--sky); padding-left: .42em; }
-.acx-logo.is-inline { flex-direction: row; gap: 12px; padding: 0; } .acx-logo.is-inline img { height: 30px; }
 .acx-side nav { display: grid; gap: 3px; flex: 1; align-content: start; overflow-y: auto; }
 .acx-side a:not(.acx-logo) { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 12px; color: var(--tx2); font-size: 13.5px; font-weight: 500; }
 .acx-side a:not(.acx-logo):hover { background: rgba(138,203,238,.12); color: #fff; }
 .acx-side nav a.active { background: var(--blue); color: #fff; font-weight: 700; }
 .acx-back { border-top: 1px solid var(--line); border-radius: 0 !important; padding-top: 10px !important; margin-top: 10px; }
 .acx-main { min-width: 0; padding: 12px 12px 40px; }
-.acx-top { position: relative; z-index: 20; display: flex; align-items: center; gap: 10px; height: 60px; margin-bottom: -60px; padding: 0 14px; }
-.acx-top > * { position: relative; } .acx-top-sp { flex: 1; }
-.acx-top-logo { display: none; align-items: center; gap: 10px; } .acx-top-logo img { height: 24px; filter: brightness(0) invert(1); } .acx-top-logo span { font: 700 10px Inter; letter-spacing: .36em; color: var(--sky); }
 .acx-main main { border-radius: 24px; overflow: hidden; }
 .acx-shelves { padding: 0 clamp(14px, 3vw, 36px); margin-top: -8px; position: relative; } .acx-shelves > .acx-shelf:first-child { margin-top: 0; }
 .acx-offer { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-top: 40px; padding: 22px 24px; border-radius: 18px; border: 1px dashed rgba(138,203,238,.35); background: var(--bg2); } .acx-offer h2 { font-size: 20px; margin: 6px 0; } .acx-offer p:last-child { color: var(--tx2); font-size: 13.5px; max-width: 60ch; }
@@ -129,9 +122,6 @@
 .acx-tabs { display: none; }
 
 /* landing */
-.acx-lp-top { position: sticky; top: var(--top); z-index: 40; display: flex; align-items: center; gap: 18px; height: 68px; padding: 0 clamp(14px, 4vw, 52px); background: rgba(7,19,31,.72); border-bottom: 1px solid var(--line); backdrop-filter: blur(18px) saturate(140%); }
-.acx-lp-top nav { display: flex; gap: 22px; margin-left: auto; font-size: 13.5px; color: var(--tx2); } .acx-lp-top nav a:hover { color: #fff; }
-.acx-lp-menu { display: none !important; }
 .acx-lp-hero { position: relative; display: flex; align-items: center; min-height: min(84vh, 720px); overflow: hidden; background: radial-gradient(70% 90% at 80% 20%, rgba(36,123,181,.45), transparent 60%), linear-gradient(120deg, #07131f 35%, #0c2b47); }
 .acx-lp-hero-foto { position: absolute; right: 0; top: 0; bottom: 0; width: min(52%, 640px); } .acx-lp-hero-foto img { width: 100%; height: 100%; object-fit: cover; object-position: 72% 12%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
 .acx-lp-hero-text { position: relative; max-width: 680px; padding: 60px clamp(18px, 4vw, 52px); } .acx-lp-hero h1 { font-size: clamp(32px, 5vw, 60px); line-height: 1.06; margin: 14px 0 18px; text-wrap: balance; } .acx-lp-hero p:not(.acx-eyebrow) { font-size: clamp(15px, 1.4vw, 19px); color: #d3e4f3; max-width: 52ch; }
@@ -153,21 +143,78 @@
 @media (max-width: 900px) {
   .acx-app { grid-template-columns: minmax(0, 1fr); } .acx-side { display: none; }
   .acx-main { padding: 0 0 86px; } .acx-main main { border-radius: 0; }
-  .acx-top { position: sticky; top: var(--top); margin: 0; background: rgba(7,19,31,.82); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); } .acx-top-logo { display: flex; }
   .acx-tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 50; padding: 6px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(30,86,134,.8), rgba(12,38,62,.9)); backdrop-filter: blur(20px); }
   .acx-tabs a { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 16px; font-size: 10px; color: var(--tx2); min-width: 0; } .acx-tabs a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .acx-tabs a.active { background: var(--blue); color: #fff; }
   .acx-page { padding-top: 20px; } .acx-sala { padding: 12px 10px 20px; }
   .acx-hero { min-height: 520px; } .acx-hero-text { padding-bottom: 84px; } .acx-hero.is-detalhe .acx-hero-text { padding-top: 130px; padding-bottom: 24px; }
   .acx-art.is-banner .acx-art-veu { background: linear-gradient(0deg, #07131f 4%, rgba(7,19,31,.82) 42%, rgba(8,30,54,.15) 75%); }
   .acx-hero-ctrl { left: 14px; right: auto; bottom: 18px; } .acx-shelf-nav { display: none; }
-  .acx-lp-top nav { display: none; position: absolute; left: 0; right: 0; top: 68px; flex-direction: column; gap: 0; padding: 8px 16px 16px; background: #07131f; border-bottom: 1px solid var(--line); } .acx-lp-top nav.is-open { display: flex; } .acx-lp-top nav a { padding: 12px 0; } .acx-lp-menu { display: inline-grid !important; } .acx-lp-top > .acx-btn { margin-left: auto; }
   .acx-lp-hero { align-items: flex-end; min-height: 640px; } .acx-lp-hero-foto { width: 100%; opacity: .75; } .acx-lp-hero-foto img { -webkit-mask-image: linear-gradient(0deg, transparent 8%, #000 70%); mask-image: linear-gradient(0deg, transparent 8%, #000 70%); }
   .acx-areas, .acx-planos, .acx-form-grid, .acx-duo, .acx-etapa-cols { grid-template-columns: minmax(0, 1fr); } .acx-etapa { padding-left: 16px; }
   .acx .acx-passos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acx-demo { padding-right: 0; } .acx-demo-fone { position: relative; margin: -30px 0 0 auto; right: 12px; }
 }
-@media (max-width: 480px) { .acx-lp-top { gap: 10px; } .acx-lp-top .acx-logo span { display: none; } .acx-player-big { width: 60px; height: 60px; } }
+@media (max-width: 480px) { .acx-player-big { width: 60px; height: 60px; } }
 @media (prefers-reduced-motion: reduce) { .acx *, .acx *::before { transition: none !important; animation: none !important; } .acx-player .acx-art img { transform: none !important; } }
 
 /* a faixa da prévia já identifica o ambiente: o selo fixo do app não cobre a navegação */
 body:has(.acx) [data-env-fixed] { display: none; }
 @media (max-width: 900px) { .acx-lp-hero-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7,19,31,.96) 18%, rgba(7,19,31,.62) 55%, rgba(7,19,31,.1) 80%); } .acx-lp-hero-foto { opacity: 1; } }
+
+/* ================= cabeçalhos ================= */
+.acx-brand { display: inline-flex; align-items: center; gap: 12px; }
+.acx-mono { display: block; flex: none; width: 42px; aspect-ratio: 515 / 503; background-repeat: no-repeat; background-size: 167.4% auto; background-position: 46.4% 0.4%; filter: brightness(0) invert(1); }
+.acx-brand-t { display: grid; line-height: 1; padding-left: 12px; border-left: 1px solid rgba(188,220,248,.28); }
+.acx-brand-t small { font: 700 9.5px Inter, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: var(--sky); }
+.acx-brand-t b { margin-top: 5px; font: 700 20px/1 Manrope, Inter, sans-serif; letter-spacing: -.01em; color: #fff; }
+.acx-brand.is-vertical { flex-direction: column; gap: 10px; } .acx-brand.is-vertical .acx-mono { width: 52px; } .acx-brand.is-vertical .acx-brand-t { padding: 0; border: 0; justify-items: center; }
+.acx-logo { display: flex; justify-content: center; padding: 8px 0 18px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+
+/* landing: barra de vidro flutuante que assenta ao rolar */
+.acx-lp-top { position: sticky; top: 12px; z-index: 40; display: flex; align-items: center; gap: 16px; height: 76px; margin: 12px clamp(10px, 2.4vw, 32px) -88px; padding: 0 14px 0 20px; border-radius: 22px; border: 1px solid rgba(188,220,248,.16); background: linear-gradient(160deg, rgba(20,66,104,.44), rgba(7,19,31,.46)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); backdrop-filter: blur(22px) saturate(150%); transition: height .25s ease, background-color .25s, box-shadow .25s; }
+.acx-lp-top[data-solid="true"] { height: 66px; background: rgba(9,27,44,.9); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 22px 44px -24px #000; }
+.acx-lp-top nav { display: flex; align-items: center; gap: 2px; margin: 0 auto; }
+.acx-lp-top nav a { padding: 9px 14px; border-radius: 99px; font-size: 13.5px; font-weight: 600; color: #c6dbee; white-space: nowrap; transition: background-color .15s, color .15s; }
+.acx-lp-top nav a:hover { background: rgba(138,203,238,.12); color: #fff; }
+.acx-lp-top nav a[aria-current="true"] { background: rgba(36,123,181,.42); color: #fff; box-shadow: inset 0 0 0 1px rgba(138,203,238,.45); }
+.acx-lp-top nav .acx-site { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; padding-left: 18px; border-left: 1px solid var(--line); border-radius: 0; color: var(--tx2); font-weight: 500; }
+.acx-lp-top nav .acx-site:hover { background: none; }
+.acx-entrar { border-radius: 99px !important; min-height: 44px !important; white-space: nowrap; } .acx-entrar em { font-style: normal; }
+.acx-lp-menu { display: none !important; }
+.acx-lp-hero { padding-top: 88px; }
+.acx-semacesso { margin-top: 104px !important; } .acx-semacesso + .acx-lp-hero { padding-top: 20px; margin-top: 14px; }
+.acx-lp-sec { scroll-margin-top: 100px; } .acx-areas article, #planos { scroll-margin-top: 100px; }
+
+/* aplicativo: barra com contexto, busca e conta */
+.acx-top { position: sticky; top: 12px; z-index: 30; display: flex; align-items: center; gap: 14px; height: 68px; margin: 0 0 -68px; padding: 0 10px 0 22px; border-radius: 20px; border: 1px solid rgba(188,220,248,.14); background: linear-gradient(160deg, rgba(18,58,92,.5), rgba(7,19,31,.45)); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter: blur(20px) saturate(150%); transition: background-color .25s, box-shadow .25s; }
+.acx-top[data-solid="true"] { background: rgba(9,27,44,.92); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 20px 40px -24px #000; }
+.acx-top-logo { display: none; }
+.acx-top-ctx { display: grid; min-width: 0; line-height: 1.2; } .acx-top-ctx small { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--sky); } .acx-top-ctx b { font: 700 16px/1.3 Manrope, Inter, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-top-busca { display: flex; align-items: center; gap: 10px; width: min(34vw, 340px); height: 44px; margin-left: auto; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: rgba(3,13,23,.55); color: var(--tx2); transition: border-color .15s; }
+.acx-top-busca:focus-within { border-color: var(--sky); } .acx-top-busca input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #fff; font: inherit; font-size: 13.5px; }
+.acx-top-lupa { display: none; }
+.acx-conta { position: relative; flex: none; } .acx-conta > button { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px 0 4px; border-radius: 99px; border: 1px solid var(--line) !important; background: rgba(255,255,255,.05) !important; } .acx-conta > button:hover { background: rgba(255,255,255,.1) !important; }
+.acx-conta-t { display: grid; text-align: left; line-height: 1.2; } .acx-conta-t b { font-size: 13px; } .acx-conta-t small { font-size: 11px; color: var(--tx2); }
+.acx-conta-menu { position: absolute; right: 0; top: 56px; z-index: 60; min-width: 240px; padding: 6px; border-radius: 16px; border: 1px solid rgba(188,220,248,.26); background: rgba(9,28,46,.97); box-shadow: 0 24px 50px -20px #000; backdrop-filter: blur(20px); }
+.acx-conta-menu a { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 11px; font-size: 13.5px; } .acx-conta-menu a:hover, .acx-conta-menu a:focus-visible { background: rgba(36,123,181,.35); }
+.acx-page { padding-top: 96px; } .acx-sala { padding-top: 84px; } .acx-hero.is-detalhe + .acx-page { padding-top: 14px; }
+.acx-sala-lista { top: 92px; max-height: calc(100vh - 110px); }
+
+/* acesso às telas da prévia: botão flutuante, fora do cabeçalho real */
+.acx-previa { position: fixed; right: 14px; bottom: 14px; z-index: 90; display: grid; justify-items: end; gap: 8px; font: 12px Inter, system-ui, sans-serif; }
+.acx-previa > button { padding: 9px 14px; border-radius: 99px; border: 1px solid rgba(255,213,138,.45); background: rgba(12,22,32,.95); color: #aec6da; cursor: pointer; box-shadow: 0 12px 28px -12px #000; font: inherit; } .acx-previa > button b { color: #ffd58a; }
+.acx-previa > div { display: grid; min-width: 210px; padding: 6px; border-radius: 14px; border: 1px solid rgba(188,220,248,.22); background: rgba(6,18,30,.97); } .acx-previa > div a { padding: 9px 12px; border-radius: 9px; color: #cfe2f2; text-decoration: none; } .acx-previa > div a:hover { background: rgba(138,203,238,.12); } .acx-previa > div a[aria-current] { background: #247bb5; color: #fff; }
+
+@media (max-width: 1180px) { .acx-lp-top nav a { padding: 8px 9px; font-size: 13px; } .acx-lp-top nav .acx-site { display: none; } .acx-entrar em { display: none; } }
+@media (max-width: 1100px) { .acx-conta-t { display: none; } .acx-conta > button { padding-right: 8px; } }
+@media (max-width: 900px) {
+  .acx-lp-top { top: 8px; height: 66px; margin: 8px 8px -76px; padding: 0 8px 0 14px; gap: 8px; border-radius: 18px; }
+  .acx-lp-top nav { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 8px); flex-direction: column; align-items: stretch; gap: 2px; margin: 0; padding: 8px; border-radius: 18px; border: 1px solid rgba(188,220,248,.22); background: rgba(9,27,44,.98); box-shadow: 0 24px 50px -22px #000; }
+  .acx-lp-top nav.is-open { display: flex; } .acx-lp-top nav a { padding: 13px 14px; border-radius: 12px; font-size: 14.5px; } .acx-lp-top nav .acx-site { display: inline-flex; margin: 4px 0 0; padding-left: 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+  .acx-lp-menu { display: inline-grid !important; } .acx-entrar { margin-left: auto; padding: 0 14px !important; }
+  .acx-brand .acx-mono { width: 34px; } .acx-brand-t b { font-size: 17px; } .acx-brand-t small { font-size: 8.5px; }
+  .acx-top { top: 8px; height: 64px; margin: 8px 8px 0; padding: 0 8px 0 14px; gap: 8px; border-radius: 18px; background: rgba(9,27,44,.9); }
+  .acx-top-logo { display: flex; } .acx-top-ctx, .acx-top-busca, .acx-conta-t, .acx-conta > button svg { display: none; } .acx-top-lupa { display: inline-grid; margin-left: auto; } .acx-conta > button { height: 44px; padding: 0 2px; border: 0 !important; background: none !important; }
+  .acx-page { padding-top: 20px; } .acx-sala { padding-top: 12px; } .acx-semacesso { margin-top: 92px !important; }
+  .acx-previa { right: 10px; bottom: 90px; } .acx-lp ~ .acx-previa { bottom: 12px; }
+}
+@media (max-width: 339px) { .acx-lp-top .acx-brand-t { display: none; } }

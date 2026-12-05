@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { AlunoShell, Detalhe, EmBreve, Formacoes, Inicio, MinhaClinica, Sala } from "./Aluno";
 import Landing from "./Landing";
@@ -6,11 +7,12 @@ import "./academy.css";
 
 /** PRÉVIA da HP Group Academy (somente fora de produção; dados fictícios; nenhum acesso, matrícula ou cobrança é criado). */
 export default function Previa() {
-  const loc = useLocation(); const em = (p: string): "page" | undefined => (loc.pathname + loc.search === p ? "page" : undefined);
+  const loc = useLocation(); const [aberto, setAberto] = useState(false);
+  useEffect(() => { setAberto(false); }, [loc.pathname, loc.search]);
+  const em = (p: string): "page" | undefined => (loc.pathname + loc.search === p ? "page" : undefined);
   const telas = [[BASE, "Landing"], [`${BASE}/app`, "Início do aluno"], [`${BASE}/app/formacao/raciocinio-clinico`, "Formação"], [`${BASE}/app/aula/raciocinio-clinico/rc2`, "Sala de aula"], [`${BASE}/app/minha-clinica`, "Minha clínica"], [`${BASE}?sem=1`, "Parceiro sem compra"]];
   return (
     <>
-      <div className="acx-previa" role="navigation" aria-label="Telas da prévia"><b>Prévia · dados fictícios</b>{telas.map(([to, l]) => <Link key={to} to={to} aria-current={em(to)}>{l}</Link>)}</div>
       <Routes>
         <Route index element={<Landing />} />
         <Route path="app" element={<AlunoShell />}>
@@ -25,6 +27,10 @@ export default function Previa() {
           <Route path="conta" element={<EmBreve titulo="Minha conta e acessos" texto="Mostrará produtos contratados, validade e situação. Mesmo e-mail e senha do Portal HP." />} />
         </Route>
       </Routes>
+      <div className="acx-previa" role="navigation" aria-label="Telas da prévia">
+        {aberto && <div>{telas.map(([to, l]) => <Link key={to} to={to} aria-current={em(to)}>{l}</Link>)}</div>}
+        <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}><b>Prévia</b> · dados fictícios {aberto ? "▾" : "▴"}</button>
+      </div>
     </>
   );
 }

@@ -2,8 +2,24 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import useEmblaCarousel from "embla-carousel-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import logo from "@/assets/hp-logo.png";
 import { Check, ChevronLeft, ChevronRight, Clock, Lock, Pause, Play } from "lucide-react";
 import { aulaAtual, aulasDe, duracao, lerAndamento, minutos, progresso, type Curso } from "./data";
+
+/** Assinatura da Academy no cabeçalho: o monograma do logotipo OFICIAL (recorte do arquivo, sem redesenhar) + o nome em texto de verdade. */
+export const Marca = ({ vertical }: { vertical?: boolean }) => (
+  <span className={`acx-brand ${vertical ? "is-vertical" : ""}`}>
+    <span className="acx-mono" role="img" aria-label="HP Fisioterapia" style={{ backgroundImage: `url(${logo})` }} />
+    <span className="acx-brand-t"><small>HP Group</small><b>Academy</b></span>
+  </span>
+);
+
+/** true depois de rolar um pouco: o cabeçalho fica mais opaco e baixo. */
+export const useRolou = () => {
+  const [r, setR] = useState(false);
+  useEffect(() => { const f = () => setR(window.scrollY > 18); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
+  return r;
+};
 
 export const AREA_LABEL = { clinica: "Academy Clínica", gestao: "Academy Gestão" } as const;
 const ESTADO_LABEL: Record<Curso["estado"], string> = { andamento: "Em andamento", disponivel: "Disponível", concluido: "Concluído", "nao-incluido": "Não incluído", encerrado: "Acesso encerrado", "em-breve": "Em breve" };

@@ -1,13 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Briefcase, Check, ChevronDown, Lock, Menu, Stethoscope, X } from "lucide-react";
-import logo from "@/assets/hp-logo.png";
+import { ArrowRight, ArrowUpRight, Briefcase, Check, ChevronDown, Lock, LogIn, Menu, Stethoscope, X } from "lucide-react";
 import hugo from "@/assets/ebook-capa-hp.jpg";
-import { Arte, BASE, Capa, Continuar, Prateleira } from "./parts";
+import { Arte, BASE, Capa, Continuar, Marca, Prateleira, useRolou } from "./parts";
 import { CURSOS } from "./data";
 
-const Marca = () => <span className="acx-logo is-inline"><img src={logo} alt="HP Fisioterapia" /><span>ACADEMY</span></span>;
 const FAQ: [string, string][] = [
   ["Para quem é a Academy?", "Para fisioterapeutas parceiros da HP Group. Quem ainda não é parceiro pode demonstrar interesse; o pedido passa por análise."],
   ["Preciso ser parceiro?", "Sim. O formulário de interesse não concede matrícula nem aprova o vínculo automaticamente."],
@@ -47,13 +45,22 @@ export default function Landing() {
   const sem = new URLSearchParams(useLocation().search).get("sem") === "1";
   const sobe = { initial: { opacity: 0, y: reduzido ? 0 : 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: reduzido ? 0 : 0.5 } };
   const links = [["#clinica", "Formação clínica"], ["#gestao", "Gestão e minha clínica"], ["#como", "Como funciona"], ["#faq", "Perguntas frequentes"]];
+  const rolou = useRolou(); const [secao, setSecao] = useState("");
+  useEffect(() => {   // marca no cabeçalho a seção que está na tela
+    const ids = ["clinica", "gestao", "como", "faq"];
+    const f = () => { let atual = ""; for (const id of ids) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < window.innerHeight * 0.45) atual = `#${id}`; } setSecao(atual === "#gestao" ? "#clinica" : atual); };
+    f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f);
+  }, []);
   return (
     <div className="acx acx-lp">
       <a href="#conteudo" className="acx-skip">Ir para o conteúdo</a>
-      <header className="acx-lp-top">
-        <Marca />
-        <nav className={menu ? "is-open" : ""} aria-label="Seções">{links.map(([h, l]) => <a key={h} href={h} onClick={() => setMenu(false)}>{l}</a>)}<Link to="/">Site HP</Link></nav>
-        <Link to={`${BASE}/app`} className="acx-btn is-primary is-sm">Entrar na Academy</Link>
+      <header className="acx-lp-top" data-solid={rolou || menu}>
+        <a href="#conteudo" className="acx-brand-link" aria-label="HP Group Academy: início da página"><Marca /></a>
+        <nav className={menu ? "is-open" : ""} aria-label="Seções">
+          {links.map(([h, l]) => <a key={h} href={h} aria-current={secao === h ? "true" : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+          <Link to="/" className="acx-site">Site HP<ArrowUpRight size={14} aria-hidden /></Link>
+        </nav>
+        <Link to={`${BASE}/app`} className="acx-btn is-primary is-sm acx-entrar"><LogIn size={16} aria-hidden /><span>Entrar<em> na Academy</em></span></Link>
         <button type="button" className="acx-icon acx-lp-menu" onClick={() => setMenu((v) => !v)} aria-label="Menu" aria-expanded={menu}>{menu ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}</button>
       </header>
       <main id="conteudo">

@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Briefcase, Check, ChevronDown, ChevronRight, FileText, Gauge, GraduationCap, Home, LayoutGrid, Maximize, PanelRightClose, PanelRightOpen, Pause, Play, Search, SkipForward, UserRound, Users, Volume2, Wrench } from "lucide-react";
-import logo from "@/assets/hp-logo.png";
-import { Arte, AREA_LABEL, BASE, Capa, Continuar, Destaque, Prateleira } from "./parts";
+import { Arte, AREA_LABEL, BASE, Capa, Continuar, Destaque, Marca, Prateleira, useRolou } from "./parts";
 import { aulaAtual, aulasDe, CURSOS, duracao, ETAPAS, gravarAndamento, lerAndamento, minutos, porSlug, progresso, type Andamento } from "./data";
 
 const NAV: { to: string; label: string; curto?: string; icon: typeof Home; end?: boolean; tab?: boolean }[] = [
@@ -16,6 +15,42 @@ const NAV: { to: string; label: string; curto?: string; icon: typeof Home; end?:
   { to: `${BASE}/app/conta`, label: "Minha conta e acessos", curto: "Conta", icon: UserRound, tab: true },
 ];
 
+/** Cabeçalho do aplicativo: onde estou, busca que leva às formações e o menu da conta. */
+const Cabecalho = () => {
+  const loc = useLocation(); const nav = useNavigate(); const rolou = useRolou(); const [q, setQ] = useState(""); const [aberto, setAberto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => { setAberto(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
+    document.addEventListener("mousedown", fora); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
+  }, [aberto]);
+  const partes = loc.pathname.replace(`${BASE}/app`, "").split("/").filter(Boolean);
+  const curso = partes[0] === "formacao" || partes[0] === "aula" ? porSlug(partes[1]) : undefined;
+  const titulo = curso?.titulo ?? NAV.find((i) => i.to === loc.pathname)?.label ?? "Academy";
+  const contexto = partes[0] === "aula" ? "Sala de aula" : curso ? AREA_LABEL[curso.area] : "HP Group Academy";
+  return (
+    <header className="acx-top" data-solid={rolou}>
+      <Link to={`${BASE}/app`} className="acx-top-logo" aria-label="Início da Academy"><Marca /></Link>
+      <div className="acx-top-ctx"><small>{contexto}</small><b>{titulo}</b></div>
+      <form className="acx-top-busca" role="search" onSubmit={(e) => { e.preventDefault(); nav(`${BASE}/app/formacoes?q=${encodeURIComponent(q.trim())}`); }}>
+        <Search size={16} aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar formação" aria-label="Buscar formação" />
+      </form>
+      <Link to={`${BASE}/app/formacoes`} className="acx-icon acx-top-lupa" aria-label="Buscar formações"><Search size={18} aria-hidden /></Link>
+      <div className="acx-conta" ref={caixa}>
+        <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto}><span className="acx-avatar" aria-hidden>PE</span><span className="acx-conta-t"><b>Parceiro de exemplo</b><small>Clínica e Gestão</small></span><ChevronDown size={15} aria-hidden /></button>
+        <AnimatePresence>{aberto && <motion.div className="acx-conta-menu" role="menu" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
+          <Link role="menuitem" to={`${BASE}/app/conta`}><UserRound size={16} aria-hidden />Minha conta e acessos</Link>
+          <Link role="menuitem" to="/fisio"><LayoutGrid size={16} aria-hidden />Voltar ao Portal HP</Link>
+          <Link role="menuitem" to={BASE}><GraduationCap size={16} aria-hidden />Página da Academy</Link>
+        </motion.div>}</AnimatePresence>
+      </div>
+    </header>
+  );
+};
+
 export const AlunoShell = () => {
   const loc = useLocation(); const reduzido = useReducedMotion();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
@@ -23,13 +58,12 @@ export const AlunoShell = () => {
     <div className="acx acx-app">
       <a href="#conteudo" className="acx-skip">Ir para o conteúdo</a>
       <aside className="acx-side" aria-label="Menu da Academy">
-        <Link to={`${BASE}/app`} className="acx-logo"><img src={logo} alt="HP Fisioterapia" /><span>ACADEMY</span></Link>
+        <Link to={`${BASE}/app`} className="acx-logo" aria-label="Início da Academy"><Marca vertical /></Link>
         <nav>{NAV.map((i) => <NavLink key={i.to} to={i.to} end={i.end}><i.icon size={18} aria-hidden /><span>{i.label}</span></NavLink>)}</nav>
         <Link to="/fisio" className="acx-back"><LayoutGrid size={18} aria-hidden /><span>Voltar ao Hub</span></Link>
       </aside>
       <div className="acx-main">
-        <header className="acx-top"><Link to={`${BASE}/app`} className="acx-top-logo"><img src={logo} alt="" /><span>ACADEMY</span></Link><span className="acx-top-sp" />
-          <Link to={`${BASE}/app/formacoes`} className="acx-icon" aria-label="Buscar formações"><Search size={18} aria-hidden /></Link><Link to={`${BASE}/app/conta`} className="acx-avatar" aria-label="Minha conta (parceiro de exemplo)">PE</Link></header>
+        <Cabecalho />
         <main id="conteudo" tabIndex={-1}>
           <motion.div key={loc.pathname} initial={{ opacity: 0, y: reduzido ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduzido ? 0 : 0.28, ease: "easeOut" }}><Outlet /></motion.div>
         </main>
@@ -55,8 +89,9 @@ export const Inicio = () => {
 };
 
 export const Formacoes = () => {
-  const area0 = new URLSearchParams(useLocation().search).get("area");
-  const [area, setArea] = useState(area0 ?? "todas"); const [q, setQ] = useState("");
+  const busca = useLocation().search; const par = new URLSearchParams(busca);
+  const [area, setArea] = useState(par.get("area") ?? "todas"); const [q, setQ] = useState(par.get("q") ?? "");
+  useEffect(() => { const p = new URLSearchParams(busca); setArea(p.get("area") ?? "todas"); setQ(p.get("q") ?? ""); }, [busca]);
   const lista = CURSOS.filter((c) => (area === "todas" || c.area === area) && c.titulo.toLowerCase().includes(q.toLowerCase()));
   return (<div className="acx-page"><h1>Minhas formações</h1>
     <div className="acx-filtros"><label className="acx-busca"><Search size={16} aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar formação" aria-label="Buscar formação" /></label>
