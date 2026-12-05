@@ -3,5 +3,5 @@
 --   1) Edge Function `credits-infinitepay` publicada no painel do Supabase e os segredos definidos (docs/hp-oportunidades.md §7);
 --   2) handle da HP configurado em Política e acessos (o handle vai SEM o "$");
 --   3) política comercial validada e backup antes (produção está no plano Free).
--- Depois de aplicar, ligar `real_payments_enabled` pela tela de Política e acessos ou por UPDATE conferido. Para FECHAR de novo: voltar a função para `select false`.
+-- Depois de aplicar, ligar `real_payments_enabled` por UPDATE conferido (não existe botão na tela, de propósito). Para FECHAR de novo: voltar a função para `select false`.
 create or replace function private.mkt_real_payments_open() returns boolean language sql stable set search_path = '' as $$ select true $$;

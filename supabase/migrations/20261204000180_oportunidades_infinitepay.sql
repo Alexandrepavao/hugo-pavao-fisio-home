@@ -1,12 +1,13 @@
--- HP Group Hub — 166 HP Oportunidades: adaptador InfinitePay (checkout hospedado, SEM chave de API) — estrutura no banco. O PAGAMENTO REAL CONTINUA TRAVADO.
+-- HP Group Hub — 180 HP Oportunidades: adaptador InfinitePay (checkout hospedado, SEM chave de API) — estrutura no banco. O PAGAMENTO REAL CONTINUA TRAVADO.
 -- Contrato (documentação oficial da InfinitePay, conferida em 02/12/2026):
 --   · criar link: POST https://api.checkout.infinitepay.io/links  com `handle` (InfiniteTag SEM o "$"), `items` (preço em CENTAVOS), `order_nsu`, `redirect_url`, `webhook_url`;
 --   · o webhook NÃO tem assinatura nem campo de tipo de evento: o corpo do webhook (e os parâmetros do redirect) NUNCA provam pagamento — só acionam a RECONSULTA
 --     (POST /payment_check com handle + order_nsu + transaction_nsu + slug → success/paid/amount/paid_amount). `paid_amount` pode ser MAIOR que o preço (taxas repassadas);
 --   · não existe sandbox, estorno nem cancelamento por API: o único teste real é uma cobrança real de R$ 1,00 (só por ordem do dono) e o reembolso é feito à mão no app da InfinitePay.
 -- Regras aqui: crédito = valor do PEDIDO (nunca o paid_amount do webhook), uma única vez (idempotência por transaction_nsu e por pedido), com pedido/valor/moeda/recebedor reconciliados.
+-- Numeração: nasceu como 20261202000166, que colidiu com a 20261202000166_payout_disputes (PR #49); renumerada para 20261204000180. É reaplicável (o Dev já tinha a versão antiga).
 -- A TRAVA: `private.mkt_real_payments_open()` devolve FALSE. Enquanto for falso, nenhum pedido com provedor real nasce e `real_payments_enabled` não liga. Abrir = trocar essa função
--- (supabase/pendentes/20261202000167_abrir_pagamento_real.sql — NÃO é migration, não vai no `promover`).
+-- (supabase/pendentes/20261204000181_abrir_pagamento_real.sql — NÃO é migration, não vai no `promover`).
 
 create or replace function private.mkt_real_payments_open() returns boolean language sql stable set search_path = '' as $$ select false $$;
 revoke all on function private.mkt_real_payments_open() from public, anon, authenticated;
@@ -21,6 +22,7 @@ alter table public.marketplace_settings add constraint mkt_real_payments_blocked
 alter table public.credit_payment_orders drop constraint if exists credit_payment_orders_provider_check;
 alter table public.credit_payment_orders drop constraint if exists credit_payment_orders_is_sandbox_check;
 alter table public.credit_payment_orders add constraint credit_payment_orders_provider_check check (provider in ('sandbox', 'infinitepay'));
+alter table public.credit_payment_orders drop constraint if exists credit_payment_orders_sandbox_matches;
 alter table public.credit_payment_orders add constraint credit_payment_orders_sandbox_matches check (is_sandbox = (provider = 'sandbox'));
 alter table public.credit_payment_orders add column if not exists checkout_url text check (checkout_url is null or checkout_url ~ '^https://'),
   add column if not exists checkout_link_keys text,                         -- NOMES dos campos da resposta do /links (o do link não é documentado): registra qual apareceu

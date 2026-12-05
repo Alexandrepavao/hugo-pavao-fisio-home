@@ -12,6 +12,8 @@
 // aceitamos url/checkout_url/link/payment_url/invoice_url/checkout_link (também dentro de `data`) e gravamos os NOMES dos campos que vierem (checkout_link_keys) para registrar o real na 1ª chamada.
 // Nenhum dado pessoal vai para a InfinitePay (sem customer/address) nem para os logs: só identificadores do pedido, valores e códigos.
 
+import { createClient } from "npm:@supabase/supabase-js@2";       // import normal: o empacotador das Edge Functions não inclui import dinâmico por variável (dava 500)
+
 export const API = "https://api.checkout.infinitepay.io";
 const URL_KEYS = ["url", "checkout_url", "link", "payment_url", "invoice_url", "checkout_link"];
 
@@ -131,8 +133,6 @@ if (typeof Deno !== "undefined" && Deno?.serve) {
   Deno.serve(async (req: Request) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
     if (req.method !== "POST") return reply({ status: 405, body: { error: "method_not_allowed" } });
-    const spec = "npm:@supabase/supabase-js@2";
-    const { createClient } = await import(/* @vite-ignore */ spec);
     const svcClient = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
     const deps: Deps = { fetch: (u, init) => fetch(u, init), env, svc: async (fn, args) => { const { data, error } = await svcClient.rpc(fn, args); return { data, error }; } };
     const path = new URL(req.url).pathname; const route = path.slice(path.indexOf("credits-infinitepay") + "credits-infinitepay".length).replace(/\/+$/, "");

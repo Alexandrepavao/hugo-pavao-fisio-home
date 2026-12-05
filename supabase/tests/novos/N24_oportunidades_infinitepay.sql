@@ -1,4 +1,4 @@
--- NOVO — N24: HP Oportunidades — adaptador InfinitePay no BANCO (migration 166). Transação sempre desfeita; a trava do pagamento real é ABERTA só DENTRO da transação (a pendente 167 nunca é aplicada). Somente Dev/teste.
+-- NOVO — N24: HP Oportunidades — adaptador InfinitePay no BANCO (migration 180). Transação sempre desfeita; a trava do pagamento real é ABERTA só DENTRO da transação (a pendente 181 nunca é aplicada). Somente Dev/teste.
 --  · com a trava fechada: nada de pedido real, nada de real_payments_enabled, handle normalizado (sem "$");
 --  · com a trava aberta (na transação): pedido real, link, confirmação só pela função de reconsulta (service_role), valor creditado = valor do PEDIDO, repetição, pagamento adicional, valor divergente,
 --    "paid_amount" maior, pedido expirado, reembolso manual, indicadores no modo real, consumo marcado como real.
@@ -40,7 +40,7 @@ begin
   rep := rep || pg_temp.chk((public.mkt_my_wallet() ->> 'payment_mode') = 'sandbox', 'modo de pagamento na carteira = sandbox enquanto o real estiver desligado');
   reset role;
 
-  -- ---------------- 2. ABRE a trava só dentro desta transação (a pendente 167 NÃO é aplicada)
+  -- ---------------- 2. ABRE a trava só dentro desta transação (a pendente 181 NÃO é aplicada)
   create or replace function private.mkt_real_payments_open() returns boolean language sql stable set search_path = '' as $f$ select true $f$;
   update public.marketplace_settings set real_payments_enabled = true where org_id = v_org;
 
