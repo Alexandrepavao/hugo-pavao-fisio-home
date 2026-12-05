@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { brl, fmtDate, fmtDateTime, parseCents } from "@/lib/format";
 import { useAuth } from "@/auth/AuthProvider";
+import PayoutDisputes from "./PayoutDisputes";
 import { Badge, btnGhost, btnPrimary, EmptyState, errText, inputCls, LevelSection, Msg, PageHead, State, Table, Tabs, Td, useAsk, useConfirm, useMsg, type Tone } from "@/lib/ui";
 
 interface Prod { id: string; name: string; kind: string; price_cents: number; sessions_count: number | null; session_value_cents: number; share_cents: number | null; hp_cents: number | null; valid_from: string | null; history: number }
@@ -19,8 +20,8 @@ const PhysioPricing = () => {
   return (
     <>
       <PageHead eyebrow="Financeiro" title="Preços e repasses" hint="O valor cadastrado é o valor final da venda. O repasse do fisioterapeuta é por sessão atendida, igual para todos, definido por produto e congelado em cada lançamento. Cada fisio recebe pelas sessões que atendeu; sessões pagas e não atendidas vão ao fisio responsável pelo pacote." />
-      <Tabs tabs={[["precos", "Preços e regra"], ["lancamentos", "Lançamentos"], ["pacotes", "Fisio responsável"]]} value={tab} onChange={setTab} />
-      {tab === "precos" && <Prices />}{tab === "lancamentos" && <Payouts />}{tab === "pacotes" && <Packages />}
+      <Tabs tabs={[["precos", "Preços e regra"], ["lancamentos", "Lançamentos"], ["pacotes", "Fisio responsável"], ["contestacoes", "Contestações"]]} value={tab} onChange={setTab} />
+      {tab === "precos" && <Prices />}{tab === "lancamentos" && <Payouts />}{tab === "pacotes" && <Packages />}{tab === "contestacoes" && <PayoutDisputes />}
     </>
   );
 };

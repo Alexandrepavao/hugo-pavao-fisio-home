@@ -23,6 +23,13 @@ export interface Stmt {
   entries: { id: string; at: string; kind: string; amount_cents: number; status: "pending" | "authorized" | "paid" | "void"; product: string | null; reason: string | null }[];
   upcoming: { product: string; remaining_sessions: number; share_cents: number; expected_cents: number }[];
 }
+export interface KpisExtra {
+  from: string; to: string; goals: { achieved: number; tracked: number };
+  tickets: { opened: number; resolved: number; open_now: number; answered: number; avg_first_response_h: number | null };
+  conversion: { evaluations: number; contracted: number; activated: number; avg_days_to_activation: number | null } | null;
+}
+export interface OccWeek { week_start: string; booked_min: number; available_min: number; pct: number | null }
+export interface PayoutDispute { id: string; payout_id: string; note: string; status: "open" | "resolved"; response: string | null; created_at: string; resolved_at: string | null }
 export interface WeekAppt { id: string; period: string; status: string; person_id: string; unit_id: string | null }
 
 const rpc = async <T,>(fn: string, args?: Record<string, unknown>) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw error; return data as T; };
@@ -31,6 +38,11 @@ export const usePortfolio = () => useQuery({ queryKey: ["prof-carteira"], retry:
 export const usePendingRecords = () => useQuery({ queryKey: ["prof-registros-pendentes"], retry: false, queryFn: () => rpc<PendingRecord[]>("prof_registros_pendentes", { p_days: 14 }) });
 export const useKpis = (from: string, to: string) => useQuery({ queryKey: ["prof-kpis", from, to], retry: false, queryFn: () => rpc<Kpis>("prof_kpis", { p_from: from, p_to: to }) });
 export const useStatement = (from: string, to: string) => useQuery({ queryKey: ["prof-stmt", from, to], retry: false, queryFn: () => rpc<Stmt>("prof_commission_statement", { p_from: from, p_to: to }) });
+
+export const useKpisExtra = (from: string, to: string) => useQuery({ queryKey: ["prof-kpis-extra", from, to], retry: false, queryFn: () => rpc<KpisExtra>("prof_kpis_extra", { p_from: from, p_to: to }) });
+export const useOccupancyWeekly = (weeks = 8) => useQuery({ queryKey: ["prof-occ-weekly", weeks], retry: false, queryFn: () => rpc<OccWeek[]>("prof_occupancy_weekly", { p_weeks: weeks }) });
+export const usePayoutDisputes = () => useQuery({ queryKey: ["prof-payout-disputes"], retry: false, queryFn: () => rpc<PayoutDispute[]>("prof_payout_disputes") });
+export const openPayoutDispute = (payout: string, note: string) => rpc<string>("prof_payout_dispute_open", { p_payout: payout, p_note: note });
 
 /** Atendimentos do profissional num intervalo (RLS: só os dele). Usa o mesmo filtro por sobreposição de período da Agenda. */
 export const useMyAppointments = (profId: string | undefined, fromIso: string, toIso: string) => useQuery({

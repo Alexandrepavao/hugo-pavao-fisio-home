@@ -27,9 +27,9 @@ test("@release Kanban: arrastar um card para a etapa seguinte não o duplica, ne
   expect(await visibleCopies(), "durante o arrasto só a cópia flutuante é visível").toBe(1);
   // após soltar: amostra quadro a quadro por 900 ms (começa depois do soltar; o defeito original aparecia entre ~90 e ~330 ms)
   await page.mouse.up();
-  await page.evaluate((t) => { (window as any).__s = []; const t0 = performance.now(); const tick = () => { const c = Array.from(document.querySelectorAll("p")).filter((p) => p.textContent?.trim() === t).length; (window as any).__s.push(c); if (performance.now() - t0 < 900) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, `DnD R06 ${runId}`);
+  await page.evaluate((t) => { (window as unknown as { __s: number[] }).__s = []; const t0 = performance.now(); const tick = () => { const c = Array.from(document.querySelectorAll("p")).filter((p) => p.textContent?.trim() === t).length; (window as unknown as { __s: number[] }).__s.push(c); if (performance.now() - t0 < 900) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, `DnD R06 ${runId}`);
   await page.waitForTimeout(1100);
-  const frames = (await page.evaluate(() => (window as any).__s)) as number[];
+  const frames = (await page.evaluate(() => (window as unknown as { __s: number[] }).__s)) as number[];
   expect(frames.length).toBeGreaterThan(10); expect(Math.max(...frames), "o card nunca aparece duas vezes depois de soltar").toBeLessThanOrEqual(1);
   expect(await stageOf(), "a etapa mudou").not.toBe(first);
   expect(((await g.get(`opportunities?select=id&person_id=eq.${person.body.id}`)).body as unknown[]).length, "nenhuma oportunidade criada ou duplicada").toBe(1);

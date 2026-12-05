@@ -42,6 +42,7 @@ test.describe.serial("@release Calendários (Meu dia e Google Calendar)", () => 
     await expect(page.getByText(/iPhone|Apple|webcal|\.ics|assinatura de calend|Gerar link/i)).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Conectar calendários" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Visualização" })).toBeVisible();                     // agenda interna preservada
+    await box.getByTestId("gc-como-funciona").click();                                                // a explicação longa agora fica atrás de “Como funciona”
     await expect(box.getByText(/Criação, remarcação e cancelamento são enviados automaticamente/)).toBeVisible();
     await expect(box.getByText(/nunca no seu calendário principal/)).toBeVisible();
   });
