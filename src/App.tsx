@@ -88,6 +88,8 @@ const PatientTicketsPage = lazy(() => import("./portal/PatientPages").then((m) =
 const Productivity = lazy(() => import("./pages/admin/Productivity"));
 const MySummary = lazy(() => import("./pages/admin/MySummary"));
 const PublicPage = lazy(() => import("./pages/PublicPage"));
+// PRÉVIA visual da HP Academy: só fora de produção (em produção o Vite remove a importação e a rota não existe)
+const AcademyPrevia = import.meta.env.VITE_APP_ENV !== "production" ? lazy(() => import("./previa-academy/Previa")) : null;
 const Landing = lazy(() => import("./pages/portal/Landing"));
 const PatientShell = lazy(() => import("./portal/PatientShell"));
 const PatientHome = lazy(() => import("./portal/PatientHome"));
@@ -307,6 +309,7 @@ const App = () => (
               <Route path="/parceiro" element={g(["partner"], <Partner />)} />
               <Route path="/pesquisas" element={g(R.portal, <PortalResearch />)} />
               {/* Páginas do HP Pages: /:slug (slugs reservados são impedidos no editor e no banco). Manter APÓS as rotas fixas. */}
+              {AcademyPrevia && <Route path="/previa/academy/*" element={<AcademyPrevia />} />}
               <Route path="/:slug" element={<PublicPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
