@@ -119,7 +119,7 @@ export default function Landing({ imersiva = true }: { imersiva?: boolean }) {
         <motion.section className="acx-lp-sec" id="planos" {...sobe}>
           <h2>Planos</h2>
           <div className="acx-planos">
-            {[["Academy Clínica", "", "Cursos clínicos e as ferramentas profissionais listadas na oferta."], ["Academy Gestão", "", "Formação em gestão pelo prazo de acesso definido na oferta."], ["Acompanhamento de Gestão", "Opcional", "Atividades e orientações conforme o que a HP cadastrar."]].map(([n, f, d]) => <article key={n}>{f && <p className="acx-eyebrow">{f}</p>}<h3>{n}</h3><p>{d}</p><p className="acx-preco">Valor a definir pela HP</p><a href="#interesse" className="acx-btn">Solicitar informações</a></article>)}
+            {[["Academy Clínica", "Cursos clínicos e as ferramentas profissionais listadas na oferta."], ["Academy Gestão", "Formação em gestão pelo prazo de acesso definido na oferta."], ["Acompanhamento de Gestão", "Opcional. Atividades e orientações conforme o que a HP cadastrar."]].map(([n, d]) => <article key={n}><h3>{n}</h3><p>{d}</p><p className="acx-preco">Valor a definir pela HP</p><a href="#interesse" className="acx-btn">Solicitar informações</a></article>)}
           </div>
           <div id="interesse"><Interesse /></div>
         </motion.section>
