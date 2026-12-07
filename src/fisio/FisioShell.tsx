@@ -24,7 +24,7 @@ export const FISIO_NAV: Item[] = [
   { to: "/fisio/repasses", label: "Repasses", icon: Wallet },
   { to: "/fisio/treinos", label: "Biblioteca de exercícios", icon: Dumbbell },
   { to: "/fisio/chamados", label: "Chamados", icon: LifeBuoy },
-  { to: "/academy", label: "Academy", icon: GraduationCap, end: true },                       // cursos do próprio profissional (a administração da Academy continua na gestão)
+  { to: "/aluno", label: "Academy", icon: GraduationCap },                       // cursos do próprio profissional (a administração da Academy continua na gestão)
   { to: "/academy/oportunidades", label: "Oportunidades", icon: Handshake },   // mesmo módulo da Academy (HP Oportunidades)
   { to: "/fisio/configuracoes", label: "Configurações", icon: SettingsIcon },
 ];

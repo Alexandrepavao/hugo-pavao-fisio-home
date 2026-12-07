@@ -22,7 +22,7 @@ const GROUPS: Group[] = [
     { icon: LineChart, title: "Sua evolução", text: "O gráfico mostra a sua dor, a sua funcionalidade e o seu bem-estar ao longo do tempo. Você também pode registrar como está se sentindo.", to: "/paciente", cta: "Ver minha evolução" },
     { icon: CalendarDays, title: "Seus atendimentos", text: "Veja os próximos horários, confirme presença, remarque ou cancele pelo próprio sistema (respeitando os prazos combinados).", to: "/paciente", cta: "Ver meus horários" },
     { icon: PlayCircle, title: "Metas e exercícios", text: "As metas definidas com o seu fisioterapeuta e os vídeos de exercícios liberados para você ficam reunidos aqui.", to: "/paciente", cta: "Abrir" },
-    { icon: GraduationCap, title: "Academy", text: "Se você tem cursos ou conteúdos liberados, eles aparecem no menu Academy.", to: "/academy", cta: "Abrir a Academy" },
+    { icon: GraduationCap, title: "Academy", text: "Se você tem cursos ou conteúdos liberados, eles aparecem no menu Academy.", to: "/aluno", cta: "Abrir a Academy" },
   ] },
   { role: "partner", heading: "Para você, parceiro(a)", intro: "Acompanhe as suas indicações e os repasses.", tips: [
     { icon: Handshake, title: "Portal do parceiro", text: "Suas indicações, o andamento de cada uma e os repasses ficam no seu portal.", to: "/parceiro", cta: "Abrir o portal" },

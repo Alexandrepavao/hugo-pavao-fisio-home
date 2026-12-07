@@ -19,17 +19,21 @@ test.describe("Academy e revogação de acesso", () => {
 
   test("aluna vê o curso no catálogo, conclui as aulas, o progresso persiste e o certificado é emitido", async ({ page }) => {
     const s = await signIn(STUDENT); await useSession(page.context(), s);
-    await page.goto("/academy");
-    await expect(page.getByRole("heading", { name: `Curso E2E ${runId}` })).toBeVisible();
-    await page.getByRole("link", { name: /Começar|Continuar/ }).first().click();
-    await page.goto(`/academy/${slug}`);
+    await page.goto("/aluno");
+    await expect(page.getByRole("heading", { name: `Curso E2E ${runId}` }).first()).toBeVisible();
+    await page.goto(`/academy/${slug}`);                                             // endereço antigo redireciona
+    await expect(page).toHaveURL(new RegExp(`/aluno/formacao/${slug}$`));
+    await page.getByRole("link", { name: /^(Começar|Continuar estudando)$/ }).click();
     await expect(page.getByRole("heading", { name: "Aula 1 E2E" })).toBeVisible();
     await page.getByRole("button", { name: "Marcar como concluída" }).click();
     await expect(page.getByText("Aula concluída.")).toBeVisible();
-    await page.reload();
+    await page.goto(`/aluno/formacao/${slug}`);
     await expect(page.getByText(/50% \(1\/2 aulas\)/)).toBeVisible();              // persistiu no servidor
-    await page.getByRole("button", { name: "Aula 2 E2E" }).click();
+    await page.getByRole("link", { name: "Continuar estudando" }).click();
+    await expect(page.getByRole("heading", { name: "Aula 2 E2E" })).toBeVisible();
     await page.getByRole("button", { name: "Marcar como concluída" }).click();
+    await expect(page.getByText("Aula concluída.")).toBeVisible();
+    await page.goto(`/aluno/formacao/${slug}`);
     await page.getByRole("tab", { name: "Avaliações e certificado" }).click();
     await page.getByRole("button", { name: "Emitir certificado" }).click();
     await expect(page.getByText(/Certificado .* emitido/)).toBeVisible();
@@ -37,7 +41,7 @@ test.describe("Academy e revogação de acesso", () => {
 
   test("comunidade: discussão e resposta; conteúdo sem informações de acompanhamento individual", async ({ page }) => {
     const s = await signIn(STUDENT); await useSession(page.context(), s);
-    await page.goto(`/academy/${slug}`);
+    await page.goto(`/aluno/formacao/${slug}`);
     await page.getByRole("tab", { name: "Comunidade" }).click();
     await page.getByLabel("Nova discussão").fill(`Dúvida E2E ${runId}`);
     await page.getByRole("button", { name: "Publicar" }).click();
@@ -55,8 +59,9 @@ test.describe("Academy e revogação de acesso", () => {
     expect((await gs.get(`lessons?select=id&course_id=eq.${courseId}`)).body).toHaveLength(0);          // API direta
     expect((await gs.rpc("lesson_complete", { p_lesson: (await api(m).get(`lessons?select=id&course_id=eq.${courseId}&limit=1`)).body[0].id })).status).toBe(403);
     await useSession(page.context(), s);
-    await page.goto(`/academy/${slug}`);
-    await expect(page.getByRole("heading", { name: "Acesso não disponível" })).toBeVisible();          // interface
+    await page.goto(`/aluno/formacao/${slug}`);
+    // interface: formação fechada (ou, se a aluna ficar sem nenhum curso, a página pública com o aviso)
+    await expect(page.getByRole("heading", { name: "Acesso não disponível" }).or(page.getByText("não há acesso contratado"))).toBeVisible();
   });
 
   test("acesso direto pela API com perfil de aluna: só o próprio cadastro; funções administrativas negadas", async () => {
