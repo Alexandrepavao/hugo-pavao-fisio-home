@@ -45,3 +45,13 @@ Menu "Academy" do portal → função no servidor devolve a situação: **com ac
 
 ## Verificação da prévia
 Playwright (Edge), 1440 e 360 px: sem rolagem horizontal do documento, um `h1` por tela, sem imagem quebrada nem erro de console; retomada da aula persiste ao recarregar; "Concluir aula" com aviso; banner com setas, indicadores e pausa; `prefers-reduced-motion` desliga a rotação e as animações. Login e rotas (`e2e/01`) continuam passando. Não verificado: leitor de tela e contraste medido ponto a ponto.
+
+## Estudo de aberturas imersivas (aguarda escolha)
+
+Rota `/previa/academy/abertura?v=mergulho|estante|marca`. Cada abertura entra acima da landing aprovada, que continua igual em `/previa/academy`. Código em `src/previa-academy/abertura/`, sem bibliotecas nem mídia externa (fotos e logotipo já usados pela HP).
+
+- **Mergulho**: a rolagem entra na tela de um aparelho (telefone no celular) até o ambiente do aluno ocupar a janela.
+- **Estante**: capas em arco, com arraste, inércia, pausa e teclado.
+- **Marca viva**: monograma do logotipo oficial em partículas, que viram CLÍNICA ou GESTÃO.
+
+Estruturas de partida: designs gratuitos Laptop Portfolio, Reelmark e AXON (motionsites.ai), refeitos com a identidade e os textos da HP.

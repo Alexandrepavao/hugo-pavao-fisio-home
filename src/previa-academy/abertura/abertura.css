@@ -1,0 +1,81 @@
+/* Aberturas imersivas (estudo). Escopo: .abm (mergulho), .abe (estante), .abv (marca viva). */
+.acx-lp-hero h2.acx-lp-h { font-size: clamp(32px, 5vw, 60px); line-height: 1.06; margin: 14px 0 18px; text-wrap: balance; }
+
+/* ===== 1. Mergulho ===== */
+.abm .abm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.abm { position: relative; height: 300vh; background: #07131f; }
+.abm-palco { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(90% 70% at 50% 8%, #1a5c8e 0%, #0c2c4a 42%, #07131f 100%); }
+.abm-titulo { position: absolute; left: 0; right: 0; top: clamp(96px, 13vh, 130px); text-align: center; pointer-events: none; }
+.abm-titulo h1 { padding: 0 2vw; margin-top: 6px; } .abm-titulo svg { display: block; width: 100%; height: auto; max-height: 38vh; font: 800 262px Manrope, Inter, sans-serif; letter-spacing: -.02em; }
+.abm-aparelho { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+.abm-base { position: absolute; left: -9%; right: -9%; top: calc(100% + 26px); height: 40px; border-radius: 4px 4px 60px 60px; background: linear-gradient(180deg, #cfdbe6 0%, #8a9caf 34%, #33465a 100%); box-shadow: 0 60px 90px -20px rgba(0,0,0,.75); }
+.abm-base::after { content: ""; position: absolute; left: 43%; right: 43%; top: 0; height: 13px; border-radius: 0 0 18px 18px; background: rgba(8,20,32,.42); }
+.abm-tela { position: absolute; inset: 0; overflow: hidden; background: #07131f; box-shadow: 0 0 0 24px #05090f, 0 0 0 27px rgba(190,215,238,.35), 0 80px 140px 20px rgba(0,0,0,.55); pointer-events: none; }
+.abm-tela[data-dentro="true"] { pointer-events: auto; }
+.abm-tela::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,0) 36%); transition: opacity .5s; } .abm-tela[data-dentro="true"]::after { opacity: 0; }
+.abm-fundo { position: absolute; inset: 0; }
+.abm-conteudo { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(18px, 4vh, 40px); padding: 96px clamp(18px, 5vw, 70px) 84px; }
+.abm-texto { max-width: 640px; } .abm-texto h2 { font-size: clamp(32px, 5.6vw, 76px); line-height: 1.02; margin-top: 10px; text-wrap: balance; } .abm-texto > p:not(.acx-eyebrow) { margin-top: 12px; font-size: clamp(15px, 1.6vw, 21px); color: #dbe9f5; }
+.abm-fileira { display: flex; gap: 14px; } .abm-fileira > span { position: relative; flex: 0 0 clamp(78px, 8vw, 128px); aspect-ratio: 3/4; border-radius: 12px; overflow: hidden; border: 1px solid rgba(188,220,248,.18); transition: transform .35s, border-color .35s; } .abm-fileira > span[data-on="true"] { transform: translateY(-8px); border: 2px solid #8acbee; } .abm-fileira .acx-art-nome { font-size: clamp(9px, .9vw, 13px); left: 8px; right: 6px; bottom: 8px; } .abm-fileira .acx-art-area { display: none; }
+.abm-ficha { position: absolute; right: clamp(18px, 5vw, 70px); top: 108px; width: 280px; padding: 20px 24px 14px; border-radius: 6px; background: #f6fafd; color: #07213a; box-shadow: 0 24px 50px -14px rgba(0,0,0,.6); transform-origin: 50% 0; }
+.abm-ficha::before, .abm-ficha::after { content: ""; position: absolute; top: 10px; width: 13px; height: 13px; border-radius: 50%; background: #0c2c4a; box-shadow: inset 0 2px 3px rgba(0,0,0,.4); } .abm-ficha::before { left: 10px; } .abm-ficha::after { right: 10px; }
+.abm-ficha > b { display: block; margin: 8px 0 8px; font: 800 20px/1.1 Manrope, Inter, sans-serif; letter-spacing: -.02em; } .abm-ficha dl { margin: 0; } .abm-ficha dl div { display: flex; justify-content: space-between; padding: 7px 0 5px; border-bottom: 1.5px dotted rgba(7,33,58,.45); font-size: 13px; } .abm-ficha dt { color: #4a6580; } .abm-ficha dd { margin: 0; font-weight: 700; } .abm-ficha small { display: block; margin-top: 10px; font-size: 11px; color: #5a7590; }
+.abm-setas { position: absolute; right: clamp(18px, 5vw, 70px); bottom: 84px; display: flex; align-items: center; gap: 12px; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; } .abm-setas[data-ver="true"] { opacity: 1; visibility: visible; }
+.abm-setas button { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85) !important; transition: transform .2s; } .abm-setas button:hover { transform: scale(1.08); } .abm-setas button.is-prox { background: #fff !important; color: #07213a !important; } .abm-setas span { font-size: 12px; font-weight: 700; letter-spacing: .16em; }
+.abm .abm-dica { position: absolute; left: 0; right: 0; bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #dbe9f5; pointer-events: none; }
+.abm-dica i { position: relative; width: 2px; height: 26px; overflow: hidden; background: rgba(255,255,255,.28); } .abm-dica i::after { content: ""; position: absolute; left: 0; width: 100%; height: 40%; background: #fff; animation: abm-gota 1.6s cubic-bezier(.6,0,.4,1) infinite; }
+@keyframes abm-gota { from { top: -40%; } to { top: 100%; } }
+.abm[data-estatico="true"] { height: auto; } .abm[data-estatico="true"] .abm-palco { position: relative; height: max(100svh, 640px); } .abm[data-estatico="true"] .abm-tela { box-shadow: none; }
+
+/* ===== 2. Estante em arco ===== */
+.abe { position: relative; display: flex; flex-direction: column; justify-content: center; gap: clamp(8px, 2vh, 22px); min-height: 100vh; min-height: 100svh; padding: 104px 0 76px; overflow: hidden; background: radial-gradient(80% 55% at 50% 0%, #17507f 0%, #0b2540 46%, #07131f 100%); }
+.abe-texto { text-align: center; padding: 0 18px; }
+.abe .abe-selo { display: inline-block; padding: 8px 18px; border-radius: 99px; border: 1px solid rgba(138,203,238,.35); background: rgba(36,123,181,.22); font-size: 12.5px; font-weight: 600; color: #d8edfb; }
+.abe h1 { margin-top: clamp(10px, 2vh, 18px); font-size: clamp(34px, min(6.2vw, 9.4vh), 92px); line-height: 1.02; letter-spacing: -.035em; font-weight: 800; } .abe h1 span { display: block; }
+.abe .abe-sub { max-width: 46ch; margin: clamp(10px, 1.8vh, 18px) auto 0; font-size: clamp(15px, 1.35vw, 19px); color: #b9d2e8; text-wrap: balance; }
+.abe-faixa { position: relative; width: 100%; height: 380px; touch-action: pan-y; cursor: grab; user-select: none; } .abe-faixa:active { cursor: grabbing; }
+.abe-cartao { position: absolute; left: 0; top: 0; overflow: hidden; background: #0c2033; will-change: transform; }
+.abe-cartao img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.62) contrast(1.05); pointer-events: none; transition: filter .3s, scale .45s; } .abe-cartao:hover img { filter: saturate(1); scale: 1.06; }
+.abe-cartao .acx-art-veu { pointer-events: none; }
+.abe-area { position: absolute; left: 13px; top: calc(var(--in, 0px) + 13px); padding-top: 6px; border-top: 2px solid #8acbee; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; }
+.abe-nome { position: absolute; left: 13px; right: 12px; bottom: calc(var(--in, 0px) + 15px); font: 700 clamp(13px, 1.35vw, 19px)/1.12 Manrope, Inter, sans-serif; letter-spacing: -.02em; text-wrap: balance; }
+.abe-cartao:focus-visible { outline: none; } .abe-cartao:focus-visible .abe-nome { text-decoration: underline 2px #8acbee; text-underline-offset: 5px; }
+.abe-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 0 14px; }
+.abe-anel { display: inline-flex; padding: 6px; border-radius: 99px; border: 1.5px dashed rgba(138,203,238,.6); } .abe-anel .acx-btn, .abe-acoes > .acx-btn { border-radius: 99px; }
+.abe-pausa { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(188,220,248,.22) !important; }
+
+/* ===== 3. Marca viva ===== */
+.abv { position: relative; display: flex; align-items: center; min-height: 100vh; min-height: 100svh; overflow: hidden; background: radial-gradient(48% 60% at 72% 52%, rgba(36,123,181,.34), transparent 70%), #050d16; transition: background-color .6s; }
+.abv[data-forma="gestao"] { background: radial-gradient(48% 60% at 72% 52%, rgba(190,135,55,.26), transparent 70%), #050d16; }
+.abv canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.abv-texto { position: relative; width: min(100%, 760px); padding: 110px clamp(18px, 5vw, 70px) 90px; }
+.abv h1 { margin: 14px 0 0; font-size: clamp(38px, 4.7vw, 70px); line-height: 1.02; letter-spacing: -.035em; font-weight: 800; }
+.abv .abv-sub { margin-top: 18px; max-width: 42ch; font-size: clamp(15px, 1.35vw, 18px); color: #aec6da; }
+.abv-areas { display: grid; gap: 10px; margin-top: 30px; max-width: 460px; }
+.abv-areas a { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 12px 20px; border-radius: 16px; border: 1px solid rgba(188,220,248,.16); background: rgba(10,30,48,.55); backdrop-filter: blur(10px); transition: border-color .25s, background-color .25s, translate .25s; }
+.abv-areas a > svg { flex: none; color: #8acbee; } .abv-areas b { display: block; font: 700 17px Manrope, Inter, sans-serif; } .abv-areas small { display: block; font-size: 13px; color: #aec6da; }
+.abv-areas a[data-on="true"] { translate: 8px 0; background: rgba(36,123,181,.34); border-color: #6fd6ee; } .abv-areas a:nth-child(2)[data-on="true"] { background: rgba(190,135,55,.26); border-color: #ffd58a; } .abv-areas a:nth-child(2) > svg { color: #ffd58a; }
+
+/* ===== escolha da abertura (controle da prévia) ===== */
+.ab-escolha { position: fixed; left: 14px; bottom: 14px; z-index: 90; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 99px; border: 1px solid rgba(255,213,138,.45); background: rgba(8,18,30,.94); box-shadow: 0 14px 30px -12px #000; font: 600 12.5px Inter, system-ui, sans-serif; }
+.ab-escolha span { padding: 0 8px 0 10px; color: #ffd58a; }
+.ab-escolha a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 99px; color: #cfe2f2; text-decoration: none; white-space: nowrap; } .ab-escolha a b { color: #8acbee; } .ab-escolha a:hover { background: rgba(138,203,238,.14); } .ab-escolha a[aria-current] { background: #247bb5; color: #fff; } .ab-escolha a[aria-current] b { color: #fff; }
+.ab-escolha a:focus-visible { outline: 2px solid #8acbee; outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .ab-escolha { left: 8px; right: 8px; bottom: 56px; justify-content: space-between; gap: 2px; font-size: 12px; }
+  .ab-escolha span, .ab-escolha a b { display: none; } .ab-escolha a { flex: 1; justify-content: center; padding: 10px 4px; }
+  .abm-titulo { top: 94px; } .abm-titulo .acx-eyebrow { font-size: 9.5px; letter-spacing: .12em; }
+  .abm-conteudo { padding: 96px 16px 178px; gap: 16px; } .abm-fileira { gap: 8px; } .abm-fileira > span { flex-basis: 76px; }
+  .abm-texto .acx-actions { flex-wrap: nowrap; } .abm-texto .acx-btn { padding: 0 14px; font-size: 13px; }
+  .abm-ficha { top: 84px; right: 14px; width: 190px; padding: 18px 14px 10px; } .abm-ficha > b { font-size: 15px; margin-top: 6px; } .abm-ficha small { display: none; }
+  .abm-setas { right: auto; left: 16px; bottom: 116px; } .abm-setas button { width: 44px; height: 44px; }
+  .abm .abm-dica { bottom: 108px; }
+  .abe { justify-content: flex-start; padding: 96px 0 112px; gap: 6px; } .abe-acoes > .acx-btn { display: none; } .abe .abe-selo { font-size: 11px; padding: 7px 12px; } .abe h1 { font-size: clamp(31px, 9.4vw, 54px); }
+  .abe-nome { font-size: 12.5px; left: 9px; right: 7px; } .abe-area { left: 9px; font-size: 8px; }
+  .abv { align-items: flex-end; } .abv-texto { padding: 0 18px 122px; } .abv h1 { font-size: clamp(34px, 10vw, 52px); } .abv .abv-sub { margin-top: 10px; font-size: 14px; } .abv-areas { margin-top: 16px; } .abv-areas a { min-height: 64px; padding: 10px 14px; } .abv-areas a[data-on="true"] { translate: 0; }
+  .abv { background: radial-gradient(70% 40% at 50% 26%, rgba(36,123,181,.36), transparent 70%), #050d16; } .abv[data-forma="gestao"] { background: radial-gradient(70% 40% at 50% 26%, rgba(190,135,55,.28), transparent 70%), #050d16; }
+}
+@media (min-width: 901px) and (max-height: 800px) { .abe { padding: 92px 0 64px; gap: 6px; } .abe h1 { font-size: clamp(34px, 8vh, 72px); margin-top: 10px; } .abe .abe-sub { max-width: 90ch; margin-top: 8px; font-size: 15px; } }
+@media (orientation: portrait) { .abm-base { display: none; } }
+@media (prefers-reduced-motion: reduce) { .abm-dica i::after { animation: none !important; } }
