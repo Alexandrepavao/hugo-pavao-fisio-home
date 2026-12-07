@@ -1,5 +1,5 @@
 // ACEITE da release v1 — HP ACADEMY: produto educacional ligado ao curso → oportunidade de educação → venda → recebimento → ACESSO conforme a regra do produto → aluno entra, assiste e progride →
-// estorno/cancelamento revogam → reflexo financeiro na linha HP Academy e na visão Geral (sem tocar nas outras linhas). A administração do Academy (/admin/academy) é separada da área do aluno (/academy).
+// estorno/cancelamento revogam → reflexo financeiro na linha HP Academy e na visão Geral (sem tocar nas outras linhas). A administração do Academy (/admin/academy) é separada da área do aluno (/aluno).
 // REGRAS (já existentes, não alteradas): products.access_rule = 'on_first_payment' (qualquer recebimento libera) ou 'on_full_payment' (só a quitação libera); validade em products.validity_days;
 // acesso é revogado quando o valor líquido recebido da venda chega a zero (estorno total) ou a venda é cancelada; estorno PARCIAL não revoga.
 // Migration 079 (desta rodada): a etapa final da oportunidade de educação segue a mesma regra (antes avançava no 1º recebimento mesmo sem acesso liberado).
@@ -89,9 +89,9 @@ test.describe.serial("@release Academy: venda → matrícula → acesso → fina
     expect(await ents(), "1ª parcela não quita: sem acesso").toHaveLength(0); expect(await stage(), "o funil não diz “Acesso liberado” sem acesso").toMatchObject({ name: "Pagamento", status: "open" });
     const s = await signInWith(email, pass); const a = api(s);
     expect(((await a.get(`entitlements?select=id`)).body as unknown[]).length).toBe(0);
-    const sctx = await browser.newContext({ timezoneId: "America/Sao_Paulo", locale: "pt-BR" }); const pg = await sctx.newPage(); const errors = collectErrors(pg); await uiLogin(pg, email, pass); await expect(pg).toHaveURL(/\/(academy|paciente|portal|admin)/, { timeout: 40_000 });
-    await pg.goto("/academy"); await expect(pg.getByRole("heading", { name: courseA })).toHaveCount(0); await pg.waitForLoadState("networkidle");
-    await pg.goto(`/academy/${slugA}`); await expect(pg.getByRole("heading", { name: `Aula 1 ${slugA}` })).toHaveCount(0);                  // acesso direto pela URL também é bloqueado
+    const sctx = await browser.newContext({ timezoneId: "America/Sao_Paulo", locale: "pt-BR" }); const pg = await sctx.newPage(); const errors = collectErrors(pg); await uiLogin(pg, email, pass); await expect(pg).toHaveURL(/\/(academy|aluno|paciente|portal|admin)/, { timeout: 40_000 });
+    await pg.goto("/aluno"); await pg.waitForLoadState("networkidle"); await expect(pg.getByRole("heading", { name: courseA })).toHaveCount(0);
+    await pg.goto(`/aluno/formacao/${slugA}`); await pg.waitForLoadState("networkidle"); await expect(pg.getByText(`Aula 1 ${slugA}`)).toHaveCount(0);                  // acesso direto pela URL também é bloqueado
     expect(((await a.get(`lessons?select=id&course_id=eq.${S.courseA}`)).body as unknown[]).length, "o servidor não entrega as aulas sem acesso").toBe(0);
     await pg.close(); expect(errors, errors.join("\n")).toEqual([]);
   });
@@ -104,10 +104,10 @@ test.describe.serial("@release Academy: venda → matrícula → acesso → fina
     const days = (new Date(e[0].valid_until!).getTime() - Date.now()) / 864e5; expect(days).toBeGreaterThan(88); expect(days).toBeLessThan(91);                       // validade de 90 dias do produto
     expect(await stage()).toMatchObject({ name: "Acesso liberado", status: "won" });
     expect((await sql<{ n: number }>(`select count(*)::int n from public.payments where receivable_id = '${r2}'`))[0].n).toBe(1);
-    const sctx = await browser.newContext({ timezoneId: "America/Sao_Paulo", locale: "pt-BR" }); const pg = await sctx.newPage(); const errors = collectErrors(pg); await uiLogin(pg, email, pass); await expect(pg).toHaveURL(/\/(academy|paciente|portal|admin)/, { timeout: 40_000 });
-    await pg.goto("/academy"); await expect(pg.getByRole("heading", { name: courseA })).toBeVisible({ timeout: 30_000 });
-    await pg.goto(`/academy/${slugA}`); await expect(pg.getByRole("heading", { name: `Aula 1 ${slugA}` })).toBeVisible({ timeout: 30_000 });
-    await pg.getByRole("button", { name: "Marcar como concluída" }).click(); await expect(pg.getByText("Aula concluída.")).toBeVisible(); await pg.reload(); await expect(pg.getByText(/50% \(1\/2 aulas\)/)).toBeVisible({ timeout: 30_000 });
+    const sctx = await browser.newContext({ timezoneId: "America/Sao_Paulo", locale: "pt-BR" }); const pg = await sctx.newPage(); const errors = collectErrors(pg); await uiLogin(pg, email, pass); await expect(pg).toHaveURL(/\/(academy|aluno|paciente|portal|admin)/, { timeout: 40_000 });
+    await pg.goto("/aluno"); await expect(pg.getByRole("heading", { name: courseA }).first()).toBeVisible({ timeout: 30_000 });
+    await pg.goto(`/aluno/formacao/${slugA}`); await pg.getByRole("link", { name: "Começar" }).click(); await expect(pg.getByRole("heading", { name: `Aula 1 ${slugA}` })).toBeVisible({ timeout: 30_000 });
+    await pg.getByRole("button", { name: "Marcar como concluída" }).click(); await expect(pg.getByText("Aula concluída.")).toBeVisible(); await pg.goto(`/aluno/formacao/${slugA}`); await expect(pg.getByText(/50% \(1\/2 aulas\)/)).toBeVisible({ timeout: 30_000 });
     expect((await sql<{ n: number }>(`select count(*)::int n from public.lesson_progress where person_id = '${S.person}'`))[0].n).toBe(1);
     // administração separada da área do aluno
     await pg.goto("/admin/academy"); await expect(pg.getByRole("heading", { name: "Sem permissão" })).toBeVisible({ timeout: 20_000 });                   // a administração do Academy não abre para a aluna
@@ -165,7 +165,7 @@ test.describe.serial("@release Academy: venda → matrícula → acesso → fina
 
   test("celular: catálogo e curso da aluna cabem na tela, sem rolagem lateral", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Sao_Paulo", locale: "pt-BR", isMobile: true, hasTouch: true }); const p = await ctx.newPage(); const errors = collectErrors(p);
-    await uiLogin(p, email, pass); await expect(p).toHaveURL(/\/(academy|paciente|portal|admin)/, { timeout: 40_000 }); await p.goto("/academy"); await p.waitForLoadState("networkidle");
+    await uiLogin(p, email, pass); await expect(p).toHaveURL(/\/(academy|aluno|paciente|portal|admin)/, { timeout: 40_000 }); await p.goto("/aluno"); await p.waitForLoadState("networkidle");
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); await p.screenshot({ path: "docs/screenshots/academy/catalogo-celular.png" });
     expect(errors, errors.join("\n")).toEqual([]); await ctx.close(); expect(userId).toBeTruthy();
   });

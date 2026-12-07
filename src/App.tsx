@@ -3,7 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation, useParams } from "react-router-dom";
 import Index from "./pages/Index";
 import TrabalheConosco from "./pages/TrabalheConosco";
 import NotFound from "./pages/NotFound";
@@ -88,8 +88,6 @@ const PatientTicketsPage = lazy(() => import("./portal/PatientPages").then((m) =
 const Productivity = lazy(() => import("./pages/admin/Productivity"));
 const MySummary = lazy(() => import("./pages/admin/MySummary"));
 const PublicPage = lazy(() => import("./pages/PublicPage"));
-// PRÉVIA visual da HP Academy: só fora de produção (em produção o Vite remove a importação e a rota não existe)
-const AcademyPrevia = import.meta.env.VITE_APP_ENV !== "production" ? lazy(() => import("./previa-academy/Previa")) : null;
 const Landing = lazy(() => import("./pages/portal/Landing"));
 const PatientShell = lazy(() => import("./portal/PatientShell"));
 const PatientHome = lazy(() => import("./portal/PatientHome"));
@@ -103,8 +101,8 @@ const PhysioPatients = lazy(() => import("./fisio/Patients"));
 const PhysioAgenda = lazy(() => import("./fisio/Agenda"));
 const PhysioSettings = lazy(() => import("./fisio/Settings"));
 const Partner = lazy(() => import("./pages/portal/Partner"));
-const AcademyHome = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.AcademyHome })));
-const CourseView = lazy(() => import("./pages/portal/Academy").then((m) => ({ default: m.CourseView })));
+const AcademyLanding = lazy(() => import("./academy/Landing"));
+const AcademyAluno = lazy(() => import("./academy/Aluno"));
 const Oportunidades = lazy(() => import("./features/oportunidades/Oportunidades"));
 const OportunidadesAdmin = lazy(() => import("./pages/admin/oportunidades/OportunidadesAdmin"));
 const PortalResearch = lazy(() => import("./pages/portal/Research"));
@@ -141,6 +139,9 @@ const R = {
   crmTeam: ["manager", "ops_admin", "unit_manager"] as AppRole[],
   portal: ["member", "teacher", "manager", "ops_admin", "unit_manager", "sales", "finance", "physio", "partner"] as AppRole[],
 };
+/** Endereço antigo de curso (/academy/:slug) leva à formação no aplicativo do aluno. */
+const CursoAntigo = () => { const { slug } = useParams(); return <Navigate to={`/aluno/formacao/${slug ?? ""}`} replace />; };
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 const g = (roles: AppRole[], el: JSX.Element) => <RequireAuth roles={roles}>{el}</RequireAuth>;
 
@@ -279,9 +280,11 @@ const App = () => (
                 <Route path="casos-educativos" element={g(["manager", "ops_admin"], <EducationalCases />)} />
               </Route>
               <Route path="/boas-vindas" element={g(R.portal, <Welcome />)} />
-              <Route path="/academy" element={g(R.portal, <AcademyHome />)} />
+              {/* HP Group Academy: página pública; o aplicativo do aluno fica em /aluno */}
+              <Route path="/academy" element={<AcademyLanding />} />
               <Route path="/academy/oportunidades" element={g(R.portal, <Oportunidades />)} />
-              <Route path="/academy/:slug" element={g(R.portal, <CourseView />)} />
+              <Route path="/academy/:slug" element={<CursoAntigo />} />
+              <Route path="/aluno/*" element={g(R.portal, <AcademyAluno />)} />
               {/* Portal do paciente (celular: barra inferior; computador: barra lateral). A autorização real é do banco. */}
               <Route path="/paciente" element={g(["member"], <PatientShell />)}>
                 <Route index element={<PatientHome />} />
@@ -309,7 +312,6 @@ const App = () => (
               <Route path="/parceiro" element={g(["partner"], <Partner />)} />
               <Route path="/pesquisas" element={g(R.portal, <PortalResearch />)} />
               {/* Páginas do HP Pages: /:slug (slugs reservados são impedidos no editor e no banco). Manter APÓS as rotas fixas. */}
-              {AcademyPrevia && <Route path="/previa/academy/*" element={<AcademyPrevia />} />}
               <Route path="/:slug" element={<PublicPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />

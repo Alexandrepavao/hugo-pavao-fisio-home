@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useReducedMotion } from "framer-motion";
 import { Pause, Play } from "lucide-react";
-import { BASE } from "../parts";
-import { CURSOS, type Area } from "../data";
+import type { Area, Visual } from "../data";
+
+export type ItemEstante = Visual & { to: string };
 
 /** Estante em arco: as capas giram como o interior de um cilindro, com arraste, inércia e filtro por área.
  *  Cada cartão é um quadrilátero arredondado recalculado a cada quadro. */
-const ORDEM = [0, 4, 1, 5, 2, 6, 3, 7].map((i) => CURSOS[i]);
 const PASSO = 196;
 const FILTROS: [Area | "todas", string][] = [["todas", "Todas"], ["clinica", "Clínica"], ["gestao", "Gestão"]];
 
@@ -16,11 +16,14 @@ const quad = (pts: [number, number][], r: number) => {
   return pts.map((p, i) => { const e = rumo(p, pts[(i + 3) % 4]); const s = rumo(p, pts[(i + 1) % 4]); return `${i ? "L" : "M"}${e[0].toFixed(1)} ${e[1].toFixed(1)}Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${s[0].toFixed(1)} ${s[1].toFixed(1)}`; }).join("") + "Z";
 };
 
-export default function Estante() {
-  const reduzido = !!useReducedMotion(); const faixa = useRef<HTMLDivElement>(null); const cartoes = useRef<(HTMLAnchorElement | null)[]>([]);
+export default function Estante({ itens, convite }: { itens: ItemEstante[]; convite: string }) {
+  // intercala as áreas para a primeira vista mostrar as duas
+  const clinica = itens.filter((c) => c.area === "clinica"); const gestao = itens.filter((c) => c.area !== "clinica");
+  const ORDEM = Array.from({ length: Math.max(clinica.length, gestao.length) }, (_, i) => [clinica[i], gestao[i]]).flat().filter(Boolean) as ItemEstante[];
+  const nav = useNavigate(); const reduzido = !!useReducedMotion(); const faixa = useRef<HTMLDivElement>(null); const cartoes = useRef<(HTMLAnchorElement | null)[]>([]);
   const [area, setArea] = useState<Area | "todas">("todas");
   const base = area === "todas" ? ORDEM : ORDEM.filter((c) => c.area === area);
-  const lista = Array.from({ length: Math.ceil(16 / base.length) }, () => base).flat();   // repete até o giro não ter buracos
+  const lista = Array.from({ length: Math.ceil(16 / Math.max(1, base.length)) }, () => base).flat();   // repete até o giro não ter buracos
   const [pausada, setPausada] = useState(false); const sobre = useRef(false); const foco = useRef(false); const pausaRef = useRef(false); pausaRef.current = pausada;
   const m = useRef({ pos: 0, vel: 0, desenha: () => {} }); const arrasto = useRef<{ x: number; ini: number; t: number; moveu: boolean } | null>(null); const arrastou = useRef(false);
 
@@ -62,7 +65,7 @@ export default function Estante() {
     const io = new IntersectionObserver(([e]) => { visivel = e.isIntersecting; }); io.observe(el);
     desenha(); raf = requestAnimationFrame(quadro); window.addEventListener("resize", desenha);
     return () => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener("resize", desenha); };
-  }, [reduzido, lista.length, area]);
+  }, [reduzido, lista.length, area, itens.length]);
 
   const filtrar = (a: Area | "todas") => { m.current.pos = 0; m.current.vel = 0; setArea(a); };
   const baixa = (e: PE) => { if (e.button !== 0) return; arrasto.current = { x: e.clientX, ini: e.clientX, t: e.timeStamp, moveu: false }; arrastou.current = false; m.current.vel = 0; };
@@ -78,18 +81,18 @@ export default function Estante() {
   return (
     <div className="abe">
       <div className="abe-filtros" role="group" aria-label="Filtrar formações por área">
-        {FILTROS.map(([id, nome]) => <button key={id} type="button" className="acx-chip" aria-pressed={area === id} onClick={() => filtrar(id)}>{nome}</button>)}
+        {clinica.length > 0 && gestao.length > 0 && FILTROS.map(([id, nome]) => <button key={id} type="button" className="acx-chip" aria-pressed={area === id} onClick={() => filtrar(id)}>{nome}</button>)}
       </div>
       <div ref={faixa} className="abe-faixa" onPointerDown={baixa} onPointerMove={move} onPointerUp={solta} onPointerCancel={solta} onPointerLeave={(e) => { if (!arrasto.current?.moveu) arrasto.current = null; if (e.pointerType === "mouse") sobre.current = false; }} onPointerEnter={(e) => { if (e.pointerType === "mouse") sobre.current = true; }}>
         {lista.map((c, i) => { const copia = i >= base.length; return (
-          <Link key={`${area}-${c.slug}-${i}`} ref={(el) => { cartoes.current[i] = el; }} to={`${BASE}/app/formacao/${c.slug}`} className={`abe-cartao tom-${c.tom}`} draggable={false} tabIndex={copia ? -1 : 0} aria-hidden={copia || undefined}
-            onClick={(e) => { if (arrastou.current) e.preventDefault(); }} onFocus={(e) => { if (!e.currentTarget.matches(":focus-visible")) return; foco.current = true; m.current.pos = i * PASSO; m.current.vel = 0; m.current.desenha(); }} onBlur={() => { foco.current = false; }}>
+          <a key={`${area}-${c.chave}-${i}`} ref={(el) => { cartoes.current[i] = el; }} href={c.to} className={`abe-cartao tom-${c.tom}`} draggable={false} tabIndex={copia ? -1 : 0} aria-hidden={copia || undefined}
+            onClick={(e) => { if (arrastou.current) { e.preventDefault(); return; } if (c.to.startsWith("/") && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); nav(c.to); } }} onFocus={(e) => { if (!e.currentTarget.matches(":focus-visible")) return; foco.current = true; m.current.pos = i * PASSO; m.current.vel = 0; m.current.desenha(); }} onBlur={() => { foco.current = false; }}>
             <img src={c.foto} alt="" draggable={false} style={{ objectPosition: c.foco }} /><span className="acx-art-veu" />
             <span className="abe-area">{c.area === "clinica" ? "CLÍNICA" : "GESTÃO"}</span><span className="abe-nome">{c.titulo}</span>
-          </Link>); })}
+          </a>); })}
       </div>
       <div className="abe-rodape">
-        <span>Arraste a estante e escolha uma formação</span>
+        <span>{convite}</span>
         {!reduzido && <button type="button" className="abe-pausa" onClick={() => setPausada((v) => !v)} aria-pressed={pausada} aria-label={pausada ? "Retomar o giro da estante" : "Pausar o giro da estante"}>{pausada ? <Play size={16} aria-hidden /> : <Pause size={16} aria-hidden />}</button>}
       </div>
     </div>

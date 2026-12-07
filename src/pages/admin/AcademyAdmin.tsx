@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { validateSlug } from "@/lib/reserved-slugs";
 import { fmtDate } from "@/lib/format";
 import { ListFilterBar } from "@/lib/ListFilterBar";
+import { AcessosProduto, AcompanhamentoAdmin, Apresentacao, MinhaClinicaAdmin } from "./AcademyProdutos";
 import { btnDanger, btnGhost, promptText, errText, inputCls, Msg, PageHead, State, Table, Tabs, Td, useMsg } from "@/lib/ui";
 
 interface Course { id: string; title: string; slug: string; kind: string; status: string; product_id: string | null; org_id: string; certificate_min_progress: number }
@@ -15,9 +16,12 @@ const AcademyAdmin = () => {
   const [tab, setTab] = useState("cursos");
   return (<div>
     <PageHead eyebrow="HP Academy" title="Cursos e alunos" hint="Gerencie cursos, mentorias e o acesso dos alunos: liberar, expirar ou revogar vale imediatamente." />
-    <Tabs tabs={[["cursos", "Cursos"], ["trilhas", "Trilhas"]]} value={tab} onChange={setTab} />
+    <Tabs tabs={[["cursos", "Cursos"], ["trilhas", "Trilhas"], ["produtos", "Acessos por produto"], ["clinica", "Minha clínica"], ["acompanhamento", "Acompanhamento"]]} value={tab} onChange={setTab} />
     {tab === "cursos" && <Courses />}
     {tab === "trilhas" && <Tracks />}
+    {tab === "produtos" && <AcessosProduto />}
+    {tab === "clinica" && <MinhaClinicaAdmin />}
+    {tab === "acompanhamento" && <AcompanhamentoAdmin />}
   </div>);
 };
 
@@ -152,8 +156,8 @@ const CourseManager = ({ course, onChanged }: { course: Course; onChanged: () =>
       <input id={`cmp-${course.id}`} type="number" min={1} max={100} className="w-16" defaultValue={course.certificate_min_progress}
         onBlur={(e) => { const v = Number(e.target.value); if (v !== course.certificate_min_progress) void setMinProgress(v); }} />
     </div>
-    <Msg m={msg} /><Tabs tabs={[["aulas", "Aulas"], ["provas", "Avaliações"], ["acessos", "Acessos"], ["turmas", "Turmas"], ["comunidade", "Comunidade"]]} value={tab} onChange={setTab} />
-    {tab === "aulas" && <Lessons course={course} />}{tab === "provas" && <Quizzes course={course} />}{tab === "acessos" && <Access course={course} />}{tab === "turmas" && <Cohorts course={course} />}{tab === "comunidade" && <Community course={course} refresh={() => qc.invalidateQueries({ queryKey: ["posts", course.id] })} />}
+    <Msg m={msg} /><Tabs tabs={[["aulas", "Aulas"], ["pagina", "Apresentação"], ["provas", "Avaliações"], ["acessos", "Acessos"], ["turmas", "Turmas"], ["comunidade", "Comunidade"]]} value={tab} onChange={setTab} />
+    {tab === "aulas" && <Lessons course={course} />}{tab === "pagina" && <Apresentacao key={course.id} courseId={course.id} onChanged={onChanged} />}{tab === "provas" && <Quizzes course={course} />}{tab === "acessos" && <Access course={course} />}{tab === "turmas" && <Cohorts course={course} />}{tab === "comunidade" && <Community course={course} refresh={() => qc.invalidateQueries({ queryKey: ["posts", course.id] })} />}
   </section>);
 };
 

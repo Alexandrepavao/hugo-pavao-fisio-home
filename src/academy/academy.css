@@ -1,11 +1,11 @@
-/* HP Group Academy — prévia. Tudo escopado em .acx. Azul profundo da HP, composição editorial; vidro só no cabeçalho e na navegação. */
+/* HP Group Academy. Tudo escopado em .acx. Azul profundo da HP, composição editorial; vidro só no cabeçalho e na navegação. */
 .acx { --bg: #07131f; --bg2: #0c2033; --sur: #0f2740; --sur2: #143352; --line: rgba(188,220,248,.13); --tx: #f4f8fc; --tx2: #aec6da; --blue: #247bb5; --sky: #8acbee; --r: 14px; --top: 0px;
   color: var(--tx); background: var(--bg); font: 15px/1.55 Inter, system-ui, sans-serif; min-height: 100vh; }
 .acx * { box-sizing: border-box; }
 .acx h1, .acx h2, .acx h3 { font-family: Manrope, Inter, system-ui, sans-serif; color: var(--tx); margin: 0; letter-spacing: -.015em; }
 .acx p { margin: 0; } .acx a { color: inherit; text-decoration: none; } .acx ul, .acx ol { list-style: none; margin: 0; padding: 0; }
 .acx button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-.acx :focus-visible, .acx-previa :focus-visible { outline: 2px solid #8acbee; outline-offset: 3px; border-radius: 6px; }
+.acx :focus-visible { outline: 2px solid #8acbee; outline-offset: 3px; border-radius: 6px; }
 .acx-skip { position: absolute; left: -999px; } .acx-skip:focus { left: 12px; top: 52px; z-index: 90; background: #fff; color: #07131f !important; padding: 8px 12px; border-radius: 8px; }
 
 .acx-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--sky); }
@@ -143,7 +143,7 @@
 @media (max-width: 900px) {
   .acx-app { grid-template-columns: minmax(0, 1fr); } .acx-side { display: none; }
   .acx-main { padding: 0 0 86px; } .acx-main main { border-radius: 0; }
-  .acx-tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 50; padding: 6px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(30,86,134,.8), rgba(12,38,62,.9)); backdrop-filter: blur(20px); }
+  .acx-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 50; padding: 6px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(30,86,134,.8), rgba(12,38,62,.9)); backdrop-filter: blur(20px); }
   .acx-tabs a { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 16px; font-size: 10px; color: var(--tx2); min-width: 0; } .acx-tabs a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .acx-tabs a.active { background: var(--blue); color: #fff; }
   .acx-page { padding-top: 20px; } .acx-sala { padding: 12px 10px 20px; }
   .acx-hero { min-height: 520px; } .acx-hero-text { padding-bottom: 84px; } .acx-hero.is-detalhe .acx-hero-text { padding-top: 130px; padding-bottom: 24px; }
@@ -156,7 +156,7 @@
 @media (max-width: 480px) { .acx-player-big { width: 60px; height: 60px; } }
 @media (prefers-reduced-motion: reduce) { .acx *, .acx *::before { transition: none !important; animation: none !important; } .acx-player .acx-art img { transform: none !important; } }
 
-/* a faixa da prévia já identifica o ambiente: o selo fixo do app não cobre a navegação */
+/* o selo de ambiente (fora de produção) não pode cobrir a navegação da Academy */
 body:has(.acx) [data-env-fixed] { display: none; }
 @media (max-width: 900px) { .acx-lp-hero-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7,19,31,.96) 18%, rgba(7,19,31,.62) 55%, rgba(7,19,31,.1) 80%); } .acx-lp-hero-foto { opacity: 1; } }
 
@@ -199,11 +199,6 @@ body:has(.acx) [data-env-fixed] { display: none; }
 .acx-page { padding-top: 96px; } .acx-sala { padding-top: 84px; } .acx-hero.is-detalhe + .acx-page { padding-top: 14px; }
 .acx-sala-lista { top: 92px; max-height: calc(100vh - 110px); }
 
-/* acesso às telas da prévia: botão flutuante, fora do cabeçalho real */
-.acx-previa { position: fixed; right: 14px; bottom: 14px; z-index: 90; display: grid; justify-items: end; gap: 8px; font: 12px Inter, system-ui, sans-serif; }
-.acx-previa > button { padding: 9px 14px; border-radius: 99px; border: 1px solid rgba(255,213,138,.45); background: rgba(12,22,32,.95); color: #aec6da; cursor: pointer; box-shadow: 0 12px 28px -12px #000; font: inherit; } .acx-previa > button b { color: #ffd58a; }
-.acx-previa > div { display: grid; min-width: 210px; padding: 6px; border-radius: 14px; border: 1px solid rgba(188,220,248,.22); background: rgba(6,18,30,.97); } .acx-previa > div a { padding: 9px 12px; border-radius: 9px; color: #cfe2f2; text-decoration: none; } .acx-previa > div a:hover { background: rgba(138,203,238,.12); } .acx-previa > div a[aria-current] { background: #247bb5; color: #fff; }
-
 @media (max-width: 1180px) { .acx-lp-top nav a { padding: 8px 9px; font-size: 13px; } .acx-lp-top nav .acx-site { display: none; } .acx-entrar em { display: none; } }
 @media (max-width: 1100px) { .acx-conta-t { display: none; } .acx-conta > button { padding-right: 8px; } }
 @media (max-width: 900px) {
@@ -215,6 +210,24 @@ body:has(.acx) [data-env-fixed] { display: none; }
   .acx-top { top: 8px; height: 64px; margin: 8px 8px 0; padding: 0 8px 0 14px; gap: 8px; border-radius: 18px; background: rgba(9,27,44,.9); }
   .acx-top-logo { display: flex; } .acx-top-ctx, .acx-top-busca, .acx-conta-t, .acx-conta > button svg { display: none; } .acx-top-lupa { display: inline-grid; margin-left: auto; } .acx-conta > button { height: 44px; padding: 0 2px; border: 0 !important; background: none !important; }
   .acx-page { padding-top: 20px; } .acx-sala { padding-top: 12px; } .acx-semacesso { margin-top: 92px !important; }
-  .acx-previa { right: 10px; bottom: 90px; } .acx-lp ~ .acx-previa { bottom: 12px; }
 }
 @media (max-width: 339px) { .acx-lp-top .acx-brand-t { display: none; } }
+
+/* ===== versão real ===== */
+.acx-card h3.acx-card-t { font: 700 14.5px/1.3 Manrope, Inter, sans-serif; }
+.acx-isca { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.acx-erro { color: #ffb4b4 !important; font-size: 13.5px; margin: 0 0 12px !important; }
+.acx-estado { display: grid; gap: 12px; justify-items: start; max-width: 640px; margin: 0 auto; padding: 120px clamp(18px, 4vw, 52px) 60px; } .acx-estado > svg { color: #ffd58a; } .acx-estado h1 { font-size: clamp(24px, 3vw, 34px); } .acx-estado p { color: var(--tx2); }
+.acx-carrega { display: grid; place-items: center; min-height: 60vh; color: var(--tx2); }
+.acx-trilhas { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin-top: 10px; } .acx-trilhas > div { padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--sur); } .acx-trilhas p { color: var(--tx2); font-size: 13.5px; } .acx .acx-trilhas ol { margin-top: 10px; display: grid; gap: 6px; font-size: 14px; } .acx .acx-trilhas a { color: var(--sky); }
+.acx-abas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; } .acx-chip[aria-selected="true"] { background: var(--blue) !important; color: #fff !important; }
+.acx-video { display: block; width: 100%; aspect-ratio: 16/9; margin-top: 10px; border-radius: 16px; border: 1px solid var(--line); background: #000; }
+.acx-vel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--tx2); } .acx-vel button { min-width: 44px; height: 34px; border-radius: 99px; border: 1px solid var(--line) !important; } .acx-vel button[aria-pressed="true"] { background: var(--blue) !important; color: #fff; }
+.acx-texto p { margin-bottom: 12px !important; white-space: pre-line; color: #dbe9f5; }
+.acx-caixa { padding: 16px 18px; margin-bottom: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--sur); } .acx-caixa small { color: var(--tx2); }
+.acx-caixa fieldset { border: 0; padding: 0; margin: 14px 0 0; } .acx-caixa legend { font-weight: 700; margin-bottom: 4px; } .acx-caixa fieldset label { display: flex; gap: 10px; align-items: center; padding: 5px 0; }
+.acx-campo { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(188,220,248,.25); background: #07182a; color: #fff; font: inherit; }
+.acx .acx-respostas { margin-top: 10px; padding-left: 12px; border-left: 2px solid var(--line); display: grid; gap: 8px; }
+.acx-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.acx-selo { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; font-weight: 700; white-space: nowrap; } .acx-selo[data-ok="true"] { background: rgba(36,123,181,.4); border-color: var(--sky); } .acx-selo[data-alerta="true"] { border-color: rgba(255,213,138,.5); color: #ffd58a; }
+.acx-btn:disabled { opacity: .6; cursor: default; }
