@@ -25,7 +25,7 @@ export default function Previa() {
           <Route path="minha-clinica" element={<MinhaClinica />} />
           <Route path="materiais" element={<EmBreve titulo="Materiais" texto="Reúne os materiais das formações liberadas. Na prévia, veja-os em cada formação." />} />
           <Route path="ferramentas" element={<EmBreve titulo="Ferramentas" texto="Só aparecerão as ferramentas que a HP vincular ao plano. Nenhuma está vinculada na prévia." />} />
-          <Route path="acompanhamento" element={<EmBreve titulo="Acompanhamento de Gestão" texto="Visível apenas com a assinatura própria. As atividades e encontros são os que a HP cadastrar." />} />
+          <Route path="acompanhamento" element={<EmBreve titulo="Acompanhamento de Gestão" texto="Visível apenas para quem contratar o acompanhamento. As atividades e encontros são os que a HP cadastrar." />} />
           <Route path="conta" element={<EmBreve titulo="Minha conta e acessos" texto="Mostrará produtos contratados, validade e situação. Mesmo e-mail e senha do Portal HP." />} />
         </Route>
       </Routes>

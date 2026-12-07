@@ -76,7 +76,7 @@ export default function MarcaViva() {
     return () => { vivo = false; cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener("pointermove", mexe); window.removeEventListener("pointerup", sai); document.removeEventListener("pointerleave", sai); window.removeEventListener("resize", muda); };
   }, [reduzido]);
 
-  const areas = [["clinica", Stethoscope, "Academy Clínica", "Aperfeiçoamento técnico · assinatura mensal", "#clinica"], ["gestao", Briefcase, "Academy Gestão", "Sua própria clínica · pagamento único", "#gestao"]] as const;
+  const areas = [["clinica", Stethoscope, "Academy Clínica", "Aperfeiçoamento técnico", "#clinica"], ["gestao", Briefcase, "Academy Gestão", "Sua própria clínica", "#gestao"]] as const;
   const entra = (a: number) => ({ initial: { opacity: 0, y: reduzido ? 0 : 20 }, animate: { opacity: 1, y: 0 }, transition: { duration: reduzido ? 0 : 0.7, delay: reduzido ? 0 : a } });
   return (
     <section className="abv" data-forma={forma} aria-label="Abertura: a marca HP e as duas áreas">

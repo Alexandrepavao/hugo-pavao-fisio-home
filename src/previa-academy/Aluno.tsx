@@ -83,7 +83,7 @@ export const Inicio = () => {
       {andamento.length > 0 && <Continuar cursos={andamento} />}
       <Prateleira titulo="Academy Clínica" verTodos={`${BASE}/app/formacoes?area=clinica`}>{CURSOS.filter((c) => c.area === "clinica").map((c) => <Capa key={c.slug} curso={c} />)}</Prateleira>
       <Prateleira titulo="Academy Gestão" verTodos={`${BASE}/app/formacoes?area=gestao`}>{CURSOS.filter((c) => c.area === "gestao").map((c) => <Capa key={c.slug} curso={c} />)}</Prateleira>
-      <section className="acx-offer"><div><p className="acx-eyebrow">Não incluído no seu acesso (exemplo)</p><h2>Acompanhamento de Gestão</h2><p>Mensalidade opcional, separada da formação. As entregas aparecem aqui quando a HP as cadastrar.</p></div><Link to={`${BASE}#planos`} className="acx-btn">Solicitar informações</Link></section>
+      <section className="acx-offer"><div><p className="acx-eyebrow">Não incluído no seu acesso (exemplo)</p><h2>Acompanhamento de Gestão</h2><p>Opcional, separado da formação. As entregas aparecem aqui quando a HP as cadastrar.</p></div><Link to={`${BASE}#planos`} className="acx-btn">Solicitar informações</Link></section>
     </div>
   </>);
 };
@@ -122,7 +122,7 @@ export const Detalhe = () => {
         </div>))}
       </section>
       <aside><h2>Materiais</h2>{c.materiais.length ? c.materiais.map((m) => <div key={m} className="acx-mat"><FileText size={16} aria-hidden /><span>{m}</span></div>) : <p className="acx-vazio">Sem materiais cadastrados.</p>}
-        <h2>Condições de acesso</h2><p className="acx-nota">{c.area === "clinica" ? "Incluído na assinatura mensal da Academy Clínica." : "Incluído na formação Academy Gestão (pagamento único), pelo prazo definido na oferta."} Exemplo da prévia.</p></aside>
+        <h2>Condições de acesso</h2><p className="acx-nota">{c.area === "clinica" ? "Incluído na Academy Clínica." : "Incluído na formação Academy Gestão, pelo prazo definido na oferta."} Exemplo da prévia.</p></aside>
     </div>
   </>);
 };

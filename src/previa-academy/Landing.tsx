@@ -13,9 +13,9 @@ import "./abertura/abertura.css";
 const FAQ: [string, string][] = [
   ["Para quem é a Academy?", "Para fisioterapeutas parceiros da HP Group. Quem ainda não é parceiro pode demonstrar interesse; o pedido passa por análise."],
   ["Preciso ser parceiro?", "Sim. O formulário de interesse não concede matrícula nem aprova o vínculo automaticamente."],
-  ["Qual a diferença entre Clínica e Gestão?", "A Clínica é voltada ao atendimento, em assinatura mensal. A Gestão prepara a operação do seu negócio, em pagamento único."],
+  ["Qual a diferença entre Clínica e Gestão?", "A Clínica é voltada ao atendimento. A Gestão prepara a operação do seu negócio."],
   ["Posso contratar as duas?", "Sim. São produtos independentes."],
-  ["O acompanhamento é obrigatório?", "Não. É uma mensalidade opcional, separada da formação de Gestão."],
+  ["O acompanhamento é obrigatório?", "Não. É opcional e separado da formação de Gestão."],
   ["Uso a mesma conta HP?", "Sim: o mesmo e-mail e senha do Portal do Fisioterapeuta."],
   ["Quando o acesso é liberado?", "Depois do pagamento confirmado e validado, ou por liberação administrativa registrada."],
   ["Por quanto tempo tenho acesso?", "O prazo é o definido na oferta contratada. Não há acesso vitalício presumido."],
@@ -44,13 +44,13 @@ const Interesse = () => {
   );
 };
 
-/** `imersiva`: marca viva + mergulho antes do destaque e estante no lugar das prateleiras. Com `false` é a versão anterior aprovada. */
+/** `imersiva`: marca viva + mergulho antes do destaque, estante no lugar das prateleiras, sem "Como funciona" nem "Por dentro do ambiente". Com `false` é a versão anterior. */
 export default function Landing({ imersiva = true }: { imersiva?: boolean }) {
   const reduzido = useReducedMotion(); const [menu, setMenu] = useState(false); const [faq, setFaq] = useState(0);
   const sem = new URLSearchParams(useLocation().search).get("sem") === "1";
   const abre = imersiva && !sem;   // quem volta do portal sem contratação vai direto ao aviso e às ofertas
   const sobe = { initial: { opacity: 0, y: reduzido ? 0 : 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: reduzido ? 0 : 0.5 } };
-  const links = [["#clinica", "Formação clínica"], ["#gestao", "Gestão e minha clínica"], ["#como", "Como funciona"], ["#faq", "Perguntas frequentes"]];
+  const links = [["#clinica", "Formação clínica"], ["#gestao", "Gestão e minha clínica"], ...(imersiva ? [] : [["#como", "Como funciona"]]), ["#faq", "Perguntas frequentes"]];
   const rolou = useRolou(); const [secao, setSecao] = useState("");
   useEffect(() => {   // marca no cabeçalho a seção que está na tela
     const ids = ["clinica", "gestao", "como", "faq"];
@@ -85,8 +85,8 @@ export default function Landing({ imersiva = true }: { imersiva?: boolean }) {
         <motion.section className="acx-lp-sec" {...sobe}>
           <h2>Duas áreas de desenvolvimento</h2>
           <div className="acx-areas">
-            <article id="clinica"><Stethoscope size={26} aria-hidden /><p className="acx-eyebrow">Academy Clínica · assinatura mensal</p><h3>Aperfeiçoamento técnico</h3><ul>{["Avaliação e raciocínio clínico", "Planejamento e acompanhamento do cuidado", "Atualização profissional e discussão de casos", "Ferramentas incluídas no plano"].map((x) => <li key={x}><Check size={15} aria-hidden />{x}</li>)}</ul></article>
-            <article id="gestao"><Briefcase size={26} aria-hidden /><p className="acx-eyebrow">Academy Gestão · pagamento único</p><h3>Preparar a própria clínica</h3><ul>{["Planejamento e posicionamento", "Precificação e financeiro", "Captação e relacionamento", "Equipe, processos e indicadores"].map((x) => <li key={x}><Check size={15} aria-hidden />{x}</li>)}</ul><small>Acompanhamento mensal opcional, contratado à parte.</small></article>
+            <article id="clinica"><Stethoscope size={26} aria-hidden /><p className="acx-eyebrow">Academy Clínica</p><h3>Aperfeiçoamento técnico</h3><ul>{["Avaliação e raciocínio clínico", "Planejamento e acompanhamento do cuidado", "Atualização profissional e discussão de casos", "Ferramentas incluídas no plano"].map((x) => <li key={x}><Check size={15} aria-hidden />{x}</li>)}</ul></article>
+            <article id="gestao"><Briefcase size={26} aria-hidden /><p className="acx-eyebrow">Academy Gestão</p><h3>Preparar a própria clínica</h3><ul>{["Planejamento e posicionamento", "Precificação e financeiro", "Captação e relacionamento", "Equipe, processos e indicadores"].map((x) => <li key={x}><Check size={15} aria-hidden />{x}</li>)}</ul><small>Acompanhamento opcional, contratado à parte.</small></article>
           </div>
         </motion.section>
 
@@ -101,6 +101,7 @@ export default function Landing({ imersiva = true }: { imersiva?: boolean }) {
         </motion.section>
         )}
 
+        {!imersiva && <>
         <motion.section className="acx-lp-sec" id="como" {...sobe}>
           <h2>Como funciona</h2>
           <ol className="acx-passos">{["Conheça a proposta", "Solicite participação ou entre como parceiro", "Escolha sua formação", "Contrate a oferta disponível", "Acesse aulas e ferramentas", "Aplique o aprendizado"].map((x, i) => <li key={x}><b>{String(i + 1).padStart(2, "0")}</b><span>{x}</span></li>)}</ol>
@@ -113,11 +114,12 @@ export default function Landing({ imersiva = true }: { imersiva?: boolean }) {
           <Continuar cursos={[CURSOS[0], CURSOS[4]]} />
           <div className="acx-actions is-center"><Link to={`${BASE}/app`} className="acx-btn is-primary">Abrir a demonstração<ArrowRight size={16} aria-hidden /></Link><Link to={`${BASE}/app/minha-clinica`} className="acx-btn">Ver a jornada Minha clínica</Link></div>
         </motion.section>
+        </>}
 
         <motion.section className="acx-lp-sec" id="planos" {...sobe}>
           <h2>Planos</h2>
           <div className="acx-planos">
-            {[["Academy Clínica", "Assinatura mensal", "Cursos clínicos e as ferramentas profissionais listadas na oferta."], ["Academy Gestão", "Pagamento único", "Formação em gestão pelo prazo de acesso definido na oferta."], ["Acompanhamento de Gestão", "Mensalidade opcional", "Atividades e orientações conforme o que a HP cadastrar."]].map(([n, f, d]) => <article key={n}><p className="acx-eyebrow">{f}</p><h3>{n}</h3><p>{d}</p><p className="acx-preco">Valor a definir pela HP</p><a href="#interesse" className="acx-btn">Solicitar informações</a></article>)}
+            {[["Academy Clínica", "", "Cursos clínicos e as ferramentas profissionais listadas na oferta."], ["Academy Gestão", "", "Formação em gestão pelo prazo de acesso definido na oferta."], ["Acompanhamento de Gestão", "Opcional", "Atividades e orientações conforme o que a HP cadastrar."]].map(([n, f, d]) => <article key={n}>{f && <p className="acx-eyebrow">{f}</p>}<h3>{n}</h3><p>{d}</p><p className="acx-preco">Valor a definir pela HP</p><a href="#interesse" className="acx-btn">Solicitar informações</a></article>)}
           </div>
           <div id="interesse"><Interesse /></div>
         </motion.section>

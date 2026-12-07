@@ -50,6 +50,7 @@ Playwright (Edge), 1440 e 360 px: sem rolagem horizontal do documento, um `h1` p
 
 `/previa/academy` abre com **Marca viva** (monograma em partículas), segue com o **Mergulho** (a rolagem entra no ambiente do aluno), mostra o destaque aprovado e troca as prateleiras de formações pela **Estante** em arco, com filtro Todas/Clínica/Gestão.
 
+- Pedido de 07/12: as telas não mostram a forma de cobrança (mensal/único); saíram "Como funciona" e "Por dentro do ambiente". O modelo comercial do briefing não mudou.
 - "Pular a abertura" leva ao destaque. Com movimento reduzido, nada gira nem exige rolagem extra.
 - `/previa/academy?sem=1` (parceiro sem contratação) não mostra a abertura: vai ao aviso e às ofertas.
 - A versão anterior continua em `/previa/academy/anterior` para comparação.
