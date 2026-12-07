@@ -231,3 +231,61 @@ body:has(.acx) [data-env-fixed] { display: none; }
 .acx-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .acx-selo { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; font-weight: 700; white-space: nowrap; } .acx-selo[data-ok="true"] { background: rgba(36,123,181,.4); border-color: var(--sky); } .acx-selo[data-alerta="true"] { border-color: rgba(255,213,138,.5); color: #ffd58a; }
 .acx-btn:disabled { opacity: .6; cursor: default; }
+
+/* ===== fios finos: nada de caixa; itens numerados, título + apoio, separados por um fio (07/12) ===== */
+.acx { --fio: rgba(188,220,248,.2); }
+.acx-n, .acx-areas article::before, .acx-planos article::before, .is-faq .acx-mod > button::before { font: 700 11px Inter, sans-serif; letter-spacing: .1em; color: var(--sky); }
+
+/* página pública: as duas áreas e os planos viram linhas numeradas */
+.acx-areas, .acx-planos { display: block; counter-reset: fio; border-bottom: 1px solid var(--fio); }
+.acx-areas article, .acx-planos article { counter-increment: fio; display: grid; align-items: start; column-gap: 24px; row-gap: 6px; padding: 26px 0; border: 0; border-top: 1px solid var(--fio); border-radius: 0; background: none; }
+.acx-areas article::before, .acx-planos article::before { content: counter(fio, decimal-leading-zero); grid-column: 1; grid-row: 1 / span 2; padding-top: 6px; }
+.acx-areas article { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+.acx-areas article > svg { display: none; }
+.acx-areas article > p { grid-column: 2; grid-row: 1; } .acx-areas article > h3 { grid-column: 2; grid-row: 2; font-size: clamp(22px, 2.4vw, 30px); }
+.acx-areas article > ul { grid-column: 3; grid-row: 1 / span 2; } .acx-areas article > small { grid-column: 3; grid-row: 3; margin-top: 8px; }
+.acx-areas li { padding: 9px 0; border-top: 1px solid var(--fio); } .acx-areas li:first-child { border-top: 0; padding-top: 0; }
+.acx-planos article { grid-template-columns: 34px minmax(0, 1fr) 190px auto; }
+.acx-planos article > h3 { grid-column: 2; grid-row: 1; } .acx-planos article > p:not(.acx-preco) { grid-column: 2; grid-row: 2; }
+.acx-planos article > .acx-preco { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0 !important; }
+.acx-planos article > .acx-btn { grid-column: 4; grid-row: 1 / span 2; align-self: center; }
+
+/* formulário: campos apoiados no fio */
+.acx-form { padding: 34px 0 0; border: 0; border-radius: 0; background: none; }
+.acx-form-grid { column-gap: 28px; row-gap: 18px; }
+.acx-form input:not([type="checkbox"]), .acx-form select { padding: 0; border: 0; border-bottom: 1px solid var(--fio); border-radius: 0; background: transparent; }
+.acx-form input:focus, .acx-form select:focus { border-bottom-color: var(--sky); } .acx-form option { background: #07182a; }
+
+/* listas que abrem (perguntas e módulos) */
+.acx-mod { margin: 0; border: 0; border-top: 1px solid var(--fio); border-radius: 0; background: none; } .acx-mod:last-child { border-bottom: 1px solid var(--fio); }
+.acx-mod > button { padding: 18px 0; } .acx-mod > p { padding: 0 0 18px; }
+.acx-mod li a { padding: 13px 0; border-top-color: var(--fio); } .acx-mod li a:hover { background: none; } .acx-mod li a:hover b { color: var(--sky); }
+.is-faq { counter-reset: faq; } .is-faq .acx-mod { counter-increment: faq; }
+.is-faq .acx-mod > button { justify-content: flex-start; gap: 22px; } .is-faq .acx-mod > button::before { content: counter(faq, decimal-leading-zero); flex: none; width: 20px; } .is-faq .acx-mod > button span { flex: 1; }
+.is-faq .acx-mod > p { padding-left: 42px; }
+
+/* avisos e ofertas */
+.acx-semacesso { padding: 16px 0; border-width: 1px 0; border-radius: 0; background: none; }
+.acx-offer { padding: 22px 0; border: 0; border-top: 1px solid var(--fio); border-bottom: 1px solid var(--fio); border-radius: 0; background: none; }
+
+/* aplicativo do aluno */
+.acx-mat { margin: 0; padding: 14px 0; border: 0; border-top: 1px solid var(--fio); border-radius: 0; background: none; } .acx-mat:last-child { border-bottom: 1px solid var(--fio); } .acx-mat:hover span { color: var(--sky); }
+.acx-caixa { margin: 0; padding: 18px 0; border: 0; border-top: 1px solid var(--fio); border-radius: 0; background: none; } .acx-caixa:last-of-type { border-bottom: 1px solid var(--fio); }
+.acx-duo { column-gap: 28px; } .acx-duo > div { padding: 14px 0 0; border: 0; border-top: 1px solid var(--fio); border-radius: 0; background: none; }
+.acx .acx-trilha { gap: 0; border-bottom: 1px solid var(--fio); counter-reset: etapa; }
+.acx-trilha li { border: 0; border-top: 1px solid var(--fio); border-radius: 0; background: none; } .acx-trilha li > button { padding: 18px 0; }
+.acx-trilha li > button i { display: block; flex: none; width: 28px; height: auto; border: 0; border-radius: 0; white-space: nowrap; font-size: 11px; letter-spacing: .1em; color: var(--sky); } .acx-trilha li[data-ok="true"] > button i { background: none; }
+.acx-trilha li > button i::before { content: "0"; } .acx-trilha li > button i:has(svg)::before { content: none; }
+.acx-trilha li > button b { font: 700 18px/1.3 Manrope, Inter, sans-serif; }
+.acx-etapa { padding-left: 42px; padding-right: 0; }
+.acx-trilhas { column-gap: 28px; } .acx-trilhas > div { padding: 16px 0; border: 0; border-top: 1px solid var(--fio); border-radius: 0; background: none; }
+.acx-sala-lista { border: 0; border-left: 1px solid var(--fio); border-radius: 0; background: none; }
+.acx-sala-lista summary { border-bottom-color: var(--fio); } .acx-sala-lista a { border-left-width: 2px; } .acx-sala-lista a:hover, .acx-sala-lista a[aria-current="page"] { background: none; color: var(--sky); }
+
+@media (max-width: 900px) {
+  .acx-areas article, .acx-planos article { grid-template-columns: 28px minmax(0, 1fr); column-gap: 14px; }
+  .acx-areas article > ul, .acx-areas article > small { grid-column: 2; grid-row: auto; } .acx-areas article > ul { margin-top: 8px; }
+  .acx-planos article > .acx-preco, .acx-planos article > .acx-btn { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 6px !important; }
+  .acx-form-grid { grid-template-columns: minmax(0, 1fr); } .acx-etapa { padding-left: 0; }
+  .acx-sala-lista { border-left: 0; border-top: 1px solid var(--fio); }
+}
