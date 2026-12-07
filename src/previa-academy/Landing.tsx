@@ -1,10 +1,14 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Briefcase, Check, ChevronDown, Lock, LogIn, Menu, Stethoscope, X } from "lucide-react";
 import hugo from "@/assets/ebook-capa-hp.jpg";
 import { Arte, BASE, Capa, Continuar, Marca, Prateleira, useRolou } from "./parts";
 import { CURSOS } from "./data";
+import Estante from "./abertura/Estante";
+import MarcaViva from "./abertura/MarcaViva";
+import Mergulho from "./abertura/Mergulho";
+import "./abertura/abertura.css";
 
 const FAQ: [string, string][] = [
   ["Para quem é a Academy?", "Para fisioterapeutas parceiros da HP Group. Quem ainda não é parceiro pode demonstrar interesse; o pedido passa por análise."],
@@ -40,10 +44,11 @@ const Interesse = () => {
   );
 };
 
-/** `abertura` (estudo de aberturas imersivas) entra acima do destaque; sem ela a landing é a aprovada. */
-export default function Landing({ abertura }: { abertura?: ReactNode }) {
+/** `imersiva`: marca viva + mergulho antes do destaque e estante no lugar das prateleiras. Com `false` é a versão anterior aprovada. */
+export default function Landing({ imersiva = true }: { imersiva?: boolean }) {
   const reduzido = useReducedMotion(); const [menu, setMenu] = useState(false); const [faq, setFaq] = useState(0);
   const sem = new URLSearchParams(useLocation().search).get("sem") === "1";
+  const abre = imersiva && !sem;   // quem volta do portal sem contratação vai direto ao aviso e às ofertas
   const sobe = { initial: { opacity: 0, y: reduzido ? 0 : 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: reduzido ? 0 : 0.5 } };
   const links = [["#clinica", "Formação clínica"], ["#gestao", "Gestão e minha clínica"], ["#como", "Como funciona"], ["#faq", "Perguntas frequentes"]];
   const rolou = useRolou(); const [secao, setSecao] = useState("");
@@ -66,12 +71,12 @@ export default function Landing({ abertura }: { abertura?: ReactNode }) {
       </header>
       <main id="conteudo">
         {sem && <div className="acx-semacesso" role="status"><Lock size={18} aria-hidden /><div><b>Sua conta está ativa, mas não há acesso contratado à Academy.</b><span>Você continua conectado ao Portal do Fisioterapeuta. Veja abaixo as ofertas (exemplo de parceiro sem contratação).</span></div><a href="#planos" className="acx-btn is-sm">Ver ofertas</a></div>}
-        {abertura}
-        <section className="acx-lp-hero">
+        {abre && <><MarcaViva /><Mergulho /></>}
+        <section className="acx-lp-hero" id="inicio">
           <div className="acx-lp-hero-foto" aria-hidden><img src={hugo} alt="" /></div>
           <motion.div className="acx-lp-hero-text" initial={{ opacity: 0, y: reduzido ? 0 : 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduzido ? 0 : 0.6 }}>
             <p className="acx-eyebrow">HP Group Academy · para fisioterapeutas parceiros</p>
-            {abertura ? <h2 className="acx-lp-h">Evolua no atendimento. Prepare-se para liderar sua própria clínica.</h2> : <h1>Evolua no atendimento. Prepare-se para liderar sua própria clínica.</h1>}
+            {abre ? <h2 className="acx-lp-h">Evolua no atendimento. Prepare-se para liderar sua própria clínica.</h2> : <h1>Evolua no atendimento. Prepare-se para liderar sua própria clínica.</h1>}
             <p>Formação clínica e empresarial para fisioterapeutas parceiros da HP Group, com aprendizado e ferramentas para aplicar na sua rotina.</p>
             <div className="acx-actions"><a href="#clinica" className="acx-btn is-primary">Conhecer a formação clínica</a><a href="#gestao" className="acx-btn">Conhecer a formação em gestão</a></div>
           </motion.div>
@@ -85,11 +90,16 @@ export default function Landing({ abertura }: { abertura?: ReactNode }) {
           </div>
         </motion.section>
 
+        {imersiva ? <motion.section className="abe-secao" aria-label="Formações" {...sobe}>
+          <div className="acx-lp-sec"><h2>Formações <span className="acx-tag">exemplos da prévia</span></h2></div>
+          <Estante />
+        </motion.section> : (
         <motion.section className="acx-lp-sec" {...sobe}>
           <h2>Formações <span className="acx-tag">exemplos da prévia</span></h2>
           <Prateleira titulo="Clínica">{CURSOS.filter((c) => c.area === "clinica").map((c) => <Capa key={c.slug} curso={c} />)}</Prateleira>
           <Prateleira titulo="Gestão">{CURSOS.filter((c) => c.area === "gestao").map((c) => <Capa key={c.slug} curso={c} />)}</Prateleira>
         </motion.section>
+        )}
 
         <motion.section className="acx-lp-sec" id="como" {...sobe}>
           <h2>Como funciona</h2>

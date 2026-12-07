@@ -94,6 +94,7 @@ export default function MarcaViva() {
             </a>))}
         </motion.div>
       </div>
+      <div className="abv-rodape"><span className="abm-dica" aria-hidden><i />role para continuar</span><a href="#inicio">Pular a abertura</a></div>
     </section>
   );
 }

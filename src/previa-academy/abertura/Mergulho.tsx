@@ -22,6 +22,7 @@ export default function Mergulho() {
   const retrato = j.w < j.h; const k = 0.54; const desce = j.h * (retrato ? 0.03 : 0.12);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const p = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.35 });
+  const { scrollYProgress: chegada } = useScroll({ target: ref, offset: ["start end", "start start"] }); const veu = useTransform(chegada, [0.72, 1], [1, 0]);   // emenda com a abertura anterior
   const escala = useTransform(p, [0.04, 0.7], [k, 1]); const y = useTransform(p, [0.04, 0.7], [desce, 0]);
   const raio = useTransform(p, [0.45, 0.7], [26, 0]);
   const some = useTransform(p, [0.03, 0.3], [1, 0]); const sobe = useTransform(p, [0.03, 0.3], [0, -90]);
@@ -33,10 +34,10 @@ export default function Mergulho() {
   return (
     <section ref={ref} className="abm" data-estatico={reduzido} aria-label="Abertura: por dentro da HP Group Academy">
       <div className="abm-palco">
-        {reduzido && <h1 className="abm-sr">HP Group Academy</h1>}
+        {!reduzido && <motion.span className="abm-veu" style={{ opacity: veu }} aria-hidden />}
         {!reduzido && <motion.div className="abm-titulo" style={{ opacity: some, y: sobe }}>
           <p className="acx-eyebrow">HP Group · para fisioterapeutas parceiros</p>
-          <h1 aria-label="HP Group Academy"><svg viewBox="0 0 1440 262" aria-hidden><defs><linearGradient id="abm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".55" stopColor="#cfe6f8" stopOpacity=".92" /><stop offset="1" stopColor="#8acbee" stopOpacity=".18" /></linearGradient></defs><text x="10" y="222" textLength="1420" lengthAdjust="spacingAndGlyphs" fill="url(#abm-g)">ACADEMY</text></svg></h1>
+          <p className="abm-nome" role="img" aria-label="HP Group Academy"><svg viewBox="0 0 1440 262" aria-hidden><defs><linearGradient id="abm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".55" stopColor="#cfe6f8" stopOpacity=".92" /><stop offset="1" stopColor="#8acbee" stopOpacity=".18" /></linearGradient></defs><text x="10" y="222" textLength="1420" lengthAdjust="spacingAndGlyphs" fill="url(#abm-g)">ACADEMY</text></svg></p>
         </motion.div>}
 
         <motion.div className="abm-aparelho" style={reduzido ? undefined : { scale: escala, y }}>

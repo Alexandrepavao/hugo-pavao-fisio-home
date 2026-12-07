@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AlunoShell, Detalhe, EmBreve, Formacoes, Inicio, MinhaClinica, Sala } from "./Aluno";
 import Landing from "./Landing";
-import Abertura from "./abertura/Abertura";
 import { BASE } from "./parts";
 import "./academy.css";
 
@@ -11,12 +10,13 @@ export default function Previa() {
   const loc = useLocation(); const [aberto, setAberto] = useState(false);
   useEffect(() => { setAberto(false); }, [loc.pathname, loc.search]);
   const em = (p: string): "page" | undefined => (loc.pathname + loc.search === p ? "page" : undefined);
-  const telas = [[BASE, "Landing"], [`${BASE}/abertura`, "Aberturas imersivas"], [`${BASE}/app`, "Início do aluno"], [`${BASE}/app/formacao/raciocinio-clinico`, "Formação"], [`${BASE}/app/aula/raciocinio-clinico/rc2`, "Sala de aula"], [`${BASE}/app/minha-clinica`, "Minha clínica"], [`${BASE}?sem=1`, "Parceiro sem compra"]];
+  const telas = [[BASE, "Landing"], [`${BASE}/app`, "Início do aluno"], [`${BASE}/app/formacao/raciocinio-clinico`, "Formação"], [`${BASE}/app/aula/raciocinio-clinico/rc2`, "Sala de aula"], [`${BASE}/app/minha-clinica`, "Minha clínica"], [`${BASE}?sem=1`, "Parceiro sem compra"], [`${BASE}/anterior`, "Landing anterior"]];
   return (
     <>
       <Routes>
         <Route index element={<Landing />} />
-        <Route path="abertura" element={<Abertura />} />
+        <Route path="anterior" element={<Landing imersiva={false} />} />
+        <Route path="abertura" element={<Navigate to={BASE} replace />} />
         <Route path="app" element={<AlunoShell />}>
           <Route index element={<Inicio />} />
           <Route path="formacoes" element={<Formacoes />} />

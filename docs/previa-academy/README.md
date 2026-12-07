@@ -46,12 +46,12 @@ Menu "Academy" do portal → função no servidor devolve a situação: **com ac
 ## Verificação da prévia
 Playwright (Edge), 1440 e 360 px: sem rolagem horizontal do documento, um `h1` por tela, sem imagem quebrada nem erro de console; retomada da aula persiste ao recarregar; "Concluir aula" com aviso; banner com setas, indicadores e pausa; `prefers-reduced-motion` desliga a rotação e as animações. Login e rotas (`e2e/01`) continuam passando. Não verificado: leitor de tela e contraste medido ponto a ponto.
 
-## Estudo de aberturas imersivas (aguarda escolha)
+## Landing imersiva (escolha de 07/12)
 
-Rota `/previa/academy/abertura?v=mergulho|estante|marca`. Cada abertura entra acima da landing aprovada, que continua igual em `/previa/academy`. Código em `src/previa-academy/abertura/`, sem bibliotecas nem mídia externa (fotos e logotipo já usados pela HP).
+`/previa/academy` abre com **Marca viva** (monograma em partículas), segue com o **Mergulho** (a rolagem entra no ambiente do aluno), mostra o destaque aprovado e troca as prateleiras de formações pela **Estante** em arco, com filtro Todas/Clínica/Gestão.
 
-- **Mergulho**: a rolagem entra na tela de um aparelho (telefone no celular) até o ambiente do aluno ocupar a janela.
-- **Estante**: capas em arco, com arraste, inércia, pausa e teclado.
-- **Marca viva**: monograma do logotipo oficial em partículas, que viram CLÍNICA ou GESTÃO.
+- "Pular a abertura" leva ao destaque. Com movimento reduzido, nada gira nem exige rolagem extra.
+- `/previa/academy?sem=1` (parceiro sem contratação) não mostra a abertura: vai ao aviso e às ofertas.
+- A versão anterior continua em `/previa/academy/anterior` para comparação.
 
-Estruturas de partida: designs gratuitos Laptop Portfolio, Reelmark e AXON (motionsites.ai), refeitos com a identidade e os textos da HP.
+Estruturas de partida: designs gratuitos AXON, Laptop Portfolio e Reelmark (motionsites.ai), refeitos com a identidade, os textos e as fotos da HP, sem bibliotecas nem mídia externa.
