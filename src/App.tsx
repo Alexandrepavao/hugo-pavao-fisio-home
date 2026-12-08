@@ -71,6 +71,7 @@ const PfGoals = lazy(() => import("./pages/admin/finance/personal/PfGoals"));
 const PfImport = lazy(() => import("./pages/admin/finance/personal/PfImport"));
 const PfSettings = lazy(() => import("./pages/admin/finance/personal/PfSettings"));
 const AcademyAdmin = lazy(() => import("./pages/admin/AcademyAdmin"));
+const AcademyRevisao = lazy(() => import("./pages/admin/AcademyRevisao"));
 const Care = lazy(() => import("./pages/admin/Care"));
 const Partners = lazy(() => import("./pages/admin/Partners"));
 const Research = lazy(() => import("./pages/admin/Research"));
@@ -256,6 +257,7 @@ const App = () => (
                   <Route path="config" element={<FinanceSettings />} />
                 </Route>
                 <Route path="academy" element={g(R.academy, <AcademyAdmin />)} />
+                <Route path="academy/revisao" element={g(["manager", "ops_admin"], <AcademyRevisao />)} />
                 <Route path="acompanhamento" element={g(R.care, <Care />)} />
                 <Route path="parceiros" element={g(R.partners, <Partners />)} />
                 <Route path="oportunidades" element={g(["manager", "ops_admin", "finance"], <OportunidadesAdmin />)} />
