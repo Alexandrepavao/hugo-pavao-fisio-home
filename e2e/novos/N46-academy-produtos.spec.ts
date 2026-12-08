@@ -76,7 +76,7 @@ test.describe.serial("Academy: página pública e acesso por produto", () => {
     await page.goto("/academy?utm_source=teste&utm_campaign=n46");
     const f = page.locator("#interesse form");
     await f.getByLabel("Nome").fill(interessado); await f.getByLabel("E-mail").fill(`interessada.n46.${runId}@hp-test.dev`); await f.getByLabel("Telefone").fill(`(31) 9${String(Date.now()).slice(-8)}`);
-    await f.getByLabel("Interesse").selectOption("gestao"); await f.getByRole("checkbox").check();
+    await f.getByRole("combobox", { name: "Interesse" }).click(); await page.getByRole("option", { name: /Academy Gestão/ }).click(); await f.getByRole("checkbox").check();
     await f.getByRole("button", { name: "Enviar meus dados" }).click();
     await expect(page.getByText("Pedido recebido")).toBeVisible({ timeout: 30_000 });
     const r = await sql<{ kind: string; campaign: string; acessos: number }>(`select pl.kind, o.campaign, (select count(*)::int from public.academy_access a where a.person_id = i.person_id) acessos

@@ -1,17 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Briefcase, Check, ChevronDown, Lock, LogIn, Menu, Send, Stethoscope, X } from "lucide-react";
+import { ArrowUpRight, Briefcase, Check, ChevronDown, Lock, LogIn, Menu, Stethoscope, X } from "lucide-react";
 import hugo from "@/assets/ebook-capa-hp.jpg";
-import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/auth/AuthProvider";
 import { CookiePreferencias } from "@/components/CookieNotice";
-import { errText } from "@/lib/ui";
 import { Marca, useRolou } from "./parts";
 import { AREA_LABEL, TEMAS, usePortal, useVitrine, visualDe, type Visual, type Vitrine } from "./data";
 import Estante, { type ItemEstante } from "./abertura/Estante";
 import MarcaViva from "./abertura/MarcaViva";
 import Mergulho, { type Cena } from "./abertura/Mergulho";
+import Interesse from "./Interesse";
 import "./academy.css";
 import "./abertura/abertura.css";
 
@@ -26,63 +25,6 @@ const FAQ: [string, string][] = [
   ["Por quanto tempo tenho acesso?", "O prazo é o definido na oferta contratada. Não há acesso vitalício presumido."],
   ["Como funciona o cancelamento?", "Conforme a oferta. Cancelar a renovação mantém o período já pago."],
 ];
-const CONSENTIMENTO = "academy-v2";
-
-const OPCOES = {
-  interesse: [["clinica", "Academy Clínica"], ["gestao", "Academy Gestão"], ["ambas", "As duas"]],
-  situacao: [["autonomo", "Fisioterapeuta autônomo"], ["contratado", "Contratado"], ["dono_clinica", "Dono de clínica"], ["estudante", "Estudante"]],
-  relacao: [["nao_parceiro", "Ainda não sou parceiro"], ["parceiro", "Já sou parceiro"], ["ex_parceiro", "Já fui parceiro"]],
-  clinica: [["pretendo", "Pretendo abrir"], ["planejando", "Estou planejando"], ["tenho", "Já tenho clínica"], ["nao_se_aplica", "Não se aplica"]],
-};
-const Escolha = ({ nome, rotulo, opcoes }: { nome: string; rotulo: string; opcoes: string[][] }) => (
-  <label>{rotulo}<select name={nome}>{opcoes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-);
-
-/** Formulário de captação: cartão claro e centralizado, para não se confundir com o texto da página. */
-const Interesse = () => {
-  const [estado, setEstado] = useState<"form" | "enviando" | "ok">("form"); const [erro, setErro] = useState("");
-  const enviar = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); const f = new FormData(e.currentTarget); const v = (k: string) => String(f.get(k) ?? "");
-    const utm = Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([k]) => k.startsWith("utm_")).map(([k, x]) => [k, x.slice(0, 120)]));
-    setEstado("enviando"); setErro("");
-    const { error } = await supabase.rpc("academy_interest", {
-      p_name: v("nome"), p_email: v("email"), p_phone: v("telefone"), p_interest: v("interesse"), p_professional: v("situacao"), p_relation: v("relacao"), p_clinic: v("clinica"),
-      p_consent_version: CONSENTIMENTO, p_origin_path: window.location.pathname, p_referrer: document.referrer || null, p_utm: utm, p_honeypot: v("site"),
-    });
-    if (error) { setErro(errText(error)); setEstado("form"); } else setEstado("ok");
-  };
-  const topo = (<div className="acx-form-topo">
-    <span aria-hidden><Send size={22} /></span>
-    <p className="acx-eyebrow">Formulário de interesse</p>
-    <h2>Quero fazer parte da Academy</h2>
-    <p>Preencha seus dados e a equipe da HP Group entra em contato.</p>
-  </div>);
-  if (estado === "ok") return <div className="acx-form is-ok">{topo}<div className="acx-form-corpo" role="status"><Check size={30} aria-hidden /><h3>Pedido recebido</h3><p>A HP Group vai entrar em contato. Este pedido não cria matrícula nem aprova o vínculo de parceiro.</p></div></div>;
-  return (
-    <form className="acx-form" onSubmit={enviar} aria-label="Formulário de interesse na Academy">
-      {topo}
-      <div className="acx-form-corpo">
-        <fieldset><legend>Seus dados</legend><div className="acx-form-grid">
-          <label className="is-larga">Nome completo<input required minLength={2} maxLength={160} name="nome" autoComplete="name" placeholder="Como podemos chamar você" /></label>
-          <label>E-mail<input required type="email" maxLength={200} name="email" autoComplete="email" placeholder="voce@exemplo.com" /></label>
-          <label>Telefone (WhatsApp)<input required name="telefone" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="(11) 90000-0000" /></label>
-        </div></fieldset>
-        <fieldset><legend>Seu perfil</legend><div className="acx-form-grid">
-          <Escolha nome="interesse" rotulo="Interesse" opcoes={OPCOES.interesse} />
-          <Escolha nome="situacao" rotulo="Situação profissional" opcoes={OPCOES.situacao} />
-          <Escolha nome="relacao" rotulo="Relação com a HP" opcoes={OPCOES.relacao} />
-          <Escolha nome="clinica" rotulo="Sua clínica (para Gestão)" opcoes={OPCOES.clinica} />
-        </div></fieldset>
-        <input type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden className="acx-isca" />
-        <label className="acx-consent"><input type="checkbox" required /><span>Autorizo a HP Group a entrar em contato sobre a Academy e li a <a href="/academy/privacidade" target="_blank" rel="noopener">Política de Privacidade</a> e os <a href="/academy/termos" target="_blank" rel="noopener">Termos de Uso</a>. Não informe dados de pacientes.</span></label>
-        {erro && <p role="alert" className="acx-erro">{erro}</p>}
-        <button className="acx-enviar" type="submit" disabled={estado === "enviando"}>{estado === "enviando" ? "Enviando…" : "Enviar meus dados"}<ArrowRight size={18} aria-hidden /></button>
-        <p className="acx-form-pe"><Lock size={13} aria-hidden />Enviar não gera cobrança nem matrícula.</p>
-      </div>
-    </form>
-  );
-};
-
 /** O mergulho e a estante mostram cursos publicados e marcados para a página; sem eles, mostram a proposta (os produtos e os temas), nunca cursos inventados. */
 const cenasDe = (cursos: Vitrine[]): Cena[] => cursos.length
   ? cursos.slice(0, 3).map((c) => ({ v: visualDe(c), eyebrow: AREA_LABEL[c.area], titulo: c.title, chamada: c.tagline ?? "", fichaTitulo: "Nesta formação",
