@@ -1,18 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
   <head>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-CCSTPKF8GP"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      // send_page_view desligado: o pageview automático captura a URL inteira (inclusive querystring),
-      // o que vazaria token_hash de links de confirmação de autenticação para o Analytics. O pageview
-      // é disparado manualmente pelo app (src/main.tsx), só com origem+caminho, nunca com querystring.
-      gtag('config', 'G-CCSTPKF8GP', { send_page_view: false });
-    </script>
-
+    <!-- Google Analytics: só é carregado depois que a pessoa aceita os cookies (src/lib/consent.ts). -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.png" type="image/png" />

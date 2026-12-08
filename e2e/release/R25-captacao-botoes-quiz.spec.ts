@@ -58,7 +58,7 @@ test.describe.serial("@release Captação: botões do site → quiz (nome comple
     await p.goto("/seja-parceiro?from=%2Ftrabalhe-conosco"); await expect(p.getByText(/Etapa 1 de 12/)).toBeVisible();
     await p.waitForTimeout(500); await p.screenshot({ path: "docs/screenshots/quiz/parceria-1-contato-desktop.png" });
     await contact(p, `Fisio Clínica E2E ${runId}`, email);
-    await p.getByLabel("Cidade").fill("Campinas"); await p.getByLabel("UF").selectOption("SP"); await next(p);
+    await p.getByLabel("Cidade", { exact: true }).fill("Campinas"); await p.getByLabel("UF").selectOption("SP"); await next(p);
     await p.getByRole("radio", { name: "Fisioterapeuta em atuação" }).click(); await next(p);
     await p.getByRole("radio", { name: "Ativo" }).click(); await next(p);
     // registro ativo: pergunta o CREFITO (obrigatório: em branco ou sem número não avança)
@@ -114,7 +114,7 @@ test.describe.serial("@release Captação: botões do site → quiz (nome comple
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: "America/Sao_Paulo", locale: "pt-BR" }); const p = await ctx.newPage(); const errors = collectErrors(p);
     await ctx.route(/wa\.me|api\.whatsapp\.com/, (r) => r.abort());
     await p.goto("/seja-parceiro"); await contact(p, `Fisio Sem Programa E2E ${runId}`, `fisio.sem.${runId.toLowerCase()}@example.com`);
-    await p.getByLabel("Cidade").fill("Santos"); await p.getByLabel("UF").selectOption("SP"); await next(p);
+    await p.getByLabel("Cidade", { exact: true }).fill("Santos"); await p.getByLabel("UF").selectOption("SP"); await next(p);
     await p.getByRole("radio", { name: "Estudante" }).click(); await next(p); await p.getByRole("radio", { name: "Ainda não possuo" }).click(); await next(p);
     await p.getByRole("radio", { name: "Geriátrica" }).click(); await next(p); await p.getByRole("radio", { name: "Ainda não atendo" }).click(); await next(p);
     await expect(p.getByText("O que você busca na parceria")).toBeVisible(); await p.getByRole("checkbox").nth(0).click(); await next(p);
@@ -139,7 +139,7 @@ test.describe.serial("@release Captação: botões do site → quiz (nome comple
     await p.goto("/avaliacao?from=%2F"); await expect(p.getByText(/Etapa 1 de 9/)).toBeVisible(); expect(await noOverflow(p), "contato sem rolagem lateral").toBe(true);
     await p.waitForTimeout(500); await p.screenshot({ path: "docs/screenshots/quiz/paciente-1-contato-celular.png" });
     await contact(p, `Paciente Quiz E2E ${runId}`, `paciente.quiz.${runId.toLowerCase()}@example.com`);
-    await p.getByLabel("Cidade").fill("São Paulo"); await p.getByLabel("UF").selectOption("SP"); await p.getByLabel("Bairro").fill("Pinheiros"); await p.getByLabel("Zona de São Paulo").selectOption("oeste"); await next(p);
+    await p.getByLabel("Cidade", { exact: true }).fill("São Paulo"); await p.getByLabel("UF").selectOption("SP"); await p.getByLabel("Bairro").fill("Pinheiros"); await p.getByLabel("Zona de São Paulo").selectOption("oeste"); await next(p);
     await p.getByRole("button", { name: "Concordo, continuar" }).click();
     await expect(p.getByRole("progressbar")).toHaveAttribute("aria-valuenow", /\d+/);
     await p.getByRole("radio", { name: "7", exact: true }).click(); expect(await noOverflow(p), "escala sem rolagem lateral").toBe(true);

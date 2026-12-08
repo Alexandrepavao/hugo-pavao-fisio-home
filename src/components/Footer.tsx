@@ -4,6 +4,7 @@ import Logo from "./Logo";
 import Divider from "./Divider";
 import QuizCta from "./QuizCta";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL, WHATSAPP_PACIENTES_DISPLAY, WHATSAPP_PROFISSIONAIS_DISPLAY } from "@/lib/contact";
+import { CookiePreferencias } from "@/components/CookieNotice";
 import { buildJourneyHref, type Journey } from "@/lib/quiz";
 import { utmFromLocation } from "@/features/pages/PageRenderer";
 
@@ -100,6 +101,7 @@ const Footer = ({ highlightJourney = "atendimento", showCta = true }: { highligh
     <div className="border-t border-border">
       <div className="container-hp px-6 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-navy-400">
         <p>© {new Date().getFullYear()} HP Fisioterapia · Todos os direitos reservados</p>
+        <p className="flex flex-wrap justify-center gap-x-4 gap-y-1"><Link to="/privacidade" className="hover:text-navy-900">Política de Privacidade</Link><CookiePreferencias className="hover:text-navy-900" /></p>
         <p className="uppercase tracking-[0.2em] text-[11px]">
           Movimento · Funcionalidade · Qualidade de vida
         </p>

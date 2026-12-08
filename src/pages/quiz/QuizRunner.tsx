@@ -264,7 +264,7 @@ const QuizRunner = ({ journey, title, intro, pageSlug }: Props) => {
                           <input id="q-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="hp-input" placeholder="(11) 99999-9999" autoComplete="tel" required /></div>
                         <label className="flex items-start gap-3 text-[13px] text-navy-400 pt-1 cursor-pointer">
                           <input type="checkbox" checked={contactOk} onChange={(e) => setContactOk(e.target.checked)} className="mt-0.5 accent-accent" required />
-                          <span>{CONTACT_CONSENT_TEXT}</span>
+                          <span>{CONTACT_CONSENT_TEXT} <a href="/privacidade" target="_blank" rel="noopener" className="underline text-navy-700">Política de Privacidade</a></span>
                         </label>
                       </div>
                       {error && <p role="alert" className="text-sm text-red-600 mt-4">{error}</p>}
