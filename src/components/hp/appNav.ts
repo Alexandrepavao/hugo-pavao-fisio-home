@@ -110,7 +110,8 @@ export const OPERACAO_NAV: FrameNavSection[] = [
 
 export const ACADEMY_NAV: FrameNavSection[] = [
   { label: "Administração", items: [
-    { to: "/admin/academy", label: "Cursos e alunos", icon: GraduationCap, keywords: "cursos módulos aulas turmas matrículas comunidade progresso" },
+    { to: "/admin/academy", label: "Cursos e alunos", icon: GraduationCap, end: true, keywords: "cursos módulos aulas turmas matrículas comunidade progresso" },
+    { to: "/admin/academy/revisao", label: "Revisão de conteúdo", icon: ClipboardCheck, roles: ADMINS, keywords: "revisão conteúdo aulas roteiro slides sugestões gravação care gestão formações" },
   ] },
 ];
 
