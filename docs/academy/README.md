@@ -4,6 +4,7 @@
 | Tela | Rota | Quem entra |
 |---|---|---|
 | Página da Academy | `/academy` | público |
+| Privacidade e termos | `/academy/privacidade`, `/academy/termos` | público |
 | Aviso para conta sem contratação | `/academy?sem=1` | quem volta de `/aluno` sem produto |
 | Início, formações, materiais | `/aluno`, `/aluno/formacoes`, `/aluno/materiais` | conta com acesso |
 | Formação e sala de aula | `/aluno/formacao/:slug`, `/aluno/aula/:slug/:aula` | conta com acesso ao curso |
@@ -30,8 +31,11 @@ Links antigos `/academy/:slug` levam a `/aluno/formacao/:slug`. `/academy/oportu
 4. Revisar e publicar as etapas de Minha clínica (entram como rascunho).
 5. Decidir regras de parceiro, cancelamento, reembolso e inadimplência.
 
+## Cookies
+O Google Analytics só é carregado depois do "Aceitar" (`src/lib/consent.ts`, aviso em `src/components/CookieNotice.tsx`). A resposta fica em `localStorage.hp_consent_tracking` (`1`/`0`) e o rodapé tem "Preferências de cookies". Os testes entram com `0` (ver `playwright.config.ts`).
+
 ## Ainda não existe
-- Página de privacidade e de termos (o formulário pede só a autorização de contato).
+- Razão social, CNPJ e e-mail de privacidade nas políticas (`/privacidade`, `/academy/privacidade`, `/academy/termos`; textos em `src/academy/Legal.tsx`, ainda sem revisão jurídica). O contato publicado é WhatsApp e Instagram.
 - Cobrança mensal automática (cada pagamento registrado estende o acesso).
 - Menu "Ferramentas" (não há ferramentas cadastradas).
 - HP Oportunidades continua olhando apenas a matrícula por curso, não o produto.

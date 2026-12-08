@@ -112,9 +112,9 @@ test.describe.serial("@release Captação de leads: mapa por estado e dados do f
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR" }); const p = await ctx.newPage();
     await p.goto("/avaliacao"); await p.getByLabel("Nome completo").fill(`Teste Local R31 ${runId}`); await p.getByLabel("E-mail", { exact: true }).fill(`teste.local.r31.${tag}@example.com`);
     await p.getByLabel("WhatsApp com DDD").fill(phone()); await p.getByRole("checkbox").click(); await p.getByRole("button", { name: "Continuar" }).click();
-    await expect(p.getByLabel("Cidade")).toBeVisible({ timeout: 20_000 });
+    await expect(p.getByLabel("Cidade", { exact: true })).toBeVisible({ timeout: 20_000 });
     await p.getByRole("button", { name: "Continuar" }).click();
-    await expect(p.getByLabel("Cidade")).toBeVisible();                                              // continua na mesma etapa: não avançou sem cidade/UF
+    await expect(p.getByLabel("Cidade", { exact: true })).toBeVisible();                                              // continua na mesma etapa: não avançou sem cidade/UF
     await ctx.close();
   });
 });

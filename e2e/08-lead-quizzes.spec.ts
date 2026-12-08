@@ -23,7 +23,7 @@ test.describe("quizzes de captação", () => {
     await p.getByRole("button", { name: "Continuar" }).click();
 
     await expect(p.getByText("Em qual cidade e estado")).toBeVisible();
-    await p.getByLabel("Cidade").fill("São Paulo");
+    await p.getByLabel("Cidade", { exact: true }).fill("São Paulo");
     await p.getByLabel("UF").selectOption("SP");
     await p.getByLabel("Bairro").fill("Pinheiros"); await p.getByLabel("Zona de São Paulo").selectOption("oeste");
     await p.getByRole("button", { name: "Continuar" }).click();
@@ -93,7 +93,7 @@ test.describe("quizzes de captação", () => {
     await p.getByRole("checkbox").click();
     await p.getByRole("button", { name: "Continuar" }).click();
 
-    await p.getByLabel("Cidade").fill("Campinas");
+    await p.getByLabel("Cidade", { exact: true }).fill("Campinas");
     await p.getByLabel("UF").selectOption("SP");
     await p.getByRole("button", { name: "Continuar" }).click();
 

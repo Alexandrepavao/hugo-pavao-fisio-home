@@ -102,6 +102,8 @@ const PhysioAgenda = lazy(() => import("./fisio/Agenda"));
 const PhysioSettings = lazy(() => import("./fisio/Settings"));
 const Partner = lazy(() => import("./pages/portal/Partner"));
 const AcademyLanding = lazy(() => import("./academy/Landing"));
+const AcademyLegal = lazy(() => import("./academy/Legal"));
+import CookieNotice from "@/components/CookieNotice";
 const AcademyAluno = lazy(() => import("./academy/Aluno"));
 const Oportunidades = lazy(() => import("./features/oportunidades/Oportunidades"));
 const OportunidadesAdmin = lazy(() => import("./pages/admin/oportunidades/OportunidadesAdmin"));
@@ -170,6 +172,7 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <ViewAsBanner />
+          <CookieNotice />
           <AskProvider>
           <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-navy-400" role="status">Carregando…</div>}>
             <Routes>
@@ -281,8 +284,11 @@ const App = () => (
               </Route>
               <Route path="/boas-vindas" element={g(R.portal, <Welcome />)} />
               {/* HP Group Academy: página pública; o aplicativo do aluno fica em /aluno */}
+              <Route path="/privacidade" element={<AcademyLegal doc="site" />} />
               <Route path="/academy" element={<AcademyLanding />} />
               <Route path="/academy/oportunidades" element={g(R.portal, <Oportunidades />)} />
+              <Route path="/academy/privacidade" element={<AcademyLegal doc="privacidade" />} />
+              <Route path="/academy/termos" element={<AcademyLegal doc="termos" />} />
               <Route path="/academy/:slug" element={<CursoAntigo />} />
               <Route path="/aluno/*" element={g(R.portal, <AcademyAluno />)} />
               {/* Portal do paciente (celular: barra inferior; computador: barra lateral). A autorização real é do banco. */}

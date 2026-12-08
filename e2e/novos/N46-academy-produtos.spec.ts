@@ -60,12 +60,24 @@ test.describe.serial("Academy: página pública e acesso por produto", () => {
     await page.goto("/aluno"); await expect(page).toHaveURL(/\/login/);
   });
 
+  test("privacidade e termos abrem sem login, com um título, e o formulário leva até eles", async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto("/academy");
+    await expect(page.locator("#interesse").getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute("href", "/academy/privacidade");
+    for (const [url, titulo] of [["/academy/privacidade", "Política de Privacidade"], ["/academy/termos", "Termos de Uso"]]) {
+      await page.setViewportSize({ width: 360, height: 740 }); await page.goto(url);
+      await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible({ timeout: 30_000 });
+      await expect(page).toHaveURL(new RegExp(`${url}$`)); await semRolagemLateral(page);
+    }
+    expect(errors, errors.join("\n")).toEqual([]);
+  });
+
   test("formulário de interesse cria oportunidade no CRM e não concede acesso", async ({ page }) => {
     await page.goto("/academy?utm_source=teste&utm_campaign=n46");
     const f = page.locator("#interesse form");
     await f.getByLabel("Nome").fill(interessado); await f.getByLabel("E-mail").fill(`interessada.n46.${runId}@hp-test.dev`); await f.getByLabel("Telefone").fill(`(31) 9${String(Date.now()).slice(-8)}`);
     await f.getByLabel("Interesse").selectOption("gestao"); await f.getByRole("checkbox").check();
-    await f.getByRole("button", { name: "Solicitar informações" }).click();
+    await f.getByRole("button", { name: "Enviar meus dados" }).click();
     await expect(page.getByText("Pedido recebido")).toBeVisible({ timeout: 30_000 });
     const r = await sql<{ kind: string; campaign: string; acessos: number }>(`select pl.kind, o.campaign, (select count(*)::int from public.academy_access a where a.person_id = i.person_id) acessos
       from public.academy_interests i join public.opportunities o on o.id = i.opportunity_id join public.pipelines pl on pl.id = o.pipeline_id where i.full_name = '${interessado}'`);
@@ -123,7 +135,9 @@ test.describe.serial("Academy: página pública e acesso por produto", () => {
     await uiLogin(pg, email, pass); await pg.goto("/aluno/minha-clinica");
     await expect(pg.getByRole("heading", { name: "Minha clínica" })).toBeVisible({ timeout: 30_000 });
     const marca = pg.getByRole("checkbox", { name: `Tarefa ${runId}` });
-    // a primeira etapa com tarefa pendente abre sozinha; depois de concluída, é preciso abrir pelo cabeçalho
+    // só a primeira etapa pendente abre sozinha (pode haver outras no Dev): abre a desta rodada pelo cabeçalho
+    const antes = pg.getByRole("button", { name: new RegExp(`${etapa}.*0/1`) }); await expect(antes).toBeVisible({ timeout: 20_000 });
+    if ((await antes.getAttribute("aria-expanded")) !== "true") await antes.click();
     await marca.check(); await expect(marca).toBeChecked();
     await expect.poll(() => sql<{ n: number }>(`select count(*)::int n from public.academy_clinic_done where person_id = '${S.person}'`).then((r) => r[0].n), { timeout: 20_000 }).toBe(1);
     await pg.reload();

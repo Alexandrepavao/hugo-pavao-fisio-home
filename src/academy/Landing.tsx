@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Briefcase, Check, ChevronDown, Lock, LogIn, Menu, Stethoscope, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Briefcase, Check, ChevronDown, Lock, LogIn, Menu, Send, Stethoscope, X } from "lucide-react";
 import hugo from "@/assets/ebook-capa-hp.jpg";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/auth/AuthProvider";
+import { CookiePreferencias } from "@/components/CookieNotice";
 import { errText } from "@/lib/ui";
 import { Marca, useRolou } from "./parts";
 import { AREA_LABEL, TEMAS, usePortal, useVitrine, visualDe, type Visual, type Vitrine } from "./data";
@@ -25,7 +26,7 @@ const FAQ: [string, string][] = [
   ["Por quanto tempo tenho acesso?", "O prazo é o definido na oferta contratada. Não há acesso vitalício presumido."],
   ["Como funciona o cancelamento?", "Conforme a oferta. Cancelar a renovação mantém o período já pago."],
 ];
-const CONSENTIMENTO = "academy-v1";
+const CONSENTIMENTO = "academy-v2";
 
 const OPCOES = {
   interesse: [["clinica", "Academy Clínica"], ["gestao", "Academy Gestão"], ["ambas", "As duas"]],
@@ -37,6 +38,7 @@ const Escolha = ({ nome, rotulo, opcoes }: { nome: string; rotulo: string; opcoe
   <label>{rotulo}<select name={nome}>{opcoes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
 );
 
+/** Formulário de captação: cartão claro e centralizado, para não se confundir com o texto da página. */
 const Interesse = () => {
   const [estado, setEstado] = useState<"form" | "enviando" | "ok">("form"); const [erro, setErro] = useState("");
   const enviar = async (e: FormEvent<HTMLFormElement>) => {
@@ -49,23 +51,34 @@ const Interesse = () => {
     });
     if (error) { setErro(errText(error)); setEstado("form"); } else setEstado("ok");
   };
-  if (estado === "ok") return <div className="acx-form is-ok" role="status"><Check size={22} aria-hidden /><h3>Pedido recebido</h3><p>A HP Group vai entrar em contato. Este pedido não cria matrícula nem aprova o vínculo de parceiro.</p></div>;
+  const topo = (<div className="acx-form-topo">
+    <span aria-hidden><Send size={22} /></span>
+    <p className="acx-eyebrow">Formulário de interesse</p>
+    <h2>Quero fazer parte da Academy</h2>
+    <p>Preencha seus dados e a equipe da HP Group entra em contato.</p>
+  </div>);
+  if (estado === "ok") return <div className="acx-form is-ok">{topo}<div className="acx-form-corpo" role="status"><Check size={30} aria-hidden /><h3>Pedido recebido</h3><p>A HP Group vai entrar em contato. Este pedido não cria matrícula nem aprova o vínculo de parceiro.</p></div></div>;
   return (
-    <form className="acx-form" onSubmit={enviar}>
-      <h3>Solicitar informações</h3>
-      <div className="acx-form-grid">
-        <label>Nome<input required minLength={2} maxLength={160} name="nome" autoComplete="name" /></label>
-        <label>E-mail<input required type="email" maxLength={200} name="email" autoComplete="email" /></label>
-        <label>Telefone<input required name="telefone" inputMode="tel" autoComplete="tel" maxLength={30} /></label>
-        <Escolha nome="interesse" rotulo="Interesse" opcoes={OPCOES.interesse} />
-        <Escolha nome="situacao" rotulo="Situação profissional" opcoes={OPCOES.situacao} />
-        <Escolha nome="relacao" rotulo="Relação com a HP" opcoes={OPCOES.relacao} />
-        <Escolha nome="clinica" rotulo="Sua clínica (para Gestão)" opcoes={OPCOES.clinica} />
+    <form className="acx-form" onSubmit={enviar} aria-label="Formulário de interesse na Academy">
+      {topo}
+      <div className="acx-form-corpo">
+        <fieldset><legend>Seus dados</legend><div className="acx-form-grid">
+          <label className="is-larga">Nome completo<input required minLength={2} maxLength={160} name="nome" autoComplete="name" placeholder="Como podemos chamar você" /></label>
+          <label>E-mail<input required type="email" maxLength={200} name="email" autoComplete="email" placeholder="voce@exemplo.com" /></label>
+          <label>Telefone (WhatsApp)<input required name="telefone" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="(11) 90000-0000" /></label>
+        </div></fieldset>
+        <fieldset><legend>Seu perfil</legend><div className="acx-form-grid">
+          <Escolha nome="interesse" rotulo="Interesse" opcoes={OPCOES.interesse} />
+          <Escolha nome="situacao" rotulo="Situação profissional" opcoes={OPCOES.situacao} />
+          <Escolha nome="relacao" rotulo="Relação com a HP" opcoes={OPCOES.relacao} />
+          <Escolha nome="clinica" rotulo="Sua clínica (para Gestão)" opcoes={OPCOES.clinica} />
+        </div></fieldset>
+        <input type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden className="acx-isca" />
+        <label className="acx-consent"><input type="checkbox" required /><span>Autorizo a HP Group a entrar em contato sobre a Academy e li a <a href="/academy/privacidade" target="_blank" rel="noopener">Política de Privacidade</a> e os <a href="/academy/termos" target="_blank" rel="noopener">Termos de Uso</a>. Não informe dados de pacientes.</span></label>
+        {erro && <p role="alert" className="acx-erro">{erro}</p>}
+        <button className="acx-enviar" type="submit" disabled={estado === "enviando"}>{estado === "enviando" ? "Enviando…" : "Enviar meus dados"}<ArrowRight size={18} aria-hidden /></button>
+        <p className="acx-form-pe"><Lock size={13} aria-hidden />Enviar não gera cobrança nem matrícula.</p>
       </div>
-      <input type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden className="acx-isca" />
-      <label className="acx-consent"><input type="checkbox" required />Autorizo a HP Group a entrar em contato sobre a Academy. Não informe dados de pacientes.</label>
-      {erro && <p role="alert" className="acx-erro">{erro}</p>}
-      <button className="acx-btn is-primary" type="submit" disabled={estado === "enviando"}>{estado === "enviando" ? "Enviando…" : "Solicitar informações"}<ArrowRight size={16} aria-hidden /></button>
     </form>
   );
 };
@@ -139,15 +152,16 @@ export default function Landing() {
           <div className="acx-planos">
             {[["Academy Clínica", "Cursos clínicos e as ferramentas profissionais listadas na oferta."], ["Academy Gestão", "Formação em gestão pelo prazo de acesso definido na oferta."], ["Acompanhamento de Gestão", "Opcional. Atividades e orientações conforme a oferta."]].map(([n, d]) => <article key={n}><h3>{n}</h3><p>{d}</p><p className="acx-preco">Consulte as condições</p><a href="#interesse" className="acx-btn">Solicitar informações</a></article>)}
           </div>
-          <div id="interesse"><Interesse /></div>
         </motion.section>
+
+        <section className="acx-captacao" id="interesse"><Interesse /></section>
 
         <motion.section className="acx-lp-sec is-faq" id="faq" {...sobe}>
           <h2>Perguntas frequentes</h2>
           {FAQ.map(([q, r], i) => <div key={q} className="acx-mod" data-open={faq === i}><button type="button" onClick={() => setFaq(faq === i ? -1 : i)} aria-expanded={faq === i}><span><b>{q}</b></span><ChevronDown size={18} aria-hidden /></button>{faq === i && <p>{r}</p>}</div>)}
         </motion.section>
       </main>
-      <footer className="acx-foot"><Marca /><p>Contato oficial pelos canais do site HP Group.</p><nav>{user && <Link to={portal}>Voltar ao Portal HP</Link>}<Link to="/">Site principal</Link><Link to="/aluno">Entrar na Academy</Link></nav></footer>
+      <footer className="acx-foot"><Marca /><p>Contato oficial pelos canais do site HP Group.</p><nav>{user && <Link to={portal}>Voltar ao Portal HP</Link>}<Link to="/">Site principal</Link><Link to="/aluno">Entrar na Academy</Link><Link to="/academy/privacidade">Política de Privacidade</Link><Link to="/academy/termos">Termos de Uso</Link><CookiePreferencias /></nav></footer>
     </div>
   );
 }
