@@ -2,7 +2,7 @@
 
 Redesign na branch `feat/redesign-marcas`. **Só Dev**: sem merge, sem produção, sem campanha ligada e sem mudança de DNS.
 
-**Preview:** <https://redesign-marcas--hp-group-hub.netlify.app> (login da equipe Netlify; banco Dev). Landing: `/go/heart` ou `/eventos/heart`.
+**Preview:** <https://redesign-marcas--hp-group-hub.netlify.app> (login da equipe Netlify; banco Dev). Landing da campanha: `/go/heart`.
 
 ## Marcas e rotas
 
@@ -18,7 +18,8 @@ Outras rotas:
 | Endereço | O que é |
 |---|---|
 | `/eventos/:slug` | Landing de evento (identidade Performance, formulário logo após a abertura). `/performance/eventos/:slug` redireciona |
-| `/go/:código` | Endereço permanente impresso em QR; redireciona (302) para o destino definido no Hub |
+| `/go/heart` | **A própria landing da campanha HEART** (endereço impresso no banner), sem redirecionamento. `/eventos/heart` leva para cá |
+| `/go/:código` | Demais endereços de QR; redirecionam (302) para o destino definido no Hub |
 | `/performance/tennis/partnership` | Redireciona (302) para a apresentação publicada em `partners.hpfisioterapia.com.br` (que continua intacta) |
 | `/avaliacao`, `/seja-parceiro`, `/trabalhe-conosco`, `/paciente`, `/fisio`, `/aluno`, `/admin/*` | Sem mudança |
 | `/#especialidades`, `/#como-funciona`, `/#cobertura`, `/#faq`, `/#sobre` | Redirecionam para `/care` |
@@ -32,19 +33,26 @@ Com `VITE_BRAND_HOSTS=on` os links e o `canonical` passam a usar os subdomínios
 2. Variável `VITE_BRAND_HOSTS=on` no ambiente de produção.
 3. Redirecionamentos 301 no `netlify.toml` (só depois do DNS), para não haver duas versões indexáveis:
    `https://hpfisioterapia.com.br/care` → `https://care.hpfisioterapia.com.br/` (idem `performance` e `academy`).
-4. Trocar o destino de `/go/heart` no Hub para `https://performance.hpfisioterapia.com.br/eventos/heart`.
-5. A sessão de login não passa de um subdomínio para outro: as áreas com login continuam no domínio principal.
+4. A sessão de login não passa de um subdomínio para outro: as áreas com login continuam no domínio principal.
 
-## QR `/go/heart`
+## Campanha HEART em `/go/heart`
 
-Endereço impresso: `https://hpfisioterapia.com.br/go/heart`. Destino inicial: `/eventos/heart` com `utm_source=heart`, `utm_medium=qr`,
-`utm_campaign=heart_evento`, `utm_content=qr_principal` e `p=qr-principal`. A edição do evento ainda precisa ser confirmada.
+O QR do banner aponta para `https://hpfisioterapia.com.br/go/heart`. Esse endereço **é a página** (`src/site/HeartPage.tsx`): a função de borda
+o exclui (`netlify/edge-functions/go.ts`) e o banco não deixa criar um redirecionamento com o código `heart`.
 
-- Só gestor ou administrativo troca o destino (Hub → Pages → Eventos e site → evento → *Links e QR*). Destinos fora de `hpfisioterapia.com.br` são recusados.
-- A contagem de acessos é um total por dia, sem dado pessoal. Acessos ≠ visitantes ≠ leads.
-- Se o banco não responder, a função de borda usa o destino de reserva (`netlify/edge-functions/go.ts`).
+- **Origem:** sem UTM na visita → `utm_source=evento`, `utm_medium=qr`, `utm_campaign=heart_saude_em_movimento`, `utm_content=qr_principal`, ponto
+  `qr-principal`. Com UTM, o que veio na URL é preservado.
+- **CRM:** etiquetas `origem:evento`, `evento:heart`, `interesse:care|performance|academy|group` e `canal:qr-banner` (só quando o envio vem do ponto do
+  banner); uma oportunidade na frente escolhida; histórico com o evento e a condição informada, marcada como **não aplicada**. Ninguém vira paciente,
+  aluno ou parceiro.
+- **Condição:** `10 sessões` e `R$ 100 de desconto`, editáveis no Hub (Pages → Eventos e site → HEART → *Página*), junto com o produto do catálogo,
+  as condições completas, textos e destinos das três frentes. Sem desconto preenchido, nada de oferta aparece. **Falta definir:** produto, preço
+  final, prazo, forma de pagamento, modalidades, regras de uso e se acumula com outros descontos.
+- **Sem banco ou com a campanha encerrada:** a apresentação continua; no lugar do formulário aparece um aviso com o telefone.
+- Se a campanha `heart` não existir, a migration 222 a cria publicada, com os textos acima.
 
-**Não distribuir o QR** antes de: rota publicada em produção; destino testado em celulares; envio criando o contato no CRM; origem e etiquetas conferidas.
+**Em produção ainda não funciona:** hoje `/go/heart` lá mostra "página não encontrada". Passa a abrir a landing só depois de merge, migrations
+220 → 222 e deploy. Conferir em celulares e fazer um envio de teste antes de o banner ir para a rua.
 
 ## Do formulário ao CRM
 
@@ -66,23 +74,24 @@ Endereço impresso: `https://hpfisioterapia.com.br/go/heart`. Destino inicial: `
 
 - Fotos e vídeos são de banco licenciado (Mixkit/Pexels), não são da HP.
 - Telas dos aplicativos são reais, com nomes e dados fictícios.
-- Evento `heart` no Dev: textos provisórios, sem data, local ou benefício. Não é o nome oficial do evento.
+- Campanha `heart` no Dev: sem data nem local. Nome usado: "HEART — Saúde em Movimento".
 - Assinatura da Academy: descrita como **ainda não à venda**. O Hub não tem direito de acesso por assinatura nem cadastro gratuito com catálogo.
 - E-mail de confirmação (Resend) não está implementado.
 
 ## Falta para ir ao ar
 
 - Logotipos oficiais de Care, Performance e Academy (hoje: monograma HP + nome escrito; confirmar o logo do Group).
-- Autorização para citar e usar a marca HEART Tennis Academy.
+- Autorização para citar e usar o nome HEART; os dois banners de referência não foram recebidos nesta sessão (comparar quando chegarem).
 - Fotos reais da HP, biografia aprovada, depoimentos autorizados.
 - Textos clínicos, comerciais e legais revisados (formulário, consentimento `site-v1`, Política de Privacidade).
 - WhatsApp do evento.
-- Produção: migrations `20261210000220` e `20261210000221` (só adicionam; redefinem `private.is_reserved_slug`) antes do deploy.
+- Produção: migrations `20261210000220` a `20261210000222` antes do deploy (não apagam dados; a 222 troca duas restrições de valores permitidos).
 
 ## Testes
 
 - `supabase/tests/novos/N55_site_eventos.sql` (27) e `N56_site_qr.sql` (16).
-- `e2e/novos/N55-site-hp-group.spec.ts` (8 cenários), mais R25, R26, R33, N46, N47, N53 e 03 (30).
+- `e2e/novos/N55-site-hp-group.spec.ts` (8 cenários), `N57-heart.spec.ts` (7), mais R25, R26, R33, N46, N47, N53 e 03 (30).
+- `supabase/tests/novos/N57_site_heart.sql` (16).
 
 ## Observações fora do escopo
 

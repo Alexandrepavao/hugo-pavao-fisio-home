@@ -2,13 +2,10 @@ import type { Config } from "https://edge.netlify.com";
 
 /**
  * /go/<código>: endereço permanente impresso em QR Code. Responde com um redirecionamento temporário (302) para o destino
- * configurado no Hub. Se o banco não responder, usa o destino de reserva abaixo, para o material impresso nunca "morrer".
+ * configurado no Hub (se o banco não responder, vai para a página inicial). /go/heart fica de fora: ali o próprio site
+ * entrega a landing da campanha, sem redirecionamento.
  * Só redireciona para o próprio site ou para hpfisioterapia.com.br e seus subdomínios.
  */
-const RESERVA: Record<string, string> = {
-  heart: "/eventos/heart?utm_source=heart&utm_medium=qr&utm_campaign=heart_evento&utm_content=qr_principal&p=qr-principal",
-};
-
 const permitido = (destino: string, origin: string): string | null => {
   try {
     const u = new URL(destino, origin);
@@ -32,8 +29,8 @@ export default async (req: Request) => {
       if (r.ok) { const data = await r.json() as { status: string; url?: string }; if (data.status === "ok" && data.url) destino = data.url; }
     } catch { /* segue para a reserva */ }
   }
-  const location = permitido(destino ?? RESERVA[code] ?? "/", url.origin) ?? url.origin;
+  const location = permitido(destino ?? "/", url.origin) ?? url.origin;
   return new Response(null, { status: 302, headers: { location, "cache-control": "no-store", "x-robots-tag": "noindex" } });
 };
 
-export const config: Config = { path: "/go/*" };
+export const config: Config = { path: "/go/*", excludedPath: ["/go/heart", "/go/heart/"] };

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { Badge, btnGhost, errText, State, Table, Td, useMsg, Msg, type Tone } from "@/lib/ui";
-import { DETAIL_OPTIONS, INTERESTS, type CaptureMode, type EventContent, type EventSettings } from "@/site/data";
+import { ALL_INTERESTS, DETAIL_OPTIONS, type CaptureMode, type EventContent, type EventSettings } from "@/site/data";
 
 export interface Campaign {
   id: string; unit_id: string; slug: string; name: string; status: "draft" | "published" | "closed"; capture_mode: CaptureMode;
@@ -13,9 +13,9 @@ export interface Campaign {
 }
 export const STATUS: Record<Campaign["status"], [string, Tone]> = { draft: ["Rascunho", "warning"], published: ["Publicado", "success"], closed: ["Encerrado", "neutral"] };
 export const publicUrl = (slug: string, code?: string) =>
-  `${window.location.origin}/eventos/${slug}${code ? `?p=${code}&utm_source=${code}&utm_medium=qr&utm_campaign=${slug}` : ""}`;
+  `${window.location.origin}${slug === "heart" ? "/go/heart" : `/eventos/${slug}`}${code ? `?p=${code}&utm_source=${code}&utm_medium=qr&utm_campaign=${slug}` : ""}`;
 export const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-export const interestLabel = (id: string) => INTERESTS.find((i) => i.id === id)?.label ?? id;
+export const interestLabel = (id: string) => ALL_INTERESTS.find((i) => i.id === id)?.label ?? id;
 const detailLabel = (key: string, value: string) => (DETAIL_OPTIONS as Record<string, [string, string][]>)[key]?.find(([v]) => v === value)?.[1] ?? value;
 const phoneFmt = (p: string) => p.replace(/^\+?55(?=\d{10,11}$)/, "");
 
@@ -26,7 +26,7 @@ interface Submission {
   campaign: { name: string; slug: string } | null;
   opps: { front: string; created: boolean; opportunity: { id: string; pipeline_id: string } | null }[];
 }
-const FRONT: Record<string, string> = { care: "HP Care", performance: "Performance", academy: "Academy", parceria: "Parceria" };
+const FRONT: Record<string, string> = { care: "HP Care", performance: "Performance", academy: "Academy", parceria: "Parceria", group: "HP Group" };
 
 /** Envios do formulário: quem chegou, de onde, com quais interesses e se entrou no CRM. */
 export const Submissions = ({ campaignId }: { campaignId?: string }) => {

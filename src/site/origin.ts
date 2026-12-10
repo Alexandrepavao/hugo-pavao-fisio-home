@@ -10,7 +10,15 @@ interface FirstVisit { utm: Record<string, string>; entry_path: string; referrer
 
 const FIRST = "hp_first_visit";
 const linkKey = (slug: string) => `hp_link:${slug}`;
-export const eventSlugOf = (pathname: string) => /^(?:\/performance)?\/eventos\/([a-z0-9-]{3,50})\/?$/.exec(pathname)?.[1];
+export const eventSlugOf = (pathname: string) => {
+  const m = /^(?:(?:\/performance)?\/eventos\/([a-z0-9-]{3,50})|\/go\/(heart))\/?$/.exec(pathname);
+  return m?.[1] ?? m?.[2];
+};
+
+/** QR impresso no banner (/go/heart): quando a visita não traz UTM, a origem é o próprio QR. UTM existente é preservada. */
+const IMPRESSO: Record<string, { link: string; utm: Record<string, string> }> = {
+  heart: { link: "qr-principal", utm: { utm_source: "evento", utm_medium: "qr", utm_campaign: "heart_saude_em_movimento", utm_content: "qr_principal" } },
+};
 
 const read = (s: Storage, k: string) => { try { return s.getItem(k); } catch { return null; } };
 const write = (s: Storage, k: string, v: string) => { try { s.setItem(k, v); } catch { /* sem armazenamento */ } };
@@ -37,9 +45,16 @@ export function captureVisit(pathname: string, search: string) {
 export function currentOrigin(slug?: string) {
   let first: Partial<FirstVisit> = {};
   try { first = JSON.parse(read(sessionStorage, FIRST) ?? "{}"); } catch { /* ignorado */ }
+  let utm = utmFromLocation();
+  let link = slug ? read(sessionStorage, linkKey(slug)) : null;
+  const printed = slug ? IMPRESSO[slug] : undefined;
+  if (printed && !Object.keys(utm).some((k) => k.startsWith("utm_"))) {
+    utm = { ...utm, ...printed.utm };
+    link ??= printed.link;
+  }
   return {
-    utm: utmFromLocation(),
-    link: slug ? read(sessionStorage, linkKey(slug)) : null,
+    utm,
+    link,
     entry_path: first.entry_path ?? window.location.pathname,
     referrer: first.referrer ?? null,
     visited_at: first.at ?? null,

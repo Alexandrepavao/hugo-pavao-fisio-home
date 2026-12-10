@@ -11,6 +11,7 @@ const HpCare = lazy(() => import("./site/brands/Care"));
 const Performance = lazy(() => import("./site/brands/Performance"));
 const EventPage = lazy(() => import("./site/EventPage"));
 const GoRedirect = lazy(() => import("./site/GoRedirect"));
+const HeartPage = lazy(() => import("./site/HeartPage"));
 import TrabalheConosco from "./pages/TrabalheConosco";
 import NotFound from "./pages/NotFound";
 import FeatureGate from "./components/hp/FeatureGate";
@@ -151,6 +152,7 @@ const R = {
   portal: ["member", "teacher", "manager", "ops_admin", "unit_manager", "sales", "finance", "physio", "partner"] as AppRole[],
 };
 /** Endereço antigo de curso (/academy/:slug) leva à formação no aplicativo do aluno. */
+const HeartAntigo = () => { const { search } = useLocation(); return <Navigate to={`/go/heart${search}`} replace />; };
 const EventoAntigo = () => { const { slug } = useParams(); const { search } = useLocation(); return <Navigate to={`/eventos/${slug ?? ""}${search}`} replace />; };
 // subdomínio de marca: a raiz mostra a marca, e o caminho antigo dela leva à raiz (uma só versão de cada página)
 const HostRoot = () => { const b = currentHostBrand(); return b === "care" ? <HpCare /> : b === "performance" ? <Performance /> : b === "academy" ? <AcademyLanding /> : <Group />; };
@@ -197,6 +199,9 @@ const App = () => (
               <Route path="/performance/tennis/partnership/*" element={<Apresentacao />} />
               <Route path="/eventos/:slug" element={<EventPage />} />
               <Route path="/performance/eventos/:slug" element={<EventoAntigo />} />
+              {/* endereço impresso no banner do evento: é a própria landing, sem redirecionamento */}
+              <Route path="/go/heart" element={<HeartPage />} />
+              <Route path="/eventos/heart" element={<HeartAntigo />} />
               <Route path="/go/:code" element={<GoRedirect />} />
               <Route path="/trabalhe-conosco" element={<TrabalheConosco />} />
               <Route path="/avaliacao" element={<Avaliacao />} />

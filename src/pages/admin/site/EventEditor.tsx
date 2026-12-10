@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { PeriodFilter } from "@/lib/PeriodFilter";
 import { presetRange, toExclusive, type RangePreset } from "@/lib/period";
 import { Badge, btnGhost, btnPrimary, errText, inputCls, KpiGrid, Msg, PageHead, StatCard, State, Table, Tabs, Td, useMsg } from "@/lib/ui";
-import { CAPTURE_LABEL, INTERESTS, MODE_DEFAULTS, type CaptureMode, type Interest } from "@/site/data";
+import { ALL_INTERESTS, CAPTURE_LABEL, MODE_DEFAULTS, type CaptureMode, type Interest } from "@/site/data";
 import { EVENT_IMAGES } from "@/site/eventImages";
 import { useStaff } from "@/pages/admin/crm/conversas/api";
 import { publicUrl, STATUS, Submissions, type Campaign } from "./common";
@@ -24,6 +24,11 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
   });
   const [content, setContent] = useState<Record<string, string>>(c.content as Record<string, string>);
   const d = MODE_DEFAULTS[f.capture_mode];
+  const landing = c.slug === "heart";   // /go/heart: tem condição do evento e as três frentes
+  const products = useQuery({
+    queryKey: ["products-offer"], enabled: landing,
+    queryFn: async () => { const { data, error } = await supabase.from("products").select("id, name, sessions_count").eq("active", true).eq("kind", "package").order("name"); if (error) throw error; return data; },
+  });
   const input = (k: keyof typeof f, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={label}><input className={inputCls} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...props} /></Field>
   );
@@ -64,6 +69,28 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
         </Field>
         {copy("image_url", "Ou foto própria (endereço https)")}
       </fieldset>
+      {landing && (
+        <fieldset className="hp-card p-4 grid gap-3 sm:grid-cols-2">
+          <legend className="sr-only">Condição do evento e frentes</legend>
+          <p className="sm:col-span-2 text-sm font-medium">Condição do evento</p>
+          <p className="sm:col-span-2 text-xs text-muted-foreground">Sem desconto preenchido, a página não mostra oferta. O formulário não aplica nem reserva desconto: isso é feito na contratação.</p>
+          {copy("offer_discount", "Desconto (ex.: R$ 100)")}
+          {copy("offer_sessions", "Quantidade de sessões")}
+          <Field label="Produto do catálogo ligado à condição" wide>
+            <select className={inputCls} value={content.offer_product_id ?? ""} onChange={(e) => setContent({ ...content, offer_product_id: e.target.value })}>
+              <option value="">Ainda não definido</option>
+              {products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}{p.sessions_count ? ` (${p.sessions_count} sessões)` : ""}</option>)}
+            </select>
+          </Field>
+          {copy("offer_terms", "Condições completas (prazo, modalidades, forma de pagamento, acúmulo). Só o que já estiver definido.", "", 4)}
+          <p className="sm:col-span-2 text-sm font-medium mt-2">Textos e destinos das frentes</p>
+          {copy("care_text", "Texto da HP Care", "", 2)}
+          {copy("care_url", "Destino da HP Care (vazio = página da marca)")}
+          {copy("academy_text", "Texto da HP Academy", "", 2)}
+          {copy("performance_url", "Destino da HP Performance (vazio = página da marca)")}
+          {copy("academy_url", "Destino da HP Academy (vazio = página da marca)")}
+        </fieldset>
+      )}
       <button type="submit" className={btnPrimary}>Salvar</button>
     </form>
   );
@@ -91,7 +118,7 @@ const FormTab = ({ c, save }: { c: Campaign; save: Save }) => {
         <legend className="sr-only">Formulário</legend>
         <p className="text-sm font-medium mb-2">Interesses oferecidos</p>
         <div className="grid gap-1 sm:grid-cols-2">
-          {INTERESTS.map((i) => (
+          {ALL_INTERESTS.map((i) => (
             <label key={i.id} className="flex items-center gap-2 text-sm py-1">
               <input type="checkbox" checked={s.interests.includes(i.id)} onChange={(e) => setS({ ...s, interests: e.target.checked ? [...s.interests, i.id] : s.interests.filter((x) => x !== i.id) })} />
               {i.label} <span className="text-muted-foreground">({i.brand})</span>
@@ -158,6 +185,13 @@ const GoLinks = ({ c }: { c: Campaign }) => {
     if (error) return m.err(error.code === "23505" ? "Esse endereço /go já existe." : error.code === "42501" ? "Só gestor ou administrativo altera o destino de um QR impresso." : errText(error));
     m.ok(ok); setEdit({}); void qc.invalidateQueries({ queryKey: ["site-go", c.id] });
   };
+  if (c.slug === "heart") return (
+    <section className="mb-6" aria-labelledby="go-titulo">
+      <h2 id="go-titulo" className="font-medium mb-1">QR impresso no banner</h2>
+      <p className="text-sm text-muted-foreground mb-3">O endereço <b>/go/heart</b> abre a própria página deste evento, sem redirecionamento. Ele não pode ser apontado para outro lugar.</p>
+      <ul className="grid gap-3 lg:grid-cols-2"><QrCard title="Banner HEART" url="https://hpfisioterapia.com.br/go/heart" file="qr-go-heart" /></ul>
+    </section>
+  );
   return (
     <section className="mb-6" aria-labelledby="go-titulo">
       <h2 id="go-titulo" className="font-medium mb-1">Endereço permanente para material impresso</h2>

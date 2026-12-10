@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase, backendConfigured } from "@/lib/supabase";
 
-export type Interest = "care" | "performance" | "academy_clinica" | "academy_gestao" | "parceria";
+export type Interest = "care" | "performance" | "academy_clinica" | "academy_gestao" | "parceria" | "academy" | "group";
 
 export const INTERESTS: { id: Interest; label: string; brand: string }[] = [
   { id: "performance", label: "Performance esportiva", brand: "HP Performance" },
@@ -10,6 +10,13 @@ export const INTERESTS: { id: Interest; label: string; brand: string }[] = [
   { id: "academy_clinica", label: "Formação clínica", brand: "HP Academy" },
   { id: "academy_gestao", label: "Gestão e abertura de clínica", brand: "HP Academy" },
   { id: "parceria", label: "Parceria profissional", brand: "HP Group" },
+];
+
+/** Todas as opções que existem. "HP Academy" e "conhecer o grupo" só aparecem quando a campanha as escolhe (landing do evento). */
+export const ALL_INTERESTS: typeof INTERESTS = [
+  ...INTERESTS,
+  { id: "academy", label: "HP Academy", brand: "HP Academy" },
+  { id: "group", label: "Conhecer a HP Group", brand: "HP Group" },
 ];
 
 export const DETAIL_OPTIONS = {
@@ -35,6 +42,9 @@ export const MODE_DEFAULTS: Record<CaptureMode, { headline: string; cta_label: s
 export interface EventContent {
   headline?: string; context?: string; subtitle?: string; cta_label?: string; form_title?: string; performance_text?: string;
   image?: string; image_url?: string; confirmation_title?: string; confirmation_text?: string;
+  /** Condição do evento (landing /go/heart). Sem desconto preenchido, nada de oferta aparece. */
+  offer_sessions?: string; offer_discount?: string; offer_terms?: string; offer_product_id?: string;
+  care_text?: string; academy_text?: string; care_url?: string; performance_url?: string; academy_url?: string;
 }
 export interface EventSettings { interests?: Interest[]; require_email?: boolean; ask_city?: boolean; whatsapp_phone?: string; whatsapp_message?: string; tags?: string[]; owner_user_id?: string }
 export interface PublicEvent {

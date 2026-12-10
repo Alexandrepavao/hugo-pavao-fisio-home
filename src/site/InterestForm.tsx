@@ -6,7 +6,7 @@ import { supabase, backendConfigured } from "@/lib/supabase";
 import { currentOrigin } from "./origin";
 import { appHref, brandHref } from "./brands";
 import { A } from "./motion/Smart";
-import { DETAIL_OPTIONS, INTERESTS, UFS, type Interest, type PublicEvent } from "./data";
+import { ALL_INTERESTS, DETAIL_OPTIONS, INTERESTS, UFS, type Interest, type PublicEvent } from "./data";
 import "./site.css";
 
 const nextSteps = (): Record<Interest, { title: string; text: string; to: string; label: string }> => ({
@@ -14,9 +14,12 @@ const nextSteps = (): Record<Interest, { title: string; text: string; to: string
   performance: { title: "HP Performance", text: "A equipe conversa sobre a sua modalidade e o seu momento.", to: brandHref("performance"), label: "Conhecer a Performance" },
   academy_clinica: { title: "HP Academy", text: "A equipe apresenta as formações para a prática clínica.", to: brandHref("academy"), label: "Ver a Academy" },
   academy_gestao: { title: "HP Academy · gestão", text: "A equipe apresenta os caminhos de gestão e abertura de clínica.", to: brandHref("academy"), label: "Ver a Academy" },
+  academy: { title: "HP Academy", text: "A equipe apresenta as formações para fisioterapeutas.", to: brandHref("academy"), label: "Ver a Academy" },
+  group: { title: "HP Group", text: "A equipe apresenta as três frentes e entende o que faz sentido para você.", to: brandHref("group"), label: "Conhecer a HP Group" },
   parceria: { title: "Parceria", text: "A equipe retorna para entender a proposta. Aprovação e verificação são etapas separadas.", to: appHref("/trabalhe-conosco"), label: "Sobre a parceria" },
 });
 
+const COMPACT_ORDER: Interest[] = ["care", "performance", "academy", "group"];
 const ERRORS = /^(Informe|E-mail inválido|UF inválida|Escolha|Este formulário)/;
 const PREFILLED = "Olá! Acabei de enviar meu contato pelo site da HP e quero continuar a conversa.";
 
@@ -37,14 +40,21 @@ interface Props {
   /** Rascunho aberto pela equipe: mostra o formulário sem enviar. */
   preview?: boolean;
   onStart?: () => void;
+  /** Formulário curto de campanha: um interesse só, sem perguntas extras e com autorização marcada pela pessoa. */
+  compact?: boolean;
+  /** Substitui a confirmação padrão (ex.: mostrar a condição do evento). */
+  renderDone?: (chosen: Interest[]) => React.ReactNode;
 }
 
-const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a HP", confirmation, preview, onStart }: Props) => {
-  const allowed = campaign?.settings.interests?.length ? INTERESTS.filter((i) => campaign.settings.interests!.includes(i.id)) : INTERESTS;
+const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a HP", confirmation, preview, onStart, compact, renderDone }: Props) => {
+  const enabled = campaign?.settings.interests?.length ? ALL_INTERESTS.filter((i) => campaign.settings.interests!.includes(i.id)) : INTERESTS;
+  // no formulário curto cada opção é uma frente, na ordem em que a HP as apresenta
+  const allowed = compact ? [...enabled].sort((a, b) => COMPACT_ORDER.indexOf(a.id) - COMPACT_ORDER.indexOf(b.id)) : enabled;
   const [chosen, setChosen] = useState<Interest[]>(() => allowed.length === 1 ? [allowed[0].id] : preset.filter((p) => allowed.some((a) => a.id === p)));
   const [f, setF] = useState<Fields>(EMPTY);
   const [marketing, setMarketing] = useState(false);
   const [trap, setTrap] = useState("");
+  const [consent, setConsent] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
   const [invalid, setInvalid] = useState<string>("");
@@ -53,7 +63,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
   const form = useRef<HTMLFormElement>(null);
 
   const has = (...ids: Interest[]) => ids.some((i) => chosen.includes(i));
-  const needEmail = has("academy_clinica", "academy_gestao", "parceria") || !!campaign?.settings.require_email;
+  const needEmail = has("academy", "academy_clinica", "academy_gestao", "parceria") || !!campaign?.settings.require_email;
   const needCity = campaign?.settings.ask_city !== false || has("care");
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setF((v) => ({ ...v, [k]: k === "phone" ? maskPhone(e.target.value) : e.target.value }));
@@ -77,7 +87,8 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
     if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return fail("email", "E-mail inválido.");
     if (needCity && !f.city.trim()) return fail("city", "Informe cidade e UF.");
     if (needCity && !f.uf) return fail("uf", "Informe cidade e UF.");
-    if (!chosen.length) return fail("interests", "Escolha pelo menos um interesse.");
+    if (!chosen.length) return fail("interests", compact ? "Escolha seu interesse principal." : "Escolha pelo menos um interesse.");
+    if (compact && !consent) return fail("consent", "Marque a autorização para podermos responder ao seu pedido.");
     if (preview) return setError("Pré-visualização: o envio só funciona depois de publicar o evento.");
     if (!backendConfigured) return setError("Formulário indisponível neste ambiente.");
 
@@ -103,6 +114,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
     setState("done");
   };
 
+  if (state === "done" && renderDone) return <>{renderDone(chosen)}</>;
   if (state === "done") {
     const NEXT = nextSteps();
     const phone = campaign?.settings.whatsapp_phone;
@@ -167,24 +179,31 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
       </div>
 
       <fieldset aria-describedby={invalid === "interests" ? "hpg-form-erro" : undefined}>
-        <legend className="text-[15px] text-navy-900 font-medium mb-3">O que interessa a você? <span className="font-normal text-navy-400">Pode marcar mais de um.</span></legend>
+        <legend className="text-[15px] text-navy-900 font-medium mb-3">{compact ? "Interesse principal" : <>O que interessa a você? <span className="font-normal text-navy-400">Pode marcar mais de um.</span></>}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {allowed.map((i) => (
             <label key={i.id} className="hpg-choice">
-              <input type="checkbox" name="interests" checked={chosen.includes(i.id)} onChange={() => toggle(i.id)} />
-              <span><span className="block text-navy-900 text-[15px] leading-snug">{i.label}</span><span className="block text-[12px] text-navy-400">{i.brand}</span></span>
+              <input type={compact ? "radio" : "checkbox"} name="interests" checked={chosen.includes(i.id)} onChange={() => compact ? (start(), setInvalid(""), setChosen([i.id])) : toggle(i.id)} />
+              <span><span className="block text-navy-900 text-[15px] leading-snug">{compact && i.id !== "group" ? i.brand : i.label}</span>{!compact && <span className="block text-[12px] text-navy-400">{i.brand}</span>}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      {(has("care", "performance", "academy_clinica", "academy_gestao", "parceria")) && (
+      {!compact && (has("care", "performance", "academy_clinica", "academy_gestao", "parceria")) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {has("care") && select("care_for", "O atendimento seria", DETAIL_OPTIONS.care_for)}
           {has("performance") && select("modality", "Sua modalidade", DETAIL_OPTIONS.modality)}
           {has("academy_clinica", "academy_gestao") && select("academy_goal", "Seu objetivo na Academy", DETAIL_OPTIONS.academy_goal)}
           {has("parceria") && select("partnership_type", "Tipo de parceria", DETAIL_OPTIONS.partnership_type)}
         </div>
+      )}
+
+      {compact && (
+        <label className="flex gap-3 items-start text-[14px] text-navy-700 cursor-pointer">
+          <input type="checkbox" name="consent" checked={consent} onChange={(e) => { setConsent(e.target.checked); setInvalid(""); }} aria-invalid={invalid === "consent" || undefined} aria-describedby={invalid === "consent" ? "hpg-form-erro" : undefined} className="mt-1 h-4 w-4 accent-[hsl(var(--primary))] shrink-0" />
+          <span>Autorizo a HP Group a usar estes dados para responder ao meu pedido.</span>
+        </label>
       )}
 
       <label className="flex gap-3 items-start text-[14px] text-navy-700 cursor-pointer">
