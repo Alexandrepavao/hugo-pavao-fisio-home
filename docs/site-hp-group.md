@@ -2,6 +2,8 @@
 
 Entregue na branch `feat/site-hp-group-performance`. **Só Dev**: nada foi promovido, nenhuma campanha foi ligada e o DNS não mudou.
 
+**Preview:** <https://site-hp-group--hp-group-hub.netlify.app> (login da equipe Netlify; banco Dev). Evento de demonstração (fictício): `/performance/eventos/demonstracao-torneio?p=banner&utm_source=banner&utm_medium=qr&utm_campaign=demonstracao-torneio`.
+
 ## Mapa de rotas
 
 | Endereço | O que é | Situação |
