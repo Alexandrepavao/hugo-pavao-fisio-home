@@ -1,20 +1,21 @@
 // Formulário único de interesse (site e eventos), em uma etapa. Não pergunta nada de saúde.
 // O envio é idempotente: repetir o mesmo pedido (internet caiu, toque duplo) não cria outro cadastro.
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { ArrowRight, Check, MessageCircle } from "lucide-react";
 import { supabase, backendConfigured } from "@/lib/supabase";
 import { currentOrigin } from "./origin";
+import { appHref, brandHref } from "./brands";
+import { A } from "./motion/Smart";
 import { DETAIL_OPTIONS, INTERESTS, UFS, type Interest, type PublicEvent } from "./data";
 import "./site.css";
 
-const NEXT: Record<Interest, { title: string; text: string; to: string; label: string }> = {
-  care: { title: "HP Care", text: "A equipe confirma a sua região e combina a avaliação.", to: "/care", label: "Ver como funciona o atendimento" },
-  performance: { title: "HP Performance", text: "A equipe conversa sobre a sua modalidade e o seu momento.", to: "/performance", label: "Conhecer a Performance" },
-  academy_clinica: { title: "HP Academy", text: "A equipe apresenta as formações para a prática clínica.", to: "/academy", label: "Ver a Academy" },
-  academy_gestao: { title: "HP Academy · gestão", text: "A equipe apresenta os caminhos de gestão e abertura de clínica.", to: "/academy", label: "Ver a Academy" },
-  parceria: { title: "Parceria", text: "A equipe retorna para entender a proposta. Aprovação e verificação são etapas separadas.", to: "/trabalhe-conosco", label: "Sobre a parceria" },
-};
+const nextSteps = (): Record<Interest, { title: string; text: string; to: string; label: string }> => ({
+  care: { title: "HP Care", text: "A equipe confirma a sua região e combina a avaliação.", to: brandHref("care"), label: "Ver como funciona o atendimento" },
+  performance: { title: "HP Performance", text: "A equipe conversa sobre a sua modalidade e o seu momento.", to: brandHref("performance"), label: "Conhecer a Performance" },
+  academy_clinica: { title: "HP Academy", text: "A equipe apresenta as formações para a prática clínica.", to: brandHref("academy"), label: "Ver a Academy" },
+  academy_gestao: { title: "HP Academy · gestão", text: "A equipe apresenta os caminhos de gestão e abertura de clínica.", to: brandHref("academy"), label: "Ver a Academy" },
+  parceria: { title: "Parceria", text: "A equipe retorna para entender a proposta. Aprovação e verificação são etapas separadas.", to: appHref("/trabalhe-conosco"), label: "Sobre a parceria" },
+});
 
 const ERRORS = /^(Informe|E-mail inválido|UF inválida|Escolha|Este formulário)/;
 const PREFILLED = "Olá! Acabei de enviar meu contato pelo site da HP e quero continuar a conversa.";
@@ -103,6 +104,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
   };
 
   if (state === "done") {
+    const NEXT = nextSteps();
     const phone = campaign?.settings.whatsapp_phone;
     const message = campaign?.settings.whatsapp_message || PREFILLED;
     return (
@@ -114,7 +116,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
           {chosen.map((c) => (
             <li key={c} className="py-4 flex flex-wrap items-baseline justify-between gap-2">
               <span><span className="block text-navy-900 font-medium">{NEXT[c].title}</span><span className="block text-[14px] text-navy-400">{NEXT[c].text}</span></span>
-              <Link to={NEXT[c].to} className="text-[13px] text-accent hover:text-navy-900">{NEXT[c].label} →</Link>
+              <A to={NEXT[c].to} className="text-[13px] text-accent hover:text-navy-900">{NEXT[c].label} →</A>
             </li>
           ))}
         </ul>
@@ -192,7 +194,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
 
       <p className="text-[13px] text-navy-400 leading-relaxed">
         Usamos os dados deste formulário para responder ao seu pedido e entrar em contato sobre o que você escolheu. Não pedimos informações de saúde aqui.
-        Veja a <Link to="/privacidade" className="underline hover:text-navy-900">Política de Privacidade</Link>.
+        Veja a <A to={appHref("/privacidade")} className="underline hover:text-navy-900">Política de Privacidade</A>.
       </p>
 
       <p id="hpg-form-erro" role="alert" className="text-[14px] text-destructive empty:hidden">{error}</p>

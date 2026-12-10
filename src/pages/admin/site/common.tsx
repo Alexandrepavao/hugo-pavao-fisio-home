@@ -13,7 +13,7 @@ export interface Campaign {
 }
 export const STATUS: Record<Campaign["status"], [string, Tone]> = { draft: ["Rascunho", "warning"], published: ["Publicado", "success"], closed: ["Encerrado", "neutral"] };
 export const publicUrl = (slug: string, code?: string) =>
-  `${window.location.origin}/performance/eventos/${slug}${code ? `?p=${code}&utm_source=${code}&utm_medium=qr&utm_campaign=${slug}` : ""}`;
+  `${window.location.origin}/eventos/${slug}${code ? `?p=${code}&utm_source=${code}&utm_medium=qr&utm_campaign=${slug}` : ""}`;
 export const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 export const interestLabel = (id: string) => INTERESTS.find((i) => i.id === id)?.label ?? id;
 const detailLabel = (key: string, value: string) => (DETAIL_OPTIONS as Record<string, [string, string][]>)[key]?.find(([v]) => v === value)?.[1] ?? value;

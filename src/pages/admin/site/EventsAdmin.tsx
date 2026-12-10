@@ -42,7 +42,7 @@ const NewEvent = ({ onClose }: { onClose: () => void }) => {
       <label className="block text-sm"><span className="block text-xs text-muted-foreground mb-1">Nome do evento ou ação</span>
         <input className={inputCls} required minLength={3} maxLength={120} value={name} onChange={(e) => { setName(e.target.value); if (!touched) setSlug(slugify(e.target.value)); }} />
       </label>
-      <label className="block text-sm"><span className="block text-xs text-muted-foreground mb-1">Endereço: /performance/eventos/…</span>
+      <label className="block text-sm"><span className="block text-xs text-muted-foreground mb-1">Endereço: /eventos/…</span>
         <input className={inputCls} required value={slug} onChange={(e) => { setTouched(true); setSlug(slugify(e.target.value)); }} />
       </label>
       <label className="block text-sm"><span className="block text-xs text-muted-foreground mb-1">Finalidade da captação</span>
@@ -79,7 +79,7 @@ const EventsAdmin = () => {
             {list.data.map((c) => (
               <tr key={c.id}>
                 <Td><Link className="font-medium hover:underline" to={`/admin/eventos/${c.id}`}>{c.name}</Link></Td>
-                <Td className="text-muted-foreground">/performance/eventos/{c.slug}</Td>
+                <Td className="text-muted-foreground">/eventos/{c.slug}</Td>
                 <Td>{CAPTURE_LABEL[c.capture_mode]}</Td>
                 <Td><Badge tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Badge></Td>
                 <Td>{c.starts_on ? new Date(`${c.starts_on}T12:00:00`).toLocaleDateString("pt-BR") : "sem data"}</Td>

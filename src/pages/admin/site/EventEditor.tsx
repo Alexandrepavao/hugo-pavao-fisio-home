@@ -142,6 +142,48 @@ const QrCard = ({ title, url, file, children }: { title: string; url: string; fi
   );
 };
 
+interface GoRow { id: string; code: string; label: string; destination: string; active: boolean; link_code: string | null; site_go_hits: { hits: number }[] }
+
+/** Endereços permanentes /go/<código>: o que está impresso não muda; o destino pode ser trocado aqui. */
+const GoLinks = ({ c }: { c: Campaign }) => {
+  const qc = useQueryClient();
+  const [msg, m] = useMsg();
+  const [edit, setEdit] = useState<Record<string, string>>({});
+  const list = useQuery({
+    queryKey: ["site-go", c.id],
+    queryFn: async () => { const { data, error } = await supabase.from("site_go_links").select("id, code, label, destination, active, link_code, site_go_hits(hits)").eq("campaign_id", c.id).order("created_at"); if (error) throw error; return data as unknown as GoRow[]; },
+  });
+  const save = async (p: Record<string, unknown>, ok: string) => {
+    const { error } = await supabase.rpc("site_go_save", { p });
+    if (error) return m.err(error.code === "23505" ? "Esse endereço /go já existe." : error.code === "42501" ? "Só gestor ou administrativo altera o destino de um QR impresso." : errText(error));
+    m.ok(ok); setEdit({}); void qc.invalidateQueries({ queryKey: ["site-go", c.id] });
+  };
+  return (
+    <section className="mb-6" aria-labelledby="go-titulo">
+      <h2 id="go-titulo" className="font-medium mb-1">Endereço permanente para material impresso</h2>
+      <p className="text-sm text-muted-foreground mb-3">Imprima o QR do endereço <b>/go</b>: dá para trocar o destino depois sem reimprimir. Confira o destino num celular antes de distribuir.</p>
+      <Msg m={msg} />
+      <State loading={list.isLoading} error={list.error} />
+      {list.data && !list.data.length && <button type="button" className={btnGhost} onClick={() => save({
+        code: c.slug.slice(0, 30), label: "QR principal", campaign_id: c.id, destination: `/eventos/${c.slug}`, link_code: "qr-principal",
+        utm_source: c.slug.slice(0, 60), utm_medium: "qr", utm_campaign: `${c.slug}_evento`.replace(/-/g, "_").slice(0, 60), utm_content: "qr_principal",
+      }, "Endereço criado. Crie também o ponto “qr-principal” abaixo para ele aparecer nas métricas por ponto.")}>Criar endereço /go/{c.slug}</button>}
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {list.data?.map((g) => (
+          <QrCard key={g.id} title={g.label} url={`https://hpfisioterapia.com.br/go/${g.code}`} file={`qr-go-${g.code}`}>
+            <p className="text-xs text-muted-foreground">{g.site_go_hits.reduce((n, h) => n + Number(h.hits), 0)} acessos ao endereço (não são pessoas nem leads) · {g.active ? "ativo" : "desativado"}</p>
+            <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void save({ id: g.id, destination: edit[g.id] ?? g.destination }, "Destino atualizado."); }}>
+              <input className={`${inputCls} min-w-0 flex-1`} aria-label={`Destino de /go/${g.code}`} value={edit[g.id] ?? g.destination} onChange={(e) => setEdit({ ...edit, [g.id]: e.target.value })} />
+              <button type="submit" className={`${btnGhost} hp-btn-sm`}>Salvar destino</button>
+              <button type="button" className={`${btnGhost} hp-btn-sm`} onClick={() => save({ id: g.id, active: !g.active }, g.active ? "Desativado: o endereço leva à página inicial." : "Reativado.")}>{g.active ? "Desativar" : "Reativar"}</button>
+            </form>
+          </QrCard>
+        ))}
+      </ul>
+    </section>
+  );
+};
+
 const LinksTab = ({ c }: { c: Campaign }) => {
   const qc = useQueryClient();
   const [msg, m] = useMsg();
@@ -255,7 +297,7 @@ const EventEditor = () => {
 
   return (
     <div>
-      <PageHead eyebrow="Eventos e site" title={c?.name ?? "Evento"} hint={c ? `/performance/eventos/${c.slug} · ${CAPTURE_LABEL[c.capture_mode]}` : undefined}
+      <PageHead eyebrow="Eventos e site" title={c?.name ?? "Evento"} hint={c ? `/eventos/${c.slug} · ${CAPTURE_LABEL[c.capture_mode]}` : undefined}
         actions={c ? <>
           <Badge tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Badge>
           <a className={btnGhost} href={publicUrl(c.slug)} target="_blank" rel="noopener noreferrer">{c.status === "published" ? "Abrir página" : "Pré-visualizar"}</a>
@@ -269,7 +311,7 @@ const EventEditor = () => {
         <Tabs value={tab} onChange={(v) => { setTab(v); m.clear(); }} tabs={[["pagina", "Página"], ["formulario", "Formulário e CRM"], ["links", "Links e QR"], ["contatos", "Contatos"], ["metricas", "Métricas"]]} />
         {tab === "pagina" && <PageTab key={c.slug} c={c} save={save} />}
         {tab === "formulario" && <FormTab c={c} save={save} />}
-        {tab === "links" && <LinksTab c={c} />}
+        {tab === "links" && <><GoLinks c={c} /><LinksTab c={c} /></>}
         {tab === "contatos" && <Submissions campaignId={c.id} />}
         {tab === "metricas" && <MetricsTab c={c} />}
       </>}

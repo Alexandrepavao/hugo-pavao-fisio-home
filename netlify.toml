@@ -42,6 +42,19 @@
   targetPort = 8080
   port = 8888
 
+# Apresentação de parceria (HP Performance + HEART): já publicada no site de parceiros; o endereço no domínio principal leva até ela.
+[[redirects]]
+  from = "/performance/tennis/partnership"
+  to = "https://partners.hpfisioterapia.com.br/performance/tennis/partnership/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/performance/tennis/partnership/*"
+  to = "https://partners.hpfisioterapia.com.br/performance/tennis/partnership/:splat"
+  status = 302
+  force = true
+
 # Fallback de SPA: URLs internas (/admin, /checkup, /academy...) abrem direto.
 [[redirects]]
   from = "/*"

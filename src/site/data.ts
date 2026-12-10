@@ -5,11 +5,11 @@ import { supabase, backendConfigured } from "@/lib/supabase";
 export type Interest = "care" | "performance" | "academy_clinica" | "academy_gestao" | "parceria";
 
 export const INTERESTS: { id: Interest; label: string; brand: string }[] = [
+  { id: "performance", label: "Performance esportiva", brand: "HP Performance" },
   { id: "care", label: "Atendimento domiciliar", brand: "HP Care" },
-  { id: "performance", label: "Acompanhamento esportivo", brand: "HP Performance" },
-  { id: "academy_clinica", label: "Formação em fisioterapia", brand: "HP Academy" },
+  { id: "academy_clinica", label: "Formação clínica", brand: "HP Academy" },
   { id: "academy_gestao", label: "Gestão e abertura de clínica", brand: "HP Academy" },
-  { id: "parceria", label: "Parceria profissional ou institucional", brand: "HP Group" },
+  { id: "parceria", label: "Parceria profissional", brand: "HP Group" },
 ];
 
 export const DETAIL_OPTIONS = {

@@ -49,8 +49,8 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
       const { ctx, page, errors } = await visitor(browser, viewport);
       await page.goto("/");
       await expect(page.getByRole("heading", { level: 1 })).toContainText("Cuidado, performance e conhecimento. Conectados por você.");
-      const paths = page.getByRole("list", { name: "Escolha por onde começar" });
-      for (const [label, href] of [["Conhecer o atendimento", "/care"], ["Conhecer a Performance", "/performance"], ["Conhecer a Academy", "/academy"]]) {
+      const paths = page.getByRole("navigation", { name: "Escolha uma frente" });
+      for (const [label, href] of [["HP Care", "/care"], ["HP Performance", "/performance"], ["HP Academy", "/academy"]]) {
         const link = paths.getByRole("link", { name: new RegExp(label) });
         await expect(link).toHaveAttribute("href", href);
         await expect(link, `${label} na primeira tela`).toBeInViewport({ ratio: 0.9 });
@@ -64,11 +64,11 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
       await page.screenshot({ path: `docs/screenshots/site-hp-group/home-primeira-tela-${nome}.png` });
       if (nome === "desktop") await page.getByRole("button", { name: "Acessar" }).click();
       else await page.getByRole("button", { name: "Abrir menu" }).click();
-      for (const [label, href] of [["Área do paciente", "/paciente"], ["Portal do fisioterapeuta", "/fisio"], ["Área do aluno (Academy)", "/aluno"]])
+      for (const [label, href] of [["Área do paciente", "/paciente"], ["Portal do fisioterapeuta", "/fisio"], ["Academy (aluno)", "/aluno"]])
         await expect(page.getByRole("link", { name: label })).toHaveAttribute("href", href);
       await page.getByRole("link", { name: "Área do paciente" }).click();
       await expect(page).toHaveURL(/\/login/);
-      for (const rota of ["/care", "/performance"]) {
+      for (const rota of ["/care", "/performance", "/academy"]) {
         await page.goto(rota);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await noOverflow(page), `${rota} sem rolagem lateral`).toBe(true);
@@ -77,6 +77,9 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
       }
       await page.goto("/#especialidades");
       await expect(page, "âncora antiga continua levando ao conteúdo").toHaveURL(/\/care#especialidades$/);
+      await page.route(/partners\.hpfisioterapia\.com\.br/, (r) => r.fulfill({ contentType: "text/html", body: "<h1>apresentação</h1>" }));
+      await page.goto("/performance/tennis/partnership");
+      await expect(page, "a apresentação publicada continua acessível pelo mesmo caminho").toHaveURL(/^https:\/\/partners\.hpfisioterapia\.com\.br\/performance\/tennis\/partnership/);
       expect(errors, errors.join("\n")).toEqual([]);
       await ctx.close();
     });
@@ -96,7 +99,7 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
 
     // rascunho: o público não vê; a equipe pré-visualiza
     const anon = await visitor(browser);
-    await anon.page.goto(`/performance/eventos/${slug}`);
+    await anon.page.goto(`/eventos/${slug}`);
     await expect(anon.page.getByRole("heading", { name: "Evento não encontrado" })).toBeVisible();
     await anon.ctx.close();
 
@@ -113,6 +116,15 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
     await page.getByLabel("Código no link").fill("banner");
     await page.getByRole("button", { name: "Criar link" }).click();
     await expect(page.getByRole("img", { name: "QR code: Banner da entrada" })).toBeVisible();
+    await page.getByRole("button", { name: `Criar endereço /go/${slug}` }).click();
+    const destino = page.getByLabel(`Destino de /go/${slug}`);
+    await expect(destino).toHaveValue(`/eventos/${slug}`);
+    await destino.fill("https://exemplo.com/fora");
+    await page.getByRole("button", { name: "Salvar destino" }).click();
+    await expect(page.getByText(/Destino não permitido/), "sem redirecionamento aberto").toBeVisible();
+    await destino.fill(`/eventos/${slug}`);
+    await page.getByRole("button", { name: "Salvar destino" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Destino atualizado" })).toBeVisible();
     await shot(page, "admin-links-qr");
     await page.getByRole("button", { name: "Publicar", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Publicado" })).toBeVisible();
@@ -120,28 +132,39 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
     await ctx.close();
   });
 
+  test("endereço impresso /go leva à landing com as marcas de origem", async ({ browser }) => {
+    const { ctx, page, errors } = await visitor(browser, MOBILE);
+    await page.goto(`/go/${slug}`);
+    await expect(page).toHaveURL(new RegExp(`/eventos/${slug}\\?utm_source=${slug}&utm_medium=qr&utm_campaign=.+&utm_content=qr_principal&p=qr-principal$`));
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto(`/performance/eventos/${slug}?p=banner`);
+    await expect(page, "endereço antigo leva ao atual, com os parâmetros").toHaveURL(new RegExp(`/eventos/${slug}\\?p=banner$`));
+    expect(errors, errors.join("\n")).toEqual([]);
+    await ctx.close();
+  });
+
   test("celular, pelo QR: valida, aguenta queda de rede, envia uma vez só e confirma", async ({ browser }) => {
     const { ctx, page, errors } = await visitor(browser, MOBILE, "1");
-    await page.goto(`/performance/eventos/${slug}?p=banner&utm_source=banner&utm_medium=qr&utm_campaign=${slug}`);
+    await page.goto(`/eventos/${slug}?p=banner&utm_source=banner&utm_medium=qr&utm_campaign=${slug}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Você conheceu a HP Performance");
     expect(await noOverflow(page)).toBe(true);
     await settle(page);
     await shot(page, "landing-celular");
     await page.getByRole("main").getByRole("button", { name: "Quero conhecer a HP" }).first().click();
-    await page.getByRole("button", { name: "Quero conhecer a HP" }).last().click();
+    await page.getByRole("main").getByRole("button", { name: "Quero conhecer a HP" }).last().click();
     await expect(page.getByRole("alert")).toContainText("Informe seu nome.");
 
     await fill(page, { name: lead.name, phone: lead.phone, city: "Santo André" });
     await expect(page.getByRole("checkbox", { name: /Quero receber novidades/ })).not.toBeChecked();
-    await interest(page, /Acompanhamento esportivo/);
+    await interest(page, /Performance esportiva/);
     await page.getByLabel(/Sua modalidade/).selectOption("tenis");
 
     let falhou = false;
     await page.route("**/rpc/site_lead_submit", (r) => { if (falhou) return r.continue(); falhou = true; return r.abort("internetdisconnected"); });
-    await page.getByRole("button", { name: "Quero conhecer a HP" }).last().click();
+    await page.getByRole("main").getByRole("button", { name: "Quero conhecer a HP" }).last().click();
     await expect(page.getByRole("alert")).toContainText("Seus dados continuam aqui");
     await expect(page.getByLabel("Nome", { exact: true })).toHaveValue(lead.name);
-    await page.getByRole("button", { name: "Quero conhecer a HP" }).last().dblclick();
+    await page.getByRole("main").getByRole("button", { name: "Quero conhecer a HP" }).last().dblclick();
     await expect(page.getByRole("heading", { name: "Recebemos seu contato" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("link", { name: "Continuar pelo WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5511900000000\?text=/);
     await shot(page, "landing-confirmacao-celular");
@@ -156,13 +179,12 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
 
   test("mesma pessoa, vários interesses, depois de navegar pelo site: não duplica o contato e guarda a primeira origem", async ({ browser }) => {
     const { ctx, page, errors } = await visitor(browser, DESKTOP, "1");
-    await page.goto(`/performance/eventos/${slug}?utm_source=banner&utm_medium=qr&utm_campaign=${slug}`);
+    await page.goto(`/eventos/${slug}?utm_source=banner&utm_medium=qr&utm_campaign=${slug}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Você conheceu a HP Performance");
     await settle(page);
     await shot(page, "landing-desktop");
-    await page.getByRole("link", { name: "HP Group — página inicial" }).first().click();
-    await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "HP Performance" }).click();
-    await expect(page).toHaveURL(/\/performance$/);
+    await page.getByRole("link", { name: "HP Performance: página inicial" }).first().click();
+    await expect(page, "a campanha acompanha a pessoa entre as marcas").toHaveURL(/\/performance\?utm_source=banner/);
     await fill(page, { name: lead.name, phone: lead.phone, city: "Santo André" });
     await interest(page, /Atendimento domiciliar/);
     await interest(page, /Gestão e abertura de clínica/);
@@ -194,7 +216,7 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
     await page.goto(`/admin/eventos/${campaignId}`);
     await page.getByRole("tab", { name: "Contatos" }).click();
     const linha = page.getByRole("row", { name: new RegExp(lead.name) });
-    await expect(linha).toContainText("Acompanhamento esportivo");
+    await expect(linha).toContainText("Performance esportiva");
     await expect(linha).toContainText("ponto: banner");
     await expect(linha).toContainText("Contato novo");
     await shot(page, "admin-contatos");
@@ -223,7 +245,7 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
     const g = api(await signIn(QA.manager));
     expect((await g.rpc("site_campaign_set_status", { p_id: campaignId, p_status: "closed" })).status).toBeLessThan(300);
     const { ctx, page } = await visitor(browser);
-    await page.goto(`/performance/eventos/${slug}`);
+    await page.goto(`/eventos/${slug}`);
     await expect(page.getByRole("heading", { name: "Este evento já encerrou" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Quero conhecer a HP" })).toHaveCount(0);
     const direto = await api(null).rpc("site_lead_submit", { p: { request_id: crypto.randomUUID(), campaign: slug, name: "Tentativa Teste", phone: phone(), city: "Santos", uf: "SP", interests: ["performance"], contact_consent_version: "site-v1" } });

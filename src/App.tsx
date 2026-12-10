@@ -2,13 +2,15 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation, useParams } from "react-router-dom";
-import Home from "./site/Home";
 import { OriginCapture } from "./site/origin";
-const HpCare = lazy(() => import("./site/Care"));
-const Performance = lazy(() => import("./site/Performance"));
+import { currentHostBrand, PARTNERSHIP_URL, type Brand } from "./site/brands";
+const Group = lazy(() => import("./site/brands/Group"));
+const HpCare = lazy(() => import("./site/brands/Care"));
+const Performance = lazy(() => import("./site/brands/Performance"));
 const EventPage = lazy(() => import("./site/EventPage"));
+const GoRedirect = lazy(() => import("./site/GoRedirect"));
 import TrabalheConosco from "./pages/TrabalheConosco";
 import NotFound from "./pages/NotFound";
 import FeatureGate from "./components/hp/FeatureGate";
@@ -108,7 +110,7 @@ const PhysioPatients = lazy(() => import("./fisio/Patients"));
 const PhysioAgenda = lazy(() => import("./fisio/Agenda"));
 const PhysioSettings = lazy(() => import("./fisio/Settings"));
 const Partner = lazy(() => import("./pages/portal/Partner"));
-const AcademyLanding = lazy(() => import("./academy/Landing"));
+const AcademyLanding = lazy(() => import("./site/brands/Academy"));
 const AcademyLegal = lazy(() => import("./academy/Legal"));
 import CookieNotice from "@/components/CookieNotice";
 const AcademyAluno = lazy(() => import("./academy/Aluno"));
@@ -149,6 +151,11 @@ const R = {
   portal: ["member", "teacher", "manager", "ops_admin", "unit_manager", "sales", "finance", "physio", "partner"] as AppRole[],
 };
 /** Endereço antigo de curso (/academy/:slug) leva à formação no aplicativo do aluno. */
+const EventoAntigo = () => { const { slug } = useParams(); const { search } = useLocation(); return <Navigate to={`/eventos/${slug ?? ""}${search}`} replace />; };
+// subdomínio de marca: a raiz mostra a marca, e o caminho antigo dela leva à raiz (uma só versão de cada página)
+const HostRoot = () => { const b = currentHostBrand(); return b === "care" ? <HpCare /> : b === "performance" ? <Performance /> : b === "academy" ? <AcademyLanding /> : <Group />; };
+const BrandPath = ({ brand, children }: { brand: Brand; children: JSX.Element }) => { const { search, hash } = useLocation(); return currentHostBrand() === brand ? <Navigate to={{ pathname: "/", search, hash }} replace /> : children; };
+const Apresentacao = () => { useEffect(() => { window.location.replace(PARTNERSHIP_URL + window.location.search); }, []); return <p className="p-8 text-center"><a href={PARTNERSHIP_URL} className="underline">Abrir a apresentação</a></p>; };
 const CursoAntigo = () => { const { slug } = useParams(); return <Navigate to={`/aluno/formacao/${slug ?? ""}`} replace />; };
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
@@ -184,10 +191,13 @@ const App = () => (
           <AskProvider>
           <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-navy-400" role="status">Carregando…</div>}>
             <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/care" element={<HpCare />} />
-              <Route path="/performance" element={<Performance />} />
-              <Route path="/performance/eventos/:slug" element={<EventPage />} />
+              <Route path="/" element={<HostRoot />} />
+              <Route path="/care" element={<BrandPath brand="care"><HpCare /></BrandPath>} />
+              <Route path="/performance" element={<BrandPath brand="performance"><Performance /></BrandPath>} />
+              <Route path="/performance/tennis/partnership/*" element={<Apresentacao />} />
+              <Route path="/eventos/:slug" element={<EventPage />} />
+              <Route path="/performance/eventos/:slug" element={<EventoAntigo />} />
+              <Route path="/go/:code" element={<GoRedirect />} />
               <Route path="/trabalhe-conosco" element={<TrabalheConosco />} />
               <Route path="/avaliacao" element={<Avaliacao />} />
               <Route path="/seja-parceiro" element={<SejaParceiro />} />
@@ -299,7 +309,7 @@ const App = () => (
               <Route path="/boas-vindas" element={g(R.portal, <Welcome />)} />
               {/* HP Group Academy: página pública; o aplicativo do aluno fica em /aluno */}
               <Route path="/privacidade" element={<AcademyLegal doc="site" />} />
-              <Route path="/academy" element={<AcademyLanding />} />
+              <Route path="/academy" element={<BrandPath brand="academy"><AcademyLanding /></BrandPath>} />
               <Route path="/academy/oportunidades" element={g(R.portal, <Oportunidades />)} />
               <Route path="/academy/privacidade" element={<AcademyLegal doc="privacidade" />} />
               <Route path="/academy/termos" element={<AcademyLegal doc="termos" />} />

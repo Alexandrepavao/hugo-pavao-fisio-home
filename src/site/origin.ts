@@ -10,7 +10,7 @@ interface FirstVisit { utm: Record<string, string>; entry_path: string; referrer
 
 const FIRST = "hp_first_visit";
 const linkKey = (slug: string) => `hp_link:${slug}`;
-export const eventSlugOf = (pathname: string) => /^\/performance\/eventos\/([a-z0-9-]{3,50})\/?$/.exec(pathname)?.[1];
+export const eventSlugOf = (pathname: string) => /^(?:\/performance)?\/eventos\/([a-z0-9-]{3,50})\/?$/.exec(pathname)?.[1];
 
 const read = (s: Storage, k: string) => { try { return s.getItem(k); } catch { return null; } };
 const write = (s: Storage, k: string, v: string) => { try { s.setItem(k, v); } catch { /* sem armazenamento */ } };
