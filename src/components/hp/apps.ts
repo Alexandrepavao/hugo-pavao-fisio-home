@@ -31,7 +31,7 @@ const PREFIXES: Record<Exclude<AppId, "hub">, string[]> = {
   gestao: ["/admin/adm", "/admin/pessoas", "/admin/responsaveis", "/admin/chamados", "/admin/programas", "/admin/equipe", "/admin/configuracoes", "/admin/auditoria", "/admin/ver-como", "/admin/evidencias", "/admin/casos-educativos", "/admin/status"],
   fin: ["/admin/financeiro", "/admin/contas-corporativas"],
   crm: ["/admin/crm"],
-  pages: ["/admin/paginas", "/admin/captacao-leads", "/admin/pesquisas"],
+  pages: ["/admin/paginas", "/admin/eventos", "/admin/captacao-leads", "/admin/pesquisas"],
   marketing: ["/admin/marketing"],
   operacao: ["/admin/agenda", "/admin/acompanhamento"],
   academy: ["/admin/academy"],

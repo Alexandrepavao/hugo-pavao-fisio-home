@@ -4,7 +4,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation, useParams } from "react-router-dom";
-import Index from "./pages/Index";
+import Home from "./site/Home";
+import { OriginCapture } from "./site/origin";
+const HpCare = lazy(() => import("./site/Care"));
+const Performance = lazy(() => import("./site/Performance"));
+const EventPage = lazy(() => import("./site/EventPage"));
 import TrabalheConosco from "./pages/TrabalheConosco";
 import NotFound from "./pages/NotFound";
 import FeatureGate from "./components/hp/FeatureGate";
@@ -73,6 +77,8 @@ const PfSettings = lazy(() => import("./pages/admin/finance/personal/PfSettings"
 const AcademyAdmin = lazy(() => import("./pages/admin/AcademyAdmin"));
 const AcademyRevisao = lazy(() => import("./pages/admin/AcademyRevisao"));
 const Care = lazy(() => import("./pages/admin/Care"));
+const EventsAdmin = lazy(() => import("./pages/admin/site/EventsAdmin"));
+const EventEditor = lazy(() => import("./pages/admin/site/EventEditor"));
 const Partners = lazy(() => import("./pages/admin/Partners"));
 const Research = lazy(() => import("./pages/admin/Research"));
 const CorporateAccounts = lazy(() => import("./pages/admin/CorporateAccounts"));
@@ -154,7 +160,7 @@ const ALIASES: Record<string, Record<string, string>> = {
   administrativo: { "": "/admin/adm", diretorio: "/admin/adm/diretorio", pendencias: "/admin/adm/pendencias" },
   gestao: { "": "/admin/adm", pessoas: "/admin/pessoas", equipe: "/admin/equipe", configuracoes: "/admin/configuracoes", auditoria: "/admin/auditoria", diretorio: "/admin/adm/diretorio", pendencias: "/admin/adm/pendencias" },
   operacao: { "": "/admin/agenda", agenda: "/admin/agenda", acompanhamento: "/admin/acompanhamento" },
-  pages: { "": "/admin/paginas", paginas: "/admin/paginas", captacao: "/admin/captacao-leads", pesquisas: "/admin/pesquisas" },
+  pages: { "": "/admin/paginas", paginas: "/admin/paginas", captacao: "/admin/captacao-leads", pesquisas: "/admin/pesquisas", eventos: "/admin/eventos" },
   produtividade: { "": "/admin/meu-dia" },
 };
 const AppAlias = ({ app }: { app: keyof typeof ALIASES }) => {
@@ -174,10 +180,14 @@ const App = () => (
         <AuthProvider>
           <ViewAsBanner />
           <CookieNotice />
+          <OriginCapture />
           <AskProvider>
           <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-navy-400" role="status">Carregando…</div>}>
             <Routes>
-              <Route path="/" element={<Index />} />
+              <Route path="/" element={<Home />} />
+              <Route path="/care" element={<HpCare />} />
+              <Route path="/performance" element={<Performance />} />
+              <Route path="/performance/eventos/:slug" element={<EventPage />} />
               <Route path="/trabalhe-conosco" element={<TrabalheConosco />} />
               <Route path="/avaliacao" element={<Avaliacao />} />
               <Route path="/seja-parceiro" element={<SejaParceiro />} />
@@ -208,6 +218,8 @@ const App = () => (
                 <Route path="pessoas" element={g(R.people, <People />)} />
                 <Route path="paginas" element={g(R.pages, <Pages />)} />
                 <Route path="paginas/:id" element={g(R.pages, <PageEditor />)} />
+                <Route path="eventos" element={g(R.pages, <EventsAdmin />)} />
+                <Route path="eventos/:id" element={g(R.pages, <EventEditor />)} />
                 <Route path="crm" element={g(R.people, <Outlet />)}>
                   <Route index element={<CrmDashboard />} />
                   <Route path="leads" element={<CrmLeads />} />

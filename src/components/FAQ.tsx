@@ -18,7 +18,7 @@ const faqs = [
   },
   {
     q: "A HP atende em qualquer cidade do Brasil?",
-    a: "Atuamos nacionalmente através da rede de fisioterapeutas parceiros e a cobertura cresce continuamente. Envie a sua cidade pelo WhatsApp e confirmamos a disponibilidade de um profissional na sua região.",
+    a: "Fora de São Paulo capital e do Grande ABC, o atendimento depende de haver um fisioterapeuta parceiro disponível na sua região. Informe a sua cidade no questionário e confirmamos antes de qualquer agendamento.",
   },
   {
     q: "Como vocês selecionam os fisioterapeutas da rede em cada região?",

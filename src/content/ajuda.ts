@@ -152,6 +152,7 @@ const MODULOS: Record<string, HelpEntry> = {
   "/admin/crm/conversas": m("Conversas", "Mensagens dos leads e contatos, com a ficha do lead ao lado.", "Responder e acompanhar conversas.", "—", [], ["conteudo"]),
   "/admin/crm/relatorios": m("Relatórios do CRM", "Indicadores comerciais da sua unidade; cada cartão explica o cálculo.", "Analisar conversão e desempenho.", "Conversão entre etapas e desempenho comercial.", [], ["filtros", "cartoes", "graficos"]),
   "/admin/paginas": m("Páginas", "Páginas do site e formulários de captação.", "Criar, editar e publicar uma página.", "—", [], ["acoes", "tabela"]),
+  "/admin/eventos": m("Eventos e site", "Landing de eventos, contatos recebidos pelo site, links com QR code e depoimentos publicados.", "Criar um evento, publicar e acompanhar os contatos.", "Visita, envio e venda são medidas diferentes; sem dado não é zero.", [], ["acoes", "tabela"]),
   "/admin/captacao-leads": m("Captação de leads", "Resultados do quiz de avaliação e de parceria e configuração do WhatsApp.", "Ver de onde vêm os leads.", "Respostas, pessoas e oportunidades são coisas diferentes; clique no WhatsApp não é mensagem enviada.", [], ["filtros", "cartoes", "graficos"]),
   "/admin/pesquisas": m("Pesquisas", "Pesquisas de satisfação e NPS.", "Acompanhar respostas.", "—", [], ["filtros", "cartoes", "conteudo"]),
   "/admin/marketing": m("Visão geral do Marketing", "Investimento, leads e retorno das campanhas.", "Ver o desempenho do período.", "Investimento × leads × retorno.", [], ["filtros", "cartoes", "graficos"]),

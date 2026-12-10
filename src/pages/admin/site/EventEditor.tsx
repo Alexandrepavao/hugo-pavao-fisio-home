@@ -1,0 +1,280 @@
+// Editor de um evento: página, formulário e CRM, links com QR code, contatos e métricas.
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import QRCode from "qrcode";
+import { supabase } from "@/lib/supabase";
+import { PeriodFilter } from "@/lib/PeriodFilter";
+import { presetRange, toExclusive, type RangePreset } from "@/lib/period";
+import { Badge, btnGhost, btnPrimary, errText, inputCls, KpiGrid, Msg, PageHead, StatCard, State, Table, Tabs, Td, useMsg } from "@/lib/ui";
+import { CAPTURE_LABEL, INTERESTS, MODE_DEFAULTS, type CaptureMode, type Interest } from "@/site/data";
+import { EVENT_IMAGES } from "@/site/eventImages";
+import { useStaff } from "@/pages/admin/crm/conversas/api";
+import { publicUrl, STATUS, Submissions, type Campaign } from "./common";
+
+type Save = (patch: Record<string, unknown>) => Promise<boolean>;
+
+const Field = ({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) => (
+  <label className={`block text-sm ${wide ? "sm:col-span-2" : ""}`}><span className="block text-xs text-muted-foreground mb-1">{label}</span>{children}</label>
+);
+
+const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
+  const [f, setF] = useState({
+    name: c.name, slug: c.slug, capture_mode: c.capture_mode, starts_on: c.starts_on ?? "", ends_on: c.ends_on ?? "", location: c.location ?? "", channel: c.channel ?? "", partner_name: c.partner_name ?? "",
+  });
+  const [content, setContent] = useState<Record<string, string>>(c.content as Record<string, string>);
+  const d = MODE_DEFAULTS[f.capture_mode];
+  const input = (k: keyof typeof f, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <Field label={label}><input className={inputCls} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...props} /></Field>
+  );
+  const copy = (k: string, label: string, placeholder = "", rows = 0) => (
+    <Field label={label} wide>
+      {rows
+        ? <textarea className={inputCls} rows={rows} maxLength={1500} value={content[k] ?? ""} placeholder={placeholder} onChange={(e) => setContent({ ...content, [k]: e.target.value })} />
+        : <input className={inputCls} maxLength={200} value={content[k] ?? ""} placeholder={placeholder} onChange={(e) => setContent({ ...content, [k]: e.target.value })} />}
+    </Field>
+  );
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void save({ ...f, content }); }} className="space-y-5">
+      <fieldset className="hp-card p-4 grid gap-3 sm:grid-cols-2">
+        <legend className="sr-only">Dados do evento</legend>
+        {input("name", "Nome do evento", { required: true })}
+        {input("slug", c.published_at ? "Endereço (não muda depois de publicado)" : "Endereço", { disabled: !!c.published_at, required: true })}
+        <Field label="Finalidade da captação">
+          <select className={inputCls} value={f.capture_mode} onChange={(e) => setF({ ...f, capture_mode: e.target.value as CaptureMode })}>{Object.entries(CAPTURE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        </Field>
+        {input("location", "Local")}
+        {input("starts_on", "Começa em", { type: "date" })}
+        {input("ends_on", "Termina em", { type: "date" })}
+        {input("partner_name", "Parceiro do evento")}
+        {input("channel", "Canal principal (para relatórios)")}
+      </fieldset>
+      <fieldset className="hp-card p-4 grid gap-3 sm:grid-cols-2">
+        <legend className="sr-only">Textos e imagem</legend>
+        {copy("headline", "Título da abertura", d.headline, 2)}
+        {copy("context", "Texto de apoio (contexto do evento)", "", 3)}
+        {copy("cta_label", "Texto do botão", d.cta_label)}
+        {copy("subtitle", "Título da seção das frentes", "Tudo o que a HP pode fazer por você")}
+        {copy("performance_text", "Texto sobre a Performance neste evento", "", 3)}
+        {copy("form_title", "Título do formulário", d.form_title)}
+        {copy("confirmation_title", "Título da confirmação", d.confirmation_title)}
+        {copy("confirmation_text", "Mensagem de confirmação", d.confirmation_text, 2)}
+        <Field label="Foto">
+          <select className={inputCls} value={content.image ?? "forca"} onChange={(e) => setContent({ ...content, image: e.target.value })}>{Object.entries(EVENT_IMAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        </Field>
+        {copy("image_url", "Ou foto própria (endereço https)")}
+      </fieldset>
+      <button type="submit" className={btnPrimary}>Salvar</button>
+    </form>
+  );
+};
+
+const FormTab = ({ c, save }: { c: Campaign; save: Save }) => {
+  const staff = useStaff().data ?? [];
+  const [s, setS] = useState({
+    interests: (c.settings.interests ?? []) as Interest[], require_email: !!c.settings.require_email, ask_city: c.settings.ask_city !== false,
+    whatsapp_phone: c.settings.whatsapp_phone ?? "", whatsapp_message: c.settings.whatsapp_message ?? "", tags: (c.settings.tags ?? []).join(", "), owner_user_id: c.settings.owner_user_id ?? "",
+  });
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void save({
+      settings: {
+        interests: s.interests, require_email: s.require_email, ask_city: s.ask_city,
+        ...(s.whatsapp_phone && { whatsapp_phone: s.whatsapp_phone.replace(/\D/g, "") }), ...(s.whatsapp_message && { whatsapp_message: s.whatsapp_message }),
+        ...(s.owner_user_id && { owner_user_id: s.owner_user_id }), tags: s.tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 5),
+      },
+    });
+  };
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      <fieldset className="hp-card p-4">
+        <legend className="sr-only">Formulário</legend>
+        <p className="text-sm font-medium mb-2">Interesses oferecidos</p>
+        <div className="grid gap-1 sm:grid-cols-2">
+          {INTERESTS.map((i) => (
+            <label key={i.id} className="flex items-center gap-2 text-sm py-1">
+              <input type="checkbox" checked={s.interests.includes(i.id)} onChange={(e) => setS({ ...s, interests: e.target.checked ? [...s.interests, i.id] : s.interests.filter((x) => x !== i.id) })} />
+              {i.label} <span className="text-muted-foreground">({i.brand})</span>
+            </label>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-sm mt-4"><input type="checkbox" checked={s.ask_city} onChange={(e) => setS({ ...s, ask_city: e.target.checked })} />Pedir cidade e UF (sempre pedidas quando o interesse é atendimento domiciliar)</label>
+        <label className="flex items-center gap-2 text-sm mt-2"><input type="checkbox" checked={s.require_email} onChange={(e) => setS({ ...s, require_email: e.target.checked })} />E-mail obrigatório (já é para Academy e parceria)</label>
+      </fieldset>
+      <fieldset className="hp-card p-4 grid gap-3 sm:grid-cols-2">
+        <legend className="sr-only">Encaminhamento no CRM</legend>
+        <Field label="Responsável pelos contatos">
+          <select className={inputCls} value={s.owner_user_id} onChange={(e) => setS({ ...s, owner_user_id: e.target.value })}>
+            <option value="">Distribuição automática</option>
+            {staff.map((u) => <option key={u.user_id} value={u.user_id}>{u.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Etiquetas extras (até 5, separadas por vírgula)"><input className={inputCls} value={s.tags} onChange={(e) => setS({ ...s, tags: e.target.value })} /></Field>
+        <Field label="WhatsApp da confirmação (só números, com 55)"><input className={inputCls} inputMode="numeric" value={s.whatsapp_phone} placeholder="5511900000000" onChange={(e) => setS({ ...s, whatsapp_phone: e.target.value })} /></Field>
+        <Field label="Mensagem pronta (sem dados sensíveis)"><input className={inputCls} maxLength={200} value={s.whatsapp_message} onChange={(e) => setS({ ...s, whatsapp_message: e.target.value })} /></Field>
+        <p className="sm:col-span-2 text-xs text-muted-foreground">Etiquetas automáticas: origem:evento, evento:{c.slug} e interesse:… . Cada frente escolhida abre uma oportunidade no funil correspondente. Ninguém vira paciente, parceiro ou aluno só por preencher o formulário. E-mail de confirmação automático ainda não está ligado.</p>
+      </fieldset>
+      <button type="submit" className={btnPrimary}>Salvar</button>
+    </form>
+  );
+};
+
+interface LinkRow { id: string; code: string; label: string; kind: string; active: boolean }
+const KINDS: Record<string, string> = { banner: "Banner", presentation: "Apresentação", reception: "Recepção", print: "Impresso", team: "Equipe", other: "Outro" };
+
+const QrCard = ({ title, url, file, children }: { title: string; url: string; file: string; children?: React.ReactNode }) => {
+  const [src, setSrc] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { void QRCode.toDataURL(url, { width: 720, margin: 2, errorCorrectionLevel: "M" }).then(setSrc); }, [url]);
+  return (
+    <li className="hp-card p-4 flex gap-4 items-start">
+      {src && <img src={src} alt={`QR code: ${title}`} className="h-28 w-28 shrink-0" />}
+      <div className="min-w-0">
+        <p className="font-medium">{title}</p>
+        {children}
+        <p className="text-xs text-muted-foreground break-all mt-1">{url}</p>
+        <div className="flex flex-wrap gap-2 mt-2">
+          <button type="button" className={`${btnGhost} hp-btn-sm`} onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}>{copied ? "Copiado" : "Copiar link"}</button>
+          {src && <a className={`${btnGhost} hp-btn-sm`} href={src} download={`${file}.png`}>Baixar QR</a>}
+        </div>
+      </div>
+    </li>
+  );
+};
+
+const LinksTab = ({ c }: { c: Campaign }) => {
+  const qc = useQueryClient();
+  const [msg, m] = useMsg();
+  const [f, setF] = useState({ label: "", code: "", kind: "banner" });
+  const list = useQuery({
+    queryKey: ["site-links", c.id],
+    queryFn: async () => { const { data, error } = await supabase.from("site_campaign_links").select("id, code, label, kind, active").eq("campaign_id", c.id).order("created_at"); if (error) throw error; return data as LinkRow[]; },
+  });
+  const done = () => qc.invalidateQueries({ queryKey: ["site-links", c.id] });
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { error } = await supabase.rpc("site_link_save", { p: { campaign_id: c.id, code: f.code, label: f.label, kind: f.kind, utm_source: f.code, utm_medium: "qr" } });
+    if (error) return m.err(error.code === "23505" ? "Já existe um link com esse código neste evento." : /code/.test(error.message) ? "Código: use de 2 a 30 letras minúsculas, números e hífens." : errText(error));
+    m.ok("Link criado."); setF({ label: "", code: "", kind: f.kind }); void done();
+  };
+  const toggle = async (l: LinkRow) => { const { error } = await supabase.rpc("site_link_save", { p: { id: l.id, active: !l.active } }); if (error) m.err(errText(error)); void done(); };
+  return (
+    <div>
+      <p className="text-sm text-muted-foreground mb-3">Crie um link por ponto (banner, apresentação, recepção) para saber de onde cada pessoa veio. O QR code aponta para <b>{window.location.origin}</b>: gere o material impresso a partir do endereço definitivo.</p>
+      {c.status !== "published" && <p role="status" className="text-sm mb-3"><Badge tone="warning">Rascunho</Badge> Os links só abrem para o público depois de publicar.</p>}
+      <Msg m={msg} />
+      <form onSubmit={add} className="hp-card p-4 mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end">
+        <Field label="Nome do ponto"><input className={inputCls} required maxLength={80} value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
+        <Field label="Código no link"><input className={inputCls} required pattern="[a-z0-9\-]{2,30}" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toLowerCase() })} /></Field>
+        <Field label="Tipo"><select className={inputCls} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <button type="submit" className={btnPrimary}>Criar link</button>
+      </form>
+      <State loading={list.isLoading} error={list.error} />
+      <ul className="grid gap-3 lg:grid-cols-2">
+        <QrCard title="Link geral do evento" url={publicUrl(c.slug)} file={`qr-${c.slug}`} />
+        {list.data?.map((l) => (
+          <QrCard key={l.id} title={l.label} url={publicUrl(c.slug, l.code)} file={`qr-${c.slug}-${l.code}`}>
+            <p className="text-xs text-muted-foreground">{KINDS[l.kind]} · {l.active ? "ativo" : "desativado (não identifica mais o ponto)"} · <button type="button" className="underline" onClick={() => toggle(l)}>{l.active ? "Desativar" : "Reativar"}</button></p>
+          </QrCard>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+interface Metrics {
+  window_days: number; visits: number; cta_clicks: number; form_starts: number; submissions: number; new_contacts: number; returning_contacts: number; pending_crm: number;
+  opportunities: number; opportunities_new: number; appointments: number; sales: number; sales_cents: number | null;
+  by_interest: { interest: string; label: string; submissions: number }[]; by_link: { code: string | null; label: string; visits: number; submissions: number }[];
+}
+
+const MetricsTab = ({ c }: { c: Campaign }) => {
+  const [preset, setPreset] = useState<RangePreset>("ano"); const [custom, setCustom] = useState(presetRange("ano"));
+  const { from, to } = preset === "personalizado" ? custom : presetRange(preset);
+  const q = useQuery({
+    queryKey: ["site-metrics", c.id, from, to],
+    queryFn: async () => { const { data, error } = await supabase.rpc("site_campaign_metrics", { p_campaign: c.id, p_from: new Date(`${from}T00:00:00`).toISOString(), p_to: toExclusive(to) }); if (error) throw error; return data as Metrics; },
+  });
+  const m = q.data;
+  const money = (v: number) => (v / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return (
+    <div>
+      <PeriodFilter preset={preset} from={custom.from} to={custom.to} defaultPreset="ano"
+        onPreset={(p) => { setPreset(p); if (p !== "personalizado") setCustom(presetRange(p)); }}
+        onFrom={(v) => setCustom((x) => ({ ...x, from: v }))} onTo={(v) => setCustom((x) => ({ ...x, to: v }))}
+        onClear={() => { setPreset("ano"); setCustom(presetRange("ano")); }} />
+      <State loading={q.isLoading} error={q.error} />
+      {m && <>
+        <KpiGrid>
+          <StatCard label="Visitas à landing" value={m.visits} basis="Navegadores que abriram a página. Quem recusou cookies não é contado." />
+          <StatCard label="Cliques no botão" value={m.cta_clicks} basis="Navegadores que tocaram no botão principal." />
+          <StatCard label="Formulários iniciados" value={m.form_starts} basis="Navegadores que começaram a preencher." />
+          <StatCard label="Contatos enviados" value={m.submissions} basis="Envios distintos; repetir o mesmo envio não conta duas vezes." caveat={m.pending_crm ? `${m.pending_crm} ainda fora do CRM` : undefined} />
+          <StatCard label="Pessoas novas" value={m.new_contacts} basis="Contatos que não existiam na base." />
+          <StatCard label="Já estavam na base" value={m.returning_contacts} basis="Pessoas já cadastradas que voltaram por este evento." />
+          <StatCard label="Oportunidades" value={m.opportunities} basis={`Oportunidades ligadas aos envios; ${m.opportunities_new} abertas por este evento.`} />
+          <StatCard label="Agendamentos" value={m.appointments} basis={`Criados até ${m.window_days} dias depois do envio, sem os cancelados.`} />
+          <StatCard label="Vendas atribuídas" value={m.sales_cents === null ? "sem vendas" : money(m.sales_cents)} unavailable={m.sales_cents === null}
+            basis={`Venda confirmada até ${m.window_days} dias depois do envio, quando este foi o último contato pelo site antes dela. É uma regra de atribuição, não prova de causa.`} />
+        </KpiGrid>
+        <p className="text-xs text-muted-foreground my-3">Os números contam só o que esta landing mediu: visitas à página inicial do site não entram no evento, e navegadores sem JavaScript ou com cookies recusados ficam de fora das visitas (os envios contam sempre).</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div><p className="text-sm font-medium mb-2">Por interesse</p>
+            {m.by_interest.length ? <Table head={["Interesse", "Contatos"]} right={[1]}>{m.by_interest.map((i) => <tr key={i.interest}><Td>{i.label}</Td><Td num>{i.submissions}</Td></tr>)}</Table> : <State empty emptyText="Sem contatos no período." />}
+          </div>
+          <div><p className="text-sm font-medium mb-2">Por ponto</p>
+            <Table head={["Ponto", "Visitas", "Contatos"]} right={[1, 2]}>{m.by_link.map((l) => <tr key={l.code ?? "-"}><Td>{l.label}</Td><Td num>{l.visits}</Td><Td num>{l.submissions}</Td></tr>)}</Table>
+          </div>
+        </div>
+      </>}
+    </div>
+  );
+};
+
+const EventEditor = () => {
+  const { id = "" } = useParams();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState("pagina");
+  const [msg, m] = useMsg();
+  const q = useQuery({
+    queryKey: ["site-campaign", id],
+    queryFn: async () => { const { data, error } = await supabase.from("site_campaigns").select("*").eq("id", id).single(); if (error) throw error; return data as unknown as Campaign; },
+  });
+  const c = q.data;
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ["site-campaign", id] }); void qc.invalidateQueries({ queryKey: ["site-campaigns"] }); void qc.invalidateQueries({ queryKey: ["site-event"] }); };
+  const save: Save = async (patch) => {
+    const { error } = await supabase.rpc("site_campaign_save", { p: { id, ...patch } });
+    if (error) { m.err(error.code === "23505" ? "Já existe um evento com esse endereço." : errText(error)); return false; }
+    m.ok("Salvo."); refresh(); return true;
+  };
+  const setStatus = async (status: Campaign["status"]) => {
+    const { error } = await supabase.rpc("site_campaign_set_status", { p_id: id, p_status: status });
+    if (error) return m.err(errText(error));
+    m.ok(status === "published" ? "Publicado: o endereço e o formulário estão abertos." : status === "closed" ? "Encerrado: o formulário não aceita mais envios." : "Voltou a rascunho."); refresh();
+  };
+
+  return (
+    <div>
+      <PageHead eyebrow="Eventos e site" title={c?.name ?? "Evento"} hint={c ? `/performance/eventos/${c.slug} · ${CAPTURE_LABEL[c.capture_mode]}` : undefined}
+        actions={c ? <>
+          <Badge tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Badge>
+          <a className={btnGhost} href={publicUrl(c.slug)} target="_blank" rel="noopener noreferrer">{c.status === "published" ? "Abrir página" : "Pré-visualizar"}</a>
+          {c.status !== "published" && <button type="button" className={btnPrimary} onClick={() => setStatus("published")}>Publicar</button>}
+          {c.status === "published" && <><button type="button" className={btnGhost} onClick={() => setStatus("draft")}>Despublicar</button><button type="button" className={btnGhost} onClick={() => setStatus("closed")}>Encerrar</button></>}
+        </> : undefined} />
+      <Link to="/admin/eventos" className="text-sm text-accent hover:underline">← Todos os eventos</Link>
+      <State loading={q.isLoading} error={q.error} />
+      <Msg m={msg} />
+      {c && <>
+        <Tabs value={tab} onChange={(v) => { setTab(v); m.clear(); }} tabs={[["pagina", "Página"], ["formulario", "Formulário e CRM"], ["links", "Links e QR"], ["contatos", "Contatos"], ["metricas", "Métricas"]]} />
+        {tab === "pagina" && <PageTab key={c.slug} c={c} save={save} />}
+        {tab === "formulario" && <FormTab c={c} save={save} />}
+        {tab === "links" && <LinksTab c={c} />}
+        {tab === "contatos" && <Submissions campaignId={c.id} />}
+        {tab === "metricas" && <MetricsTab c={c} />}
+      </>}
+    </div>
+  );
+};
+
+export default EventEditor;
