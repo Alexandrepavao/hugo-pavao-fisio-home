@@ -86,6 +86,6 @@ Endereço impresso: `https://hpfisioterapia.com.br/go/heart`. Destino inicial: `
 
 ## Observações fora do escopo
 
-- A página publicada hoje mostra três depoimentos com foto e cinco estrelas sem registro de autorização. O novo site não os usa.
+- O novo site só mostra depoimentos com autorização registrada no Hub; os três da página atual não foram reaproveitados.
 - `terapia-manual.jpg` (usada na Academy antiga) mostra o logotipo de outra empresa; um dos vídeos de tênis mostra uma marca de roupa na camisa.
 - Link de evento compartilhado mostra a prévia genérica do site.

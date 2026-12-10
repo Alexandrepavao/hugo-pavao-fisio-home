@@ -61,7 +61,6 @@ test.describe.serial("Site HP Group e captação de eventos", () => {
       expect(await noOverflow(page), "sem rolagem lateral").toBe(true);
       await settle(page);
       await shot(page, `home-${nome}`);
-      await page.screenshot({ path: `docs/screenshots/site-hp-group/home-primeira-tela-${nome}.png` });
       if (nome === "desktop") await page.getByRole("button", { name: "Acessar" }).click();
       else await page.getByRole("button", { name: "Abrir menu" }).click();
       for (const [label, href] of [["Área do paciente", "/paciente"], ["Portal do fisioterapeuta", "/fisio"], ["Academy (aluno)", "/aluno"]])
