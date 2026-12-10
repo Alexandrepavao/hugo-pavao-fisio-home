@@ -1,69 +1,91 @@
-# Site institucional HP Group e landing de evento
+# Site público HP: quatro marcas e landing de evento
 
-Entregue na branch `feat/site-hp-group-performance`. **Só Dev**: nada foi promovido, nenhuma campanha foi ligada e o DNS não mudou.
+Redesign na branch `feat/redesign-marcas`. **Só Dev**: sem merge, sem produção, sem campanha ligada e sem mudança de DNS.
 
-**Preview:** <https://site-hp-group--hp-group-hub.netlify.app> (login da equipe Netlify; banco Dev). Evento de demonstração (fictício): `/performance/eventos/demonstracao-torneio?p=banner&utm_source=banner&utm_medium=qr&utm_campaign=demonstracao-torneio`.
+**Preview:** <https://redesign-marcas--hp-group-hub.netlify.app> (login da equipe Netlify; banco Dev). Landing: `/go/heart` ou `/eventos/heart`.
 
-## Mapa de rotas
+## Marcas e rotas
 
-| Endereço | O que é | Situação |
-|---|---|---|
-| `/` | Site HP Group: três frentes, slogan, seções, acompanhamento digital, quem está por trás, próximo passo | Novo |
-| `/care` | HP Care: o conteúdo de atendimento que estava na página inicial | Novo |
-| `/performance` | HP Performance, com formulário de interesse (`#contato`; `?interesse=parceria` já marca parceria) | Novo |
-| `/performance/eventos/:slug` | Landing de evento configurável (`?p=código` identifica o ponto/QR) | Novo |
-| `/academy`, `/academy#interesse` | HP Academy | Sem mudança |
-| `/avaliacao`, `/seja-parceiro`, `/trabalhe-conosco` | Quizzes e trabalhe conosco | Sem mudança (cabeçalho e rodapé novos) |
-| `/paciente`, `/fisio`, `/aluno` | Áreas com login (menu **Acessar**) | Sem mudança |
-| `/admin/eventos`, `/admin/eventos/:id` | Eventos, links com QR, contatos, métricas, depoimentos/parceiros/mídia | Novo (app Pages) |
+| Marca | Subdomínio previsto | Caminho enquanto não há DNS | Linguagem |
+|---|---|---|---|
+| HP Group | `hpfisioterapia.com.br` | `/` | marfim e azul profundo, serifa editorial, fios 3D que se trançam em três caminhos |
+| HP Care | `care.hpfisioterapia.com.br` | `/care` | branco quente, sálvia e verde profundo, fotos em arco, um fio que acompanha a jornada |
+| HP Performance | `performance.hpfisioterapia.com.br` | `/performance` | grafite e lima, títulos expandidos, fases em tela cheia que se sobrepõem |
+| HP Academy | `academy.hpfisioterapia.com.br` | `/academy` | papel, azul e cobre, trilhas, estante de cursos, plataforma real |
 
-Âncoras antigas (`/#especialidades`, `/#como-funciona`, `/#cobertura`, `/#faq`, `/#sobre`) redirecionam. `care` e `performance` viraram endereços reservados do HP Pages.
-`/performance/tennis/partnership` **não faz parte deste repositório** (é o site `partners.hpfisioterapia.com.br`) e não foi tocado.
+Outras rotas:
+
+| Endereço | O que é |
+|---|---|
+| `/eventos/:slug` | Landing de evento (identidade Performance, formulário logo após a abertura). `/performance/eventos/:slug` redireciona |
+| `/go/:código` | Endereço permanente impresso em QR; redireciona (302) para o destino definido no Hub |
+| `/performance/tennis/partnership` | Redireciona (302) para a apresentação publicada em `partners.hpfisioterapia.com.br` (que continua intacta) |
+| `/avaliacao`, `/seja-parceiro`, `/trabalhe-conosco`, `/paciente`, `/fisio`, `/aluno`, `/admin/*` | Sem mudança |
+| `/#especialidades`, `/#como-funciona`, `/#cobertura`, `/#faq`, `/#sobre` | Redirecionam para `/care` |
+
+## Subdomínios (preparado, desligado)
+
+`src/site/brands.ts` escolhe a marca pelo nome do host: no subdomínio, `/` mostra a marca e o caminho antigo dela leva a `/`.
+Com `VITE_BRAND_HOSTS=on` os links e o `canonical` passam a usar os subdomínios. Para ligar:
+
+1. DNS: `care`, `performance` e `academy` apontando para o site de produção na Netlify, cadastrados como *domain aliases*.
+2. Variável `VITE_BRAND_HOSTS=on` no ambiente de produção.
+3. Redirecionamentos 301 no `netlify.toml` (só depois do DNS), para não haver duas versões indexáveis:
+   `https://hpfisioterapia.com.br/care` → `https://care.hpfisioterapia.com.br/` (idem `performance` e `academy`).
+4. Trocar o destino de `/go/heart` no Hub para `https://performance.hpfisioterapia.com.br/eventos/heart`.
+5. A sessão de login não passa de um subdomínio para outro: as áreas com login continuam no domínio principal.
+
+## QR `/go/heart`
+
+Endereço impresso: `https://hpfisioterapia.com.br/go/heart`. Destino inicial: `/eventos/heart` com `utm_source=heart`, `utm_medium=qr`,
+`utm_campaign=heart_evento`, `utm_content=qr_principal` e `p=qr-principal`. A edição do evento ainda precisa ser confirmada.
+
+- Só gestor ou administrativo troca o destino (Hub → Pages → Eventos e site → evento → *Links e QR*). Destinos fora de `hpfisioterapia.com.br` são recusados.
+- A contagem de acessos é um total por dia, sem dado pessoal. Acessos ≠ visitantes ≠ leads.
+- Se o banco não responder, a função de borda usa o destino de reserva (`netlify/edge-functions/go.ts`).
+
+**Não distribuir o QR** antes de: rota publicada em produção; destino testado em celulares; envio criando o contato no CRM; origem e etiquetas conferidas.
 
 ## Do formulário ao CRM
 
-1. `site_lead_submit` valida no servidor, grava o envio em `site_submissions` e só então processa o CRM. Se o CRM falhar, o envio fica como “Falhou” no painel, com **Tentar de novo**.
+1. `site_lead_submit` valida no servidor, grava o envio e só então processa o CRM. Se o CRM falhar, o envio fica como “Falhou”, com **Tentar de novo**.
 2. A organização vem do evento publicado (ou do site), nunca da URL. Repetir o mesmo envio não cria outro.
-3. Pessoa existente é reconhecida por e-mail/telefone **e** nome parecido; telefone compartilhado com nome diferente vira cadastro novo com tarefa de conferência. Cadastro existente não é alterado.
-4. Etiquetas: `origem:evento` ou `origem:site`, `evento:<slug>`, `interesse:care|performance|academy-clinica|academy-gestao|parceria`.
-5. Uma oportunidade por frente no funil correspondente, tarefa de primeiro contato e histórico com a origem. Ninguém vira paciente, parceiro ou aluno.
-6. Evento de domínio `site.lead_submitted` fica registrado para futuras cadências (e-mail, OpenBots). Nada é disparado hoje.
+3. Pessoa existente é reconhecida por e-mail/telefone **e** nome parecido; telefone compartilhado com nome diferente vira cadastro novo com tarefa de conferência.
+4. Etiquetas `origem:evento|site`, `evento:<slug>`, `interesse:…`; uma oportunidade por frente, tarefa de contato e histórico. Ninguém vira paciente, parceiro ou aluno.
 
-## Administrar um evento
+## O que se administra no Hub e o que não
 
-Hub → Pages → **Eventos e site** → *Novo evento* → escreva a página, escolha os interesses e o WhatsApp, crie um link por ponto (banner, recepção, apresentação), baixe os QR codes e **Publicar**.
-O QR usa o endereço em que você está: gere o material impresso a partir do domínio definitivo. Rascunho só abre para a equipe.
+| No Hub | No código |
+|---|---|
+| Eventos: textos, parceiro, data, local, foto, interesses, WhatsApp, responsável, etiquetas | Textos e imagens das páginas HP Group, Care, Performance e Academy |
+| Links por ponto, QR codes e destino de `/go/…` | Endereços de subdomínio e redirecionamentos |
+| Contatos, métricas, depoimentos, parceiros, mídia, biografia | Regras comerciais descritas na Academy |
+| Cursos publicados (aparecem na estante da Academy) | |
 
-## Métricas e limites
+## O que é demonstração
 
-Visitas, cliques e início de formulário são por navegador (sessão), só da landing; quem recusou cookies não é contado. Envios contam sempre.
-Agendamentos e vendas usam a janela de atribuição do Marketing (30 dias por padrão); venda só é atribuída quando o envio do evento foi o último contato pelo site antes dela. Sem venda, o painel mostra “sem vendas”, não zero em reais.
+- Fotos e vídeos são de banco licenciado (Mixkit/Pexels), não são da HP.
+- Telas dos aplicativos são reais, com nomes e dados fictícios.
+- Evento `heart` no Dev: textos provisórios, sem data, local ou benefício. Não é o nome oficial do evento.
+- Assinatura da Academy: descrita como **ainda não à venda**. O Hub não tem direito de acesso por assinatura nem cadastro gratuito com catálogo.
+- E-mail de confirmação (Resend) não está implementado.
 
 ## Falta para ir ao ar
 
-**Conteúdo (de quem opera)**
-- Logotipos oficiais de HP Group, Care, Performance e Academy (hoje: monograma HP + nome escrito).
-- Fotos reais da HP (hoje: fotos de banco, ver `src/assets/site/CREDITOS.md`).
-- Biografia e formação de Hugo Pavão aprovadas (cadastrar em *Depoimentos, parceiros e mídia* → Biografia).
-- Depoimentos autorizados, parceiros e imprensa: sem cadastro, as seções não aparecem.
-- Evento real: nome, data, local, parceiro, textos e **número de WhatsApp**.
-- Confirmar o mapa de 16 cidades da rede e o texto de cobertura.
-
-**Configuração e revisão**
-- Revisão jurídica do aviso do formulário, do consentimento promocional (`consent_texts` `site-v1`, minuta) e da Política de Privacidade (cobrir este formulário e a medição da landing).
-- E-mail de confirmação (Resend) **não está implementado**.
-- Variáveis `SUPABASE_URL`/`VITE_SUPABASE_PUBLISHABLE_KEY` na função de borda continuam as mesmas; não há variável nova.
-- Produção: aplicar a migration `20261210000220` (só adiciona; redefine `private.is_reserved_slug`) antes do deploy.
-
-## Observações encontradas (fora do escopo)
-
-- A página inicial publicada hoje mostra três depoimentos com foto e cinco estrelas sem registro de autorização. A nova página não os usa.
-- `hugo-pavao.jpg` e `hugo-pavao-profile.jpg` não parecem ser fotos reais; só `ebook-capa-hp.jpg` foi usada.
-- `terapia-manual.jpg` (usada na Academy) mostra o logotipo de outra empresa.
-- A função de borda marca `noindex` em `/avaliacao`, `/seja-parceiro` e `/privacidade`.
-- Link de evento compartilhado mostra a prévia genérica do site (sem título próprio do evento).
+- Logotipos oficiais de Care, Performance e Academy (hoje: monograma HP + nome escrito; confirmar o logo do Group).
+- Autorização para citar e usar a marca HEART Tennis Academy.
+- Fotos reais da HP, biografia aprovada, depoimentos autorizados.
+- Textos clínicos, comerciais e legais revisados (formulário, consentimento `site-v1`, Política de Privacidade).
+- WhatsApp do evento.
+- Produção: migrations `20261210000220` e `20261210000221` (só adicionam; redefinem `private.is_reserved_slug`) antes do deploy.
 
 ## Testes
 
-`supabase/tests/novos/N55_site_eventos.sql` (27 verificações) e `e2e/novos/N55-site-hp-group.spec.ts` (7 cenários).
-Capturas em `docs/screenshots/site-hp-group/`.
+- `supabase/tests/novos/N55_site_eventos.sql` (27) e `N56_site_qr.sql` (16).
+- `e2e/novos/N55-site-hp-group.spec.ts` (8 cenários), mais R25, R26, R33, N46, N47, N53 e 03 (30).
+
+## Observações fora do escopo
+
+- A página publicada hoje mostra três depoimentos com foto e cinco estrelas sem registro de autorização. O novo site não os usa.
+- `terapia-manual.jpg` (usada na Academy antiga) mostra o logotipo de outra empresa; um dos vídeos de tênis mostra uma marca de roupa na camisa.
+- Link de evento compartilhado mostra a prévia genérica do site.
