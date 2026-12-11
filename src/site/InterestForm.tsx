@@ -43,7 +43,8 @@ interface Props {
   /** Formulário curto de campanha: um interesse só, sem perguntas extras e com autorização marcada pela pessoa. */
   compact?: boolean;
   /** Substitui a confirmação padrão (ex.: mostrar a condição do evento). */
-  renderDone?: (chosen: Interest[], program?: Program) => React.ReactNode;
+  /** `request` identifica o envio confirmado (usado para pedir o pagamento). */
+  renderDone?: (chosen: Interest[], program?: Program, request?: string) => React.ReactNode;
   /** Programa escolhido fora do formulário; `n` muda a cada escolha, para reaplicar a mesma. */
   program?: { id: Program; n: number };
 }
@@ -123,7 +124,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
     setState("done");
   };
 
-  if (state === "done" && renderDone) return <>{renderDone(chosen, has("performance") && f.program ? f.program as Program : undefined)}</>;
+  if (state === "done" && renderDone) return <>{renderDone(chosen, has("performance") && f.program ? f.program as Program : undefined, request.current?.id)}</>;
   if (state === "done") {
     const NEXT = nextSteps();
     const phone = campaign?.settings.whatsapp_phone;
