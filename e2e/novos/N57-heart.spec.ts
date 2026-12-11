@@ -69,11 +69,14 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
       await expect(aviso).toBeVisible();
       await expect(page.locator(".hx-offer b").first()).toBeVisible({ timeout: 30_000 });
       const topoAviso = (await aviso.boundingBox())!.y;
-      for (const alvo of [page.locator(".hx-top img"), page.locator(".hx-kicker"), page.getByRole("heading", { level: 1 }), page.locator(".hx-offer"), page.locator(".hx-for"), page.locator(".hx-hero .hx-btn")]) {
-        const b = (await alvo.boundingBox())!;
-        expect(b.y, "dentro da tela").toBeGreaterThanOrEqual(0);
-        expect(b.y + b.height, "acima do aviso").toBeLessThanOrEqual(topoAviso);
-      }
+      // a abertura entra subindo: só vale a posição depois que a entrada termina
+      await expect(async () => {
+        for (const alvo of [page.locator(".hx-top img"), page.locator(".hx-kicker"), page.getByRole("heading", { level: 1 }), page.locator(".hx-offer"), page.locator(".hx-for"), page.locator(".hx-hero .hx-btn")]) {
+          const b = (await alvo.boundingBox())!;
+          expect(b.y, "dentro da tela").toBeGreaterThanOrEqual(0);
+          expect(b.y + b.height, "acima do aviso").toBeLessThanOrEqual(topoAviso);
+        }
+      }).toPass({ timeout: 10_000 });
       await page.evaluate(() => window.scrollTo({ top: 2000, behavior: "instant" }));
       await page.reload();
       await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
@@ -197,6 +200,38 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     expect(tags).not.toContain("canal:qr-banner");
     expect(errors, errors.join("\n")).toEqual([]);
     await ctx.close();
+  });
+
+  test("a palavra “movimentar” mostra as cenas, deixa escolher o esporte e respeita movimento reduzido", async ({ browser }) => {
+    // com movimento: o filme completo toca, dá para trocar de esporte e pausar
+    const ctx = await browser.newContext({ viewport: MOBILE, locale: "pt-BR", isMobile: true, hasTouch: true, storageState: { cookies: [], origins: [] } });
+    await ctx.addInitScript(() => localStorage.setItem("hp_consent_tracking", "0"));
+    const page = await ctx.newPage();
+    const errors = collectErrors(page);
+    await page.goto("/go/heart");
+    const fecho = page.locator(".hx-final");
+    await fecho.scrollIntoViewIfNeeded();
+    await expect(page.getByRole("heading", { name: "Não espere perder movimentos para descobrir o valor de se movimentar." })).toBeVisible();
+    await expect(fecho.locator("video")).toHaveAttribute("src", "/site/mov-completa.mp4");
+    await expect(fecho.getByRole("button", { name: "Pausar" })).toBeVisible();
+    await fecho.getByRole("button", { name: "Tênis" }).click();
+    await expect(fecho.locator("video")).toHaveAttribute("src", "/site/mov-tenis.mp4");
+    await expect(fecho.getByRole("button", { name: "Tênis" })).toHaveAttribute("aria-pressed", "true");
+    await fecho.getByRole("button", { name: "Pausar" }).click();
+    await expect(fecho.getByRole("button", { name: "Reproduzir" })).toBeVisible();
+    expect(await noOverflow(page)).toBe(true);
+    expect(errors, errors.join("\n")).toEqual([]);
+    await ctx.close();
+
+    // movimento reduzido: só a foto, sem vídeo nem botão de reproduzir
+    const quieto = await visitor(browser, DESKTOP);
+    await quieto.page.goto("/go/heart");
+    await quieto.page.locator(".hx-final").scrollIntoViewIfNeeded();
+    await expect(quieto.page.locator(".hx-final img[src='/site/mov-completa.webp']")).toBeVisible();
+    await expect(quieto.page.locator(".hx-final video")).toHaveCount(0);
+    await expect(quieto.page.locator(".hx-film-play")).toHaveCount(0);
+    expect(quieto.errors, quieto.errors.join("\n")).toEqual([]);
+    await quieto.ctx.close();
   });
 
   test("sem banco e sem imagens, a apresentação continua de pé", async ({ browser }) => {
