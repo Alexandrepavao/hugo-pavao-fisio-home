@@ -245,9 +245,14 @@ const HeartPage = () => {
         </section>
 
         <section className="hx-final">
-          <Reveal>
+          <Reveal className="hx-final-in">
             <img src={simbolo} alt="Símbolo da HP" />
-            <h2>Não espere perder movimentos para descobrir o valor de se <em>movimentar.</em></h2>
+            <h2>
+              <span className="hx-final-lead">Não espere perder movimentos para descobrir</span>{" "}
+              <span className="hx-final-light">o valor de se</span>{" "}
+              <span className="hx-final-key">movimentar.</span>
+            </h2>
+            <Threads className="hx-final-fios" count={7} still={still} />
             <button type="button" className="hx-btn" onClick={goToForm}>Quero conhecer minha condição<ArrowRight size={18} aria-hidden /></button>
           </Reveal>
         </section>
