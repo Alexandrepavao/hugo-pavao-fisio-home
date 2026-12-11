@@ -6,6 +6,7 @@ import { supabase, backendConfigured } from "@/lib/supabase";
 import { currentOrigin } from "./origin";
 import { appHref, brandHref } from "./brands";
 import { A } from "./motion/Smart";
+import SelectEnhancer from "@/components/hp/SelectEnhancer";
 import { ALL_INTERESTS, DETAIL_OPTIONS, INTERESTS, UFS, type Interest, type Program, type PublicEvent } from "./data";
 import "./site.css";
 
@@ -175,6 +176,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
 
   return (
     <form ref={form} onSubmit={submit} onFocus={start} noValidate className="border border-border bg-background p-5 sm:p-10 space-y-6">
+      <SelectEnhancer />
       <input type="text" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-px w-px" />
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">{field("name", "Nome", { autoComplete: "name", maxLength: 120 })}</div>

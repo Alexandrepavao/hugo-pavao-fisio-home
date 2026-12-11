@@ -290,6 +290,18 @@ html.hp-app [data-env-fixed] { padding: .125rem .5rem; border-radius: 9999px; ba
 html.hp-app[data-skin="glass"] .hp-select-menu { background: var(--gl-surface-pop); border-color: var(--gl-border-strong); box-shadow: 0 18px 44px -14px hsl(210 90% 2% / .85), var(--gl-highlight); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
 html.hp-app[data-skin="glass"] .hp-select-item[data-active="1"] { background: hsl(203 55% 30% / .55); }
 html.hp-app[data-skin="glass"] .hp-select-item[data-selected="1"] { background: hsl(var(--gl-action) / .42); color: hsl(var(--gl-text)); }
+/* listas das páginas públicas (HEART e HP Performance): vidro escuro, destaque na cor da marca */
+.hp-select-menu[data-skin] { padding: .375rem; border-radius: 14px; font: 500 15px/1.35 "Figtree Variable", "Archivo Variable", system-ui, sans-serif; -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); animation: hp-select-in .14s ease-out; }
+.hp-select-menu[data-skin] .hp-select-item { padding: .7rem 2.4rem .7rem .9rem; border-radius: 9px; transition: background-color .12s; }
+.hp-select-menu[data-skin] .hp-select-item[data-selected="1"]::after { width: .45rem; height: .8rem; margin-top: -.55rem; }
+.hp-select-menu[data-skin="heart"] { border-color: rgb(110 240 122 / .32); background: rgb(5 34 25 / .94); color: #f2f6ec; box-shadow: 0 22px 50px -16px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .06); }
+.hp-select-menu[data-skin="heart"] .hp-select-item[data-active="1"] { background: rgb(110 240 122 / .14); }
+.hp-select-menu[data-skin="heart"] .hp-select-item[data-selected="1"] { background: #6ef07a; color: #082318; font-weight: 800; }
+.hp-select-menu[data-skin="performance"] { border-color: rgb(200 240 49 / .3); background: rgb(18 20 22 / .95); color: #fff; box-shadow: 0 22px 50px -16px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .06); }
+.hp-select-menu[data-skin="performance"] .hp-select-item[data-active="1"] { background: rgb(200 240 49 / .14); }
+.hp-select-menu[data-skin="performance"] .hp-select-item[data-selected="1"] { background: #c8f031; color: #101214; font-weight: 800; }
+@keyframes hp-select-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hp-select-menu[data-skin] { animation: none; } }
 html.hp-app[data-skin="glass"] select option, html.hp-app[data-skin="glass"] select optgroup { background: hsl(207 55% 14%); color: hsl(var(--gl-text)); }
 
 /* cores das pendências e alertas: fundo SEMPRE azul de vidro; o semântico (âmbar/coral) fica só no ícone, no número e no selo */

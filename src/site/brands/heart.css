@@ -80,6 +80,9 @@
 .hx-sheet .hpg-input:focus { border-bottom-color: var(--hx-vivid); background: rgb(110 240 122 / 0.1); box-shadow: 0 10px 24px -18px var(--hx-vivid); }
 .hx-sheet .hpg-input[aria-invalid="true"] { border-bottom-color: #ff8f86; }
 .hx-sheet .hpg-input option { background: var(--hx-paper); color: var(--hx-ink); }
+/* campo de seleção: seta própria, no verde vivo (a lista aberta é a de .hp-select-menu[data-skin="heart"]) */
+.hx-sheet select.hpg-input, .hx-sheet select.hpg-input:focus { padding-right: 2.6rem; appearance: none; -webkit-appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%236ef07a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.9rem center; background-size: 16px; }
+.hx-sheet select.hpg-input[aria-expanded="true"] { border-bottom-color: var(--hx-vivid); background-color: rgb(110 240 122 / 0.1); }
 .hx-sheet fieldset > div { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .hx-sheet .hpg-choice { align-items: center; gap: 0.55rem; min-height: 48px; padding: 0.5rem 0.7rem; border: 1px solid rgb(242 246 236 / 0.3); border-radius: 8px; background: transparent; transition: background-color 0.2s, border-color 0.2s; }
 .hx-sheet .hpg-choice input { margin: 0; }
