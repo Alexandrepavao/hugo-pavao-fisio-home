@@ -14,7 +14,7 @@ export interface MyStatus {
 }
 export interface Catalog { credit_value_cents: number; price_version: number; cost_tiers: { code: string; label: string; credits: number }[];
   packages: { package_id: string; code: string; name: string; version_id: string; version: number; credits: number; bonus_credits: number; price_cents: number; active: boolean }[] }
-export interface Wallet { exists: boolean; balance_credits: number | null; reserved_credits: number | null; available_credits: number | null; credit_value_cents: number | null; sandbox_payments_enabled: boolean; pending_orders: number }
+export interface Wallet { exists: boolean; balance_credits: number | null; reserved_credits: number | null; available_credits: number | null; credit_value_cents: number | null; sandbox_payments_enabled: boolean; payment_mode?: "sandbox" | "infinitepay"; pending_orders: number }
 export type OppState = "available" | "acquired" | "exhausted" | "closed";
 export interface OppCard { id: string; state: OppState; area: string; modality: string; city: string; state_uf: string; summary: string | null; region: string | null; availability_pref: string | null; requested_at: string; cost_credits: number | null; cost_cents: number | null;
   max_buyers: number; buyers_count: number; sharing_regime: "shared" | "exclusive"; expires_at: string | null; compatible: boolean; block_reason: string | null; purchase_id: string | null; is_demo: boolean }
@@ -23,7 +23,7 @@ export interface Deal { deal_id: string; opportunity_id: string; title: string; 
   next_task_title: string | null; next_task_due_at: string | null; lost_reason: string | null; converted_value_cents: number | null; stage_changed_at: string; has_access: boolean; review_status: string | null; review_window_ends: string }
 export interface LedgerRow { id: number; created_at: string; entry_type: string; credits: number; balance_after: number; reason: string | null; order_id: string | null; purchase_id: string | null; is_sandbox: boolean; value_cents: number | null;
   package_name: string | null; order_amount_cents: number | null; order_status: string | null; opportunity_label: string | null; purchase_status: string | null }
-export interface OrderRow { id: string; created_at: string; status: string; package_name: string; credits: number; bonus_credits: number; amount_cents: number; expires_at: string; paid_at: string | null; is_sandbox: boolean; expired: boolean }
+export interface OrderRow { id: string; created_at: string; status: string; package_name: string; credits: number; bonus_credits: number; amount_cents: number; expires_at: string; paid_at: string | null; is_sandbox: boolean; expired: boolean; provider?: string; checkout_url?: string | null; receipt_url?: string | null }
 export interface Ratio { numerator: number | null; denominator: number | null; value: number | null }
 export interface PartnerKpis { mode: string; from: string; to: string; basis: string; credits_available: number | null; contacts_acquired: number; credits_consumed: number; credits_refunded: number; reviews_refunded: number; evaluations_scheduled: number; conversions: number;
   conversion_rate: Ratio; cost_per_evaluation: { numerator_credits: number; denominator: number; value_credits: number | null; value_cents: number | null }; cost_per_conversion: { numerator_credits: number; denominator: number; value_credits: number | null; value_cents: number | null }; has_data: boolean }

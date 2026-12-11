@@ -144,3 +144,50 @@ test.describe("@novo HP Oportunidades", () => {
     expect(errors).toEqual([]); await ctx.close();
   });
 });
+
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+const WALLET = { exists: true, balance_credits: 200, reserved_credits: 0, available_credits: 200, credit_value_cents: 80, sandbox_payments_enabled: false, payment_mode: "infinitepay", pending_orders: 0 };
+
+test.describe("@novo HP Oportunidades · InfinitePay (HTTP simulado)", () => {
+  test("em ambiente de testes não há botão de pagamento real", async ({ context, page }) => {
+    await loginAs(context, Q.parceiro); await page.goto("/academy/oportunidades?aba=carteira");
+    await expect(page.getByText("Ambiente de testes (sandbox).")).toBeVisible(); await expect(page.getByTestId("ip-pay")).toHaveCount(0);
+  });
+
+  test("pagar: o navegador só pede o link ao servidor e é levado ao endereço https devolvido", async ({ context, page }) => {
+    await loginAs(context, Q.parceiro); let sent: Record<string, string> | null = null;
+    await page.route("**/rest/v1/rpc/mkt_my_wallet", (r) => r.fulfill({ json: WALLET, headers: CORS }));
+    await page.route("**/functions/v1/credits-infinitepay/checkout", async (r) => { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS }); sent = r.request().postDataJSON(); return r.fulfill({ json: { checkout_url: "https://checkout.exemplo.invalid/abc", order_nsu: "o-1" }, headers: CORS }); });
+    await page.route("https://checkout.exemplo.invalid/**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>checkout simulado</h1>" }));
+    await page.goto("/academy/oportunidades?aba=carteira"); await expect(page.getByText("Pagamento pela InfinitePay.")).toBeVisible();
+    await page.getByTestId("pkg-p500").click(); await page.getByTestId("ip-pay").click(); await page.waitForURL("https://checkout.exemplo.invalid/abc");
+    expect(Object.keys(sent!).sort()).toEqual(["idempotency_key", "package_id"]);                  // nenhum preço sai do navegador
+  });
+
+  for (const [status, texto] of [["confirmed", "Pagamento confirmado"], ["pending", "Ainda não confirmamos o pagamento"]] as const) {
+    test(`volta do checkout: ${status} — o servidor reconsulta e o endereço é limpo`, async ({ context, page }) => {
+      await loginAs(context, Q.parceiro); let sent: unknown = null; let calls = 0;
+      await page.route("**/rest/v1/rpc/mkt_my_wallet", (r) => r.fulfill({ json: WALLET, headers: CORS }));
+      await page.route("**/functions/v1/credits-infinitepay/return", async (r) => { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS }); calls++; sent = r.request().postDataJSON(); return r.fulfill({ json: { status }, headers: CORS }); });
+      await page.goto("/academy/oportunidades?aba=carteira&order_nsu=o-1&transaction_nsu=t-1&slug=s-1&capture_method=pix");
+      await expect(page.getByTestId("ip-return")).toContainText(texto); await expect(page).not.toHaveURL(/transaction_nsu|order_nsu|slug=/);
+      expect(sent).toEqual({ order_nsu: "o-1", transaction_nsu: "t-1", slug: "s-1" }); expect(calls).toBe(1);
+    });
+  }
+
+  test("checkout recusado pelo servidor: mensagem clara, sem sair do app", async ({ context, page }) => {
+    await loginAs(context, Q.parceiro);
+    await page.route("**/rest/v1/rpc/mkt_my_wallet", (r) => r.fulfill({ json: WALLET, headers: CORS }));
+    await page.route("**/functions/v1/credits-infinitepay/checkout", (r) => r.request().method() === "OPTIONS" ? r.fulfill({ status: 200, headers: CORS }) : r.fulfill({ status: 403, json: { error: "order_refused", message: "pagamento real indisponível" }, headers: CORS }));
+    await page.goto("/academy/oportunidades?aba=carteira"); await page.getByTestId("pkg-p500").click(); await page.getByTestId("ip-pay").click();
+    await expect(page.getByText("pagamento real indisponível")).toBeVisible(); await expect(page).toHaveURL(/academy\/oportunidades/);
+  });
+
+  test("gestão: campo do handle (salvar simulado) e aviso de trava", async ({ context, page }) => {
+    await loginAs(context, Q.manager); let sent: unknown = null;
+    await page.route("**/rest/v1/rpc/mkt_settings_provider_update", (r) => { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS }); sent = r.request().postDataJSON(); return r.fulfill({ status: 204, headers: CORS }); });
+    await page.goto("/admin/oportunidades?aba=politica"); await expect(page.getByTestId("mkt-a-infinitepay")).toContainText("não abre o pagamento real");
+    await page.getByLabel("Handle").fill("$handle-simulado"); await page.getByTestId("ip-handle-save").click();
+    await expect(page.getByText("Handle da InfinitePay salvo.")).toBeVisible(); expect(sent).toEqual({ p_handle: "$handle-simulado" });
+  });
+});
