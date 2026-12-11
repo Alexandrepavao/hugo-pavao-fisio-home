@@ -152,6 +152,12 @@
 .hx-group .hx-academy figure { background: #0c2033; }
 .hx-academy figure { order: -1; aspect-ratio: 16 / 11; margin-left: 12%; margin-right: calc(var(--hx-pad) * -1); }
 
+/* condição do evento junto aos programas */
+.pg-offer { margin-top: 3rem; padding: 1.4rem 1.6rem; border-left: 4px solid var(--hx-vivid); background: rgb(110 240 122 / .1); }
+.pg-offer strong { display: block; font-family: "Archivo Variable", system-ui, sans-serif; font-stretch: 78%; font-style: italic; font-weight: 800; font-size: clamp(1.7rem, 3.6vw, 2.8rem); line-height: 1.05; text-transform: uppercase; color: var(--hx-vivid); }
+.pg-offer p { margin-top: .6rem; max-width: 70ch; line-height: 1.55; font-size: .95rem; }
+.hx-pay { display: grid; gap: .5rem; justify-items: start; }
+
 .hx-final .hx-btn { border-radius: 999px; padding-inline: 2rem; }
 
 .hx-fixed { position: fixed; z-index: 20; inset: auto 0.8rem max(0.8rem, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 54px; border-radius: 6px; background: var(--hx-vivid); color: var(--hx-ink); font-weight: 800; box-shadow: 0 10px 30px rgb(0 0 0 / 0.4); }

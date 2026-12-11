@@ -84,6 +84,7 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
             </select>
           </Field>
           {copy("offer_terms", "Condições completas (prazo, modalidades, forma de pagamento, acúmulo). Só o que já estiver definido.", "", 4)}
+          {copy("checkout_url", "Link de pagamento InfinitePay desta condição (https://…infinitepay.io/…). Vazio: a página diz que a contratação é combinada com a equipe.")}
           <p className="sm:col-span-2 text-sm font-medium mt-2">Textos e destinos das frentes</p>
           {copy("care_text", "Texto da HP Care", "", 2)}
           {copy("care_url", "Destino da HP Care (vazio = página da marca)")}

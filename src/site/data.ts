@@ -19,7 +19,11 @@ export const ALL_INTERESTS: typeof INTERESTS = [
   { id: "group", label: "Conhecer a HP Group", brand: "HP Group" },
 ];
 
+/** Programa da HP Performance; vai nas respostas do envio, nunca com informação de saúde. */
+export type Program = "reabilitacao" | "performance" | "recovery";
+
 export const DETAIL_OPTIONS = {
+  program: [["reabilitacao", "Reabilitação"], ["performance", "Performance"], ["recovery", "Recovery"]],
   care_for: [["mim", "Para mim"], ["outra_pessoa", "Para outra pessoa"]],
   modality: [["tenis", "Tênis"], ["beach_tennis", "Beach tennis"], ["corrida", "Corrida"], ["futebol", "Futebol"], ["musculacao", "Musculação"], ["lutas", "Lutas"], ["natacao", "Natação"], ["ciclismo", "Ciclismo"], ["outra", "Outra modalidade"]],
   academy_goal: [["atualizacao", "Atualização profissional"], ["especializar", "Aprofundar uma área de atuação"], ["abrir_clinica", "Abrir a própria clínica"], ["melhorar_gestao", "Melhorar a gestão de uma clínica"]],
@@ -44,6 +48,8 @@ export interface EventContent {
   image?: string; image_url?: string; confirmation_title?: string; confirmation_text?: string;
   /** Condição do evento (landing /go/heart). Sem desconto preenchido, nada de oferta aparece. */
   offer_sessions?: string; offer_discount?: string; offer_terms?: string; offer_product_id?: string; offer_audience?: string;
+  /** Link de pagamento da condição (só InfinitePay). Vazio: a equipe combina a contratação. */
+  checkout_url?: string;
   care_text?: string; academy_text?: string; care_url?: string; performance_url?: string; academy_url?: string;
 }
 export interface EventSettings { interests?: Interest[]; require_email?: boolean; ask_city?: boolean; whatsapp_phone?: string; whatsapp_message?: string; tags?: string[]; owner_user_id?: string }

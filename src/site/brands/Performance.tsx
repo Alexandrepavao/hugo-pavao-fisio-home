@@ -1,5 +1,5 @@
 // HP Performance: grafite, branco e verde-lima. Imagem sangrando a tela, títulos expandidos e fases que se sobrepõem em corte diagonal.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import "@fontsource-variable/archivo/wdth.css";
@@ -9,7 +9,8 @@ import MovementClose from "../motion/MovementClose";
 import { Loop, Reveal } from "../motion/Smart";
 import { DemoLabel, Phone } from "../motion/Devices";
 import InterestForm from "../InterestForm";
-import type { Interest } from "../data";
+import Programs from "../programs/Programs";
+import type { Interest, Program } from "../data";
 import "./performance.css";
 
 const SPORTS = ["Tênis", "Beach tennis", "Corrida", "Futebol", "Musculação", "Lutas", "Natação", "Ciclismo"];
@@ -27,9 +28,18 @@ export default function Performance() {
   usePageMeta("performance", "HP Performance | Fisioterapia esportiva, parcerias e eventos", "Avaliação, preparação, acompanhamento e recuperação para quem treina e compete. Parcerias com academias, clubes e profissionais.");
   useEffect(() => { if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView()); }, [hash]);
 
+  const [program, setProgram] = useState<Program>("reabilitacao");
+  const [picked, setPicked] = useState<{ id: Program; n: number }>();
+  const talk = (id: Program) => {
+    setPicked((v) => ({ id, n: (v?.n ?? 0) + 1 }));
+    const card = document.querySelector<HTMLElement>(".px-card");
+    card?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    (card?.querySelector<HTMLElement>('input[name="name"]') ?? card?.querySelector<HTMLElement>('[role="status"]'))?.focus({ preventScroll: true });
+  };
+
   return (
     <div className="px">
-      <BrandHeader brand="performance" tone="light" links={[["#fases", "Como acompanhamos"], ["#app", "No aplicativo"], ["#parcerias", "Parcerias"]]} cta={{ to: "#contato", label: "Falar com a HP" }} />
+      <BrandHeader brand="performance" tone="light" links={[["#programas", "Programas"], ["#fases", "Como acompanhamos"], ["#app", "No aplicativo"], ["#parcerias", "Parcerias"]]} cta={{ to: "#contato", label: "Falar com a HP" }} />
       <main id="conteudo">
         <section className="px-hero">
           <Loop name="perf-saibro" priority alt="Treino de tênis em quadra de saibro" />
@@ -43,6 +53,8 @@ export default function Performance() {
         <div className="px-ticker" aria-label={`Modalidades: ${SPORTS.join(", ")}`}>
           <div aria-hidden>{[...SPORTS, ...SPORTS].map((s, i) => <span key={i}>{s}</span>)}</div>
         </div>
+
+        <Programs tone="performance" selected={program} onSelect={setProgram} onTalk={talk} />
 
         <section id="fases" className="px-phases" aria-label="Como a HP Performance acompanha">
           <h2 className="px-sr">Como a HP Performance acompanha</h2>
@@ -94,7 +106,7 @@ export default function Performance() {
           <div className="px-card">
             <p className="px-card-title">Fale com a HP</p>
             <p className="px-card-alt">Prefere ligar? <a href="tel:+5511913634424">(11) 91363-4424</a></p>
-            <InterestForm key={asked ?? "performance"} preset={[asked ?? "performance"]} submitLabel="Quero conhecer a HP" />
+            <InterestForm key={asked ?? "performance"} preset={[asked ?? "performance"]} submitLabel="Quero conhecer a HP" program={picked} />
           </div>
         </section>
         <MovementClose tone="performance" />

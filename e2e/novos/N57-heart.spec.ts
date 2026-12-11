@@ -11,6 +11,8 @@ const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
 const CTA = "Quero aproveitar a condição HEART";
 const VOUCHER = "R$ 100 de desconto na contratação de 10 sessões";
+/** A confirmação da condição (a frase também aparece junto aos programas, antes do envio). */
+const voucher = (p: Page) => p.locator(".hx-voucher").getByText(VOUCHER, { exact: true });
 
 async function visitor(browser: Browser, viewport = MOBILE, consent: "0" | "1" = "0") {
   const ctx = await browser.newContext({ viewport, reducedMotion: "reduce", locale: "pt-BR", timezoneId: "America/Sao_Paulo", isMobile: viewport.width < 500, hasTouch: viewport.width < 500, storageState: { cookies: [], origins: [] } });
@@ -150,15 +152,15 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await page.route("**/rpc/site_lead_submit", (r) => (++calls === 1 ? r.abort("internetdisconnected") : r.continue()));
     await submit(page).click();
     await expect(page.getByRole("alert")).toContainText("Seus dados continuam aqui");
-    await expect(page.getByText(VOUCHER, { exact: true }), "sem envio confirmado não há condição").toHaveCount(0);
+    await expect(voucher(page), "sem envio confirmado não há condição").toHaveCount(0);
     await submit(page).dblclick();
     await expect(page.getByRole("heading", { name: "Recebemos seu contato." })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(VOUCHER, { exact: true })).toBeVisible();
+    await expect(voucher(page)).toBeVisible();
     await expect(page.getByText("não aplica nem reserva o desconto")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Recebemos seu contato." }), "o resultado vem para o alto da tela, inteiro").toBeInViewport({ ratio: 1 });
     await page.waitForTimeout(1200);
     await expect(page.getByRole("heading", { name: "Recebemos seu contato." }), "e continua lá depois da rolagem").toBeInViewport({ ratio: 1 });
-    await expect(page.getByText(VOUCHER, { exact: true })).toBeInViewport();
+    await expect(voucher(page)).toBeInViewport();
     await expect(page.locator(".hx-voucher")).toContainText("Condição para quem veio pelo evento HEART");
     await page.screenshot({ path: test.info().outputPath("enviado-celular.png") });
     await expect(page.getByRole("heading", { name: "Próximo passo", exact: true })).toBeVisible();
@@ -190,7 +192,7 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await page.getByRole("button", { name: "Quero conhecer minha condição" }).click();
     await expect(page.getByLabel("Nome", { exact: true }), "o botão do fim retoma o formulário sem perder nada").toHaveValue(nome);
     await submit(page).click();
-    await expect(page.getByText(VOUCHER, { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(voucher(page)).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("#inscricao").getByRole("link", { name: "Conhecer a HP Academy" })).toBeVisible();
 
     const [row] = await rows(nome);
