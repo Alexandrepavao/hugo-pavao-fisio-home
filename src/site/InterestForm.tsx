@@ -120,7 +120,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
     const phone = campaign?.settings.whatsapp_phone;
     const message = campaign?.settings.whatsapp_message || PREFILLED;
     return (
-      <div role="status" className="border border-border bg-card p-6 sm:p-10" tabIndex={-1} ref={(el) => el?.focus()}>
+      <div role="status" className="scroll-mt-24 border border-border bg-card p-6 sm:p-10" tabIndex={-1} ref={(el) => { el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "nearest" }); }}>
         <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="w-5 h-5" aria-hidden /></span>
         <h3 className="text-2xl sm:text-3xl text-navy-900 mt-5">{confirmation?.title || "Recebemos seu contato"}</h3>
         <p className="text-navy-700 mt-3 max-w-xl">{confirmation?.text || "A equipe HP vai falar com você pelo WhatsApp sobre o que você escolheu."}</p>

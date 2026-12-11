@@ -10,7 +10,7 @@ import FAQ from "@/components/FAQ";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import { specialties } from "@/components/Specialties";
 import { useStartJourney } from "@/lib/useStartJourney";
-import { BrandHeader, usePageMeta } from "../motion/Chrome";
+import { BrandHeader, Signature, usePageMeta } from "../motion/Chrome";
 import { Loop, Reveal, useScrollProgress } from "../motion/Smart";
 import { DemoLabel, Phone, SHOTS } from "../motion/Devices";
 import { brandHref } from "../brands";
@@ -125,11 +125,12 @@ export default function Care() {
         <section className="cx-close">
           <Reveal>
             <h2>Vamos entender o seu momento?</h2>
-            <p>Responda algumas perguntas e receba o retorno da equipe. Não espere perder movimentos para descobrir o valor de se movimentar.</p>
+            <p>Responda algumas perguntas e receba o retorno da equipe.</p>
             <button type="button" className="cx-primary" onClick={start}>Solicitar avaliação<ArrowRight size={18} aria-hidden /></button>
             <a href={`${brandHref("performance")}`} className="cx-quiet">É para o esporte? Conheça a HP Performance</a>
           </Reveal>
         </section>
+        <Signature brand="care" />
       </main>
       <Footer showCta={false} />
       <WhatsAppFloat />

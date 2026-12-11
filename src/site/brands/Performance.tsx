@@ -4,7 +4,7 @@ import { useLocation } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
-import { BrandFooter, BrandHeader, usePageMeta } from "../motion/Chrome";
+import { BrandFooter, BrandHeader, Signature, usePageMeta } from "../motion/Chrome";
 import { Loop, Reveal } from "../motion/Smart";
 import { DemoLabel, Phone } from "../motion/Devices";
 import InterestForm from "../InterestForm";
@@ -16,8 +16,8 @@ const SPORTS = ["Tênis", "Beach tennis", "Corrida", "Futebol", "Musculação", 
 const PHASES = [
   { name: "Avaliação", video: "perf-saque", text: "Como você se movimenta, o que a modalidade exige, o histórico de treino e o objetivo. É o ponto de partida de tudo." },
   { name: "Preparação", video: "perf-sprint", text: "Organização do preparo de acordo com a carga, o calendário e as demandas do gesto esportivo." },
-  { name: "Acompanhamento", video: "perf-saibro", text: "O que foi feito, como o corpo respondeu e o que ajustar, registrados ao longo da temporada." },
-  { name: "Recuperação", video: "perf-quadra", text: "O intervalo entre treinos e competições também é cuidado, assim como o retorno por etapas depois de uma lesão." },
+  { name: "Acompanhamento", video: "perf-quadra", text: "O que foi feito, como o corpo respondeu e o que ajustar, registrados ao longo da temporada." },
+  { name: "Recuperação", video: "perf-modalidades", text: "O intervalo entre treinos e competições também é cuidado, assim como o retorno por etapas depois de uma lesão." },
 ];
 
 export default function Performance() {
@@ -34,7 +34,7 @@ export default function Performance() {
           <Loop name="perf-saibro" priority alt="Treino de tênis em quadra de saibro" />
           <div className="px-hero-text">
             <h1><span>Para quem</span><span>vive o</span><span className="px-lime">esporte.</span></h1>
-            <p>Fisioterapia esportiva para quem treina por saúde, compete ou quer voltar a jogar. O tênis é a nossa primeira vitrine, e não é a única modalidade.</p>
+            <p>Para o corpo que entra em quadra, em campo e na pista. Fisioterapia que avalia, prepara e acompanha a sua temporada, do tênis ao futebol.</p>
             <a href="#contato" className="px-btn">Quero conversar<ArrowRight size={18} aria-hidden /></a>
           </div>
         </section>
@@ -83,14 +83,20 @@ export default function Performance() {
           </Reveal>
         </section>
 
-        <section id="contato" className="px-contact">
-          <div>
+        {/* Cartão claro sobre vídeo em tela cheia (referência: "Build With Us", MotionSites). */}
+        <section id="contato" className="px-talk">
+          <Loop name="perf-contato" />
+          <div className="px-talk-text">
             <h2>Vamos falar do seu esporte?</h2>
             <p>Deixe seu contato e marque o que interessa. Leva menos de um minuto.</p>
-            <p className="px-slogan">Não espere perder movimentos para descobrir o valor de se movimentar.</p>
           </div>
-          <InterestForm key={asked ?? "performance"} preset={[asked ?? "performance"]} submitLabel="Quero conhecer a HP" />
+          <div className="px-card">
+            <p className="px-card-title">Fale com a HP</p>
+            <p className="px-card-alt">Prefere ligar? <a href="tel:+5511913634424">(11) 91363-4424</a></p>
+            <InterestForm key={asked ?? "performance"} preset={[asked ?? "performance"]} submitLabel="Quero conhecer a HP" />
+          </div>
         </section>
+        <Signature brand="performance" />
       </main>
       <BrandFooter brand="performance"><p>Fisioterapia esportiva, parcerias e eventos.</p></BrandFooter>
     </div>

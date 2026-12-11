@@ -4,7 +4,7 @@ import { ChevronDown, Menu, X } from "lucide-react";
 import { CookiePreferencias } from "@/components/CookieNotice";
 import simbolo from "@/assets/site/brand/hp-simbolo.svg";
 import simboloClaro from "@/assets/site/brand/hp-simbolo-claro.svg";
-import { A } from "./Smart";
+import { A, Reveal } from "./Smart";
 import { appHref, brandHref, currentHostBrand, APEX, BRAND_PATH, HOSTS_LIVE, type Brand } from "../brands";
 import "./chrome.css";
 
@@ -85,6 +85,18 @@ export function BrandHeader({ brand, links, cta, tone = "dark", children }: {
         <A to={appHref("/paciente")}>Área do paciente</A><A to={appHref("/fisio")}>Portal do fisioterapeuta</A><A to={appHref("/aluno")}>Academy (aluno)</A>
       </nav>}
     </header>
+  );
+}
+
+/** Fecho das páginas de marca: o símbolo da HP e a frase da casa, centralizados, antes do rodapé. */
+export function Signature({ brand }: { brand: Brand }) {
+  return (
+    <section className="bsig" data-brand={brand} aria-label="Assinatura da HP">
+      <Reveal>
+        <img src={simboloClaro} alt="Símbolo da HP" />
+        <p>Não espere perder movimentos para descobrir o valor de se movimentar.</p>
+      </Reveal>
+    </section>
   );
 }
 

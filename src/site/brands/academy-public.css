@@ -72,4 +72,3 @@
 .ay-faq summary::after { content: "+"; color: var(--copper); font-size: 1.5rem; line-height: 1; }
 .ay-faq details[open] summary::after { content: "–"; }
 .ay-faq details p { padding-bottom: 24px; max-width: 60ch; }
-.ay-slogan { margin-top: 72px; font-family: "Bricolage Grotesque Variable", sans-serif; font-size: clamp(1.5rem, 3vw, 2.4rem); line-height: 1.2; font-weight: 600; color: var(--copper); }

@@ -57,6 +57,12 @@ o exclui (`netlify/edge-functions/go.ts`) e o banco não deixa criar um redireci
 **Em produção ainda não funciona:** hoje `/go/heart` lá mostra "página não encontrada". Passa a abrir a landing só depois de merge, migrations
 220 → 222 e deploy. Conferir em celulares e fazer um envio de teste antes de o banner ir para a rua.
 
+## Fecho das marcas e contato da Performance
+
+- **Fecho:** as quatro páginas de marca e a landing de evento terminam com o símbolo da HP e a frase “Não espere perder movimentos…” (`Signature`, em `src/site/motion/Chrome.tsx`). A frase aparece uma vez por página.
+- **Contato da Performance** (`.px-talk` em `performance.css`): vídeo em quadra ao fundo e formulário num cartão claro. É o mesmo `InterestForm`, com campos e envio inalterados; a landing de evento segue com o visual anterior (`.px-contact`).
+- **Falha conhecida (anterior a esta mudança):** em *Eventos e site → Novo evento*, a lista de unidades só é pedida quando o formulário abre; clicar em “Criar rascunho” antes da resposta mostra “Cadastre uma unidade antes de criar o evento”. O teste N55 pode falhar por isso.
+
 ## Do formulário ao CRM
 
 1. `site_lead_submit` valida no servidor, grava o envio e só então processa o CRM. Se o CRM falhar, o envio fica como “Falhou”, com **Tentar de novo**.

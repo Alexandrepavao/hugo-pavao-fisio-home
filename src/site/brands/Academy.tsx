@@ -12,7 +12,7 @@ import Estante, { type ItemEstante } from "@/academy/abertura/Estante";
 import Interesse from "@/academy/Interesse";
 import "@/academy/academy.css";
 import "@/academy/abertura/abertura.css";
-import { BrandFooter, BrandHeader, usePageMeta } from "../motion/Chrome";
+import { BrandFooter, BrandHeader, Signature, usePageMeta } from "../motion/Chrome";
 import { Loop, Reveal } from "../motion/Smart";
 import { DemoLabel, Laptop } from "../motion/Devices";
 import { appHref } from "../brands";
@@ -123,8 +123,8 @@ export default function Academy() {
         <section id="faq" className="ay-faq">
           <h2>Perguntas frequentes</h2>
           {FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
-          <p className="ay-slogan">Não espere perder movimentos para descobrir o valor de se movimentar.</p>
         </section>
+        <Signature brand="academy" />
       </main>
       <BrandFooter brand="academy">
         <p>Formação clínica e gestão para fisioterapeutas.</p>

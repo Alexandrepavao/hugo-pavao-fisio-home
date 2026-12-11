@@ -9,7 +9,7 @@ import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
 import { supabase, backendConfigured } from "@/lib/supabase";
 import InterestForm from "./InterestForm";
-import { BrandFooter, usePageMeta } from "./motion/Chrome";
+import { BrandFooter, Signature, usePageMeta } from "./motion/Chrome";
 import { A, Loop, Reveal } from "./motion/Smart";
 import { DemoLabel, Phone } from "./motion/Devices";
 import { appHref, brandHref } from "./brands";
@@ -144,8 +144,8 @@ const EventPage = () => {
             <p>A HP Performance é uma das três frentes da HP Group.</p>
             <A to={brandHref("care")}><b>HP Care</b><span>Fisioterapia no conforto da sua casa.</span><ArrowRight size={20} aria-hidden /></A>
             <A to={brandHref("academy")}><b>HP Academy</b><span>Formação clínica e gestão para fisioterapeutas.</span><ArrowRight size={20} aria-hidden /></A>
-            <p className="px-slogan">Não espere perder movimentos para descobrir o valor de se movimentar.</p>
           </section>
+          <Signature brand="performance" />
         </main>
         {!formSeen && !heroCta && <button type="button" className="ev-fixed" onClick={goToForm}>{cta}<ArrowRight size={18} aria-hidden /></button>}
       </>)}

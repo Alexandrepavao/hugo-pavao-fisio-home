@@ -164,7 +164,6 @@
   .gx-paths li a { grid-template-columns: 300px 1fr auto; }
   .gx-paths li span { grid-column: 1; } .gx-paths li b { grid-column: 2; } .gx-paths li i { grid-column: 3; grid-row: auto; }
 }
-.gx-slogan { margin-top: 72px; font-family: "Newsreader Variable", Georgia, serif; font-style: italic; font-size: clamp(1.4rem, 2.6vw, 2.2rem); max-width: 30ch; color: var(--gold); line-height: 1.35; }
 
 @media (prefers-reduced-motion: reduce) {
   .gx-stage { height: auto; }

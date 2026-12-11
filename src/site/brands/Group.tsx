@@ -11,7 +11,7 @@ import "@fontsource-variable/archivo/wdth-italic.css";
 import "@fontsource-variable/bricolage-grotesque";
 import Footer from "@/components/Footer";
 import hugo from "@/assets/site/hugo-pavao.webp";
-import { BrandHeader, usePageMeta } from "../motion/Chrome";
+import { BrandHeader, Signature, usePageMeta } from "../motion/Chrome";
 import { StaticFilaments, type FilamentColors } from "../motion/FilamentsStatic";
 import { A, Loop, Reveal, useReducedMotionPref, useScrollProgress } from "../motion/Smart";
 import { DemoLabel, Laptop, Phone } from "../motion/Devices";
@@ -214,7 +214,6 @@ const Paths = () => {
       <div className="gx-wrap">
         <Reveal><h2>Qual é o seu próximo passo com a HP?</h2></Reveal>
         <ul>{rows.map(([who, what, to]) => <li key={who}><A to={to}><span>{who}</span><b>{what}</b><i aria-hidden><ArrowRight size={22} /></i></A></li>)}</ul>
-        <p className="gx-slogan">Não espere perder movimentos para descobrir o valor de se movimentar.</p>
       </div>
     </section>
   );
@@ -238,6 +237,7 @@ export default function Group() {
         <Founder />
         <Proof />
         <Paths />
+        <Signature brand="group" />
       </main>
       <Footer showCta={false} />
     </div>

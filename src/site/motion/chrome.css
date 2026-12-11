@@ -44,3 +44,12 @@
 .rv { opacity: 0; transform: translateY(26px); transition: opacity .8s ease, transform .8s cubic-bezier(.2, .7, .2, 1); }
 .rv[data-seen="true"] { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } }
+
+/* Fecho das páginas de marca */
+.bsig { position: relative; z-index: 6; display: grid; place-items: center; padding: clamp(96px, 14vw, 200px) 24px; text-align: center; background: var(--bsig-bg); color: var(--bsig-ink); }
+.bsig img { width: clamp(88px, 11vw, 140px); height: auto; margin: 0 auto clamp(32px, 4vw, 52px); }
+.bsig p { max-width: 18ch; margin: 0 auto; font-family: var(--bsig-font); font-size: clamp(2.1rem, 5.4vw, 4.6rem); line-height: 1.08; font-style: italic; font-weight: var(--bsig-weight, 500); text-wrap: balance; }
+.bsig[data-brand="performance"] { --bsig-bg: #101214; --bsig-ink: #c8f031; --bsig-font: "Archivo Variable", system-ui, sans-serif; --bsig-weight: 850; }
+.bsig[data-brand="group"] { --bsig-bg: #0c2344; --bsig-ink: #f6f1e7; --bsig-font: "Newsreader Variable", Georgia, serif; --bsig-weight: 400; }
+.bsig[data-brand="care"] { --bsig-bg: #1f3b2f; --bsig-ink: #fbf7ef; --bsig-font: "Newsreader Variable", Georgia, serif; --bsig-weight: 400; }
+.bsig[data-brand="academy"] { --bsig-bg: #0e1e3a; --bsig-ink: #f4f1ea; --bsig-font: "Bricolage Grotesque Variable", system-ui, sans-serif; --bsig-weight: 600; }
