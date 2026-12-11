@@ -24,13 +24,17 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
     name: c.name, slug: c.slug, capture_mode: c.capture_mode, starts_on: c.starts_on ?? "", ends_on: c.ends_on ?? "", location: c.location ?? "", channel: c.channel ?? "", partner_name: c.partner_name ?? "",
   });
   const [content, setContent] = useState<Record<string, string>>(c.content as Record<string, string>);
-  const cents = (c.content as { checkout_cents?: number }).checkout_cents;
-  const [price, setPrice] = useState(cents ? (cents / 100).toFixed(2).replace(".", ",") : "");
-  /** O valor vai ao banco em centavos (número); vazio tira o pagamento online. */
+  const prices = c.content as { offer_regular_cents?: number; offer_discount_cents?: number };
+  const show = (v?: number) => (v ? (v / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "");
+  const [regular, setRegular] = useState(show(prices.offer_regular_cents));
+  const [discount, setDiscount] = useState(show(prices.offer_discount_cents));
+  const regularCents = toCents(regular), discountCents = discount.trim() ? toCents(discount) : 0;
+  const priceOk = regularCents !== null && discountCents !== null && discountCents < regularCents;
+  const total = priceOk ? regularCents - discountCents : null;
+  /** Preço em centavos (números): o valor cobrado é sempre regular − desconto. Preço regular vazio tira o preço e o pagamento online. */
   const toSave = () => {
-    const { checkout_cents: _old, ...rest } = content;
-    const value = toCents(price);
-    return price.trim() && value !== null ? { ...rest, checkout_cents: value } : rest;
+    const { checkout_cents: _a, offer_regular_cents: _b, offer_discount_cents: _c, ...rest } = content as Record<string, unknown>;
+    return regular.trim() && priceOk ? { ...rest, offer_regular_cents: regularCents, offer_discount_cents: discountCents, checkout_cents: total } : rest;
   };
   const d = MODE_DEFAULTS[f.capture_mode];
   const landing = c.slug === "heart";   // /go/heart: tem condição do evento e as três frentes
@@ -96,9 +100,17 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
           <p className="sm:col-span-2 text-sm font-medium mt-2">Pagamento online (InfinitePay)</p>
           <p className="sm:col-span-2 text-xs text-muted-foreground">Com a InfiniteTag e o valor preenchidos, quem envia o formulário com interesse em Performance ou Care pode pagar na hora. Exige o "checkout integrado" ligado na conta da InfinitePay.</p>
           {copy("checkout_handle", "InfiniteTag (nome da conta, sem o $)")}
-          <Field label="Valor cobrado, já com o desconto (R$)">
-            <input className={inputCls} inputMode="decimal" value={price} placeholder="Vazio: sem pagamento online" onChange={(e) => setPrice(e.target.value)} aria-invalid={(!!price.trim() && toCents(price) === null) || undefined} />
+          <Field label="Preço regular do pacote (R$)">
+            <input className={inputCls} inputMode="decimal" value={regular} placeholder="Ex.: 2.000,00. Vazio: sem preço nem pagamento online" onChange={(e) => setRegular(e.target.value)} aria-invalid={(!!regular.trim() && regularCents === null) || undefined} />
           </Field>
+          <Field label="Desconto da parceria (R$)">
+            <input className={inputCls} inputMode="decimal" value={discount} placeholder="Ex.: 100,00" onChange={(e) => setDiscount(e.target.value)} aria-invalid={(!!discount.trim() && !priceOk) || undefined} />
+          </Field>
+          <p className="sm:col-span-2 text-sm" role="status">
+            {!regular.trim() ? "Sem preço: a página mostra o pacote sem valores e não oferece pagamento online."
+              : priceOk ? <>Valor cobrado no pagamento: <strong>R$ {(total! / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</strong> (preço regular menos o desconto).</>
+              : <span className="text-destructive">Confira os valores: o desconto precisa ser menor que o preço regular.</span>}
+          </p>
           <p className="sm:col-span-2 text-sm font-medium mt-2">Textos e destinos das frentes</p>
           {copy("care_text", "Texto da HP Care", "", 2)}
           {copy("care_url", "Destino da HP Care (vazio = página da marca)")}
@@ -275,7 +287,7 @@ const LinksTab = ({ c }: { c: Campaign }) => {
 };
 
 interface Metrics {
-  window_days: number; visits: number; cta_clicks: number; form_starts: number; submissions: number; new_contacts: number; returning_contacts: number; pending_crm: number;
+  window_days: number; visits: number; cta_clicks: number; form_starts: number; leads_captured?: number; checkouts_started?: number; payments_confirmed?: number; paid_cents?: number | null; submissions: number; new_contacts: number; returning_contacts: number; pending_crm: number;
   opportunities: number; opportunities_new: number; appointments: number; sales: number; sales_cents: number | null;
   by_interest: { interest: string; label: string; submissions: number }[]; by_link: { code: string | null; label: string; visits: number; submissions: number }[];
 }
@@ -302,6 +314,10 @@ const MetricsTab = ({ c }: { c: Campaign }) => {
           <StatCard label="Cliques no botão" value={m.cta_clicks} basis="Navegadores que tocaram no botão principal." />
           <StatCard label="Formulários iniciados" value={m.form_starts} basis="Navegadores que começaram a preencher." />
           <StatCard label="Contatos enviados" value={m.submissions} basis="Envios distintos; repetir o mesmo envio não conta duas vezes." caveat={m.pending_crm ? `${m.pending_crm} ainda fora do CRM` : undefined} />
+          {m.checkouts_started !== undefined && <>
+            <StatCard label="Checkouts iniciados" value={m.checkouts_started} basis="Pessoas que pediram o pagamento. Iniciar não é pagar." />
+            <StatCard label="Pagamentos confirmados" value={m.payments_confirmed ?? 0} basis={`Só depois da confirmação da InfinitePay${m.paid_cents ? ` · ${money(m.paid_cents)}` : ""}.`} />
+          </>}
           <StatCard label="Pessoas novas" value={m.new_contacts} basis="Contatos que não existiam na base." />
           <StatCard label="Já estavam na base" value={m.returning_contacts} basis="Pessoas já cadastradas que voltaram por este evento." />
           <StatCard label="Oportunidades" value={m.opportunities} basis={`Oportunidades ligadas aos envios; ${m.opportunities_new} abertas por este evento.`} />

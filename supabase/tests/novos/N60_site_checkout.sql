@@ -14,7 +14,9 @@ begin
     where ra.role = 'manager' and ra.revoked_at is null and ua.org_id = v_org and ua.status = 'active' order by ra.user_id limit 1;
   select * into v_c from public.site_campaigns where org_id = v_org and slug = 'heart';
   base := jsonb_build_object('campaign', 'heart', 'name', 'Visitante Pagamento N60', 'phone', '11900006001', 'interests', jsonb_build_array('performance'), 'contact_consent_version', 'site-v1', 'origin_path', '/go/heart');
-  update public.site_campaigns set content = (content - 'checkout_cents') || jsonb_build_object('checkout_handle', 'conta-teste') where id = v_c.id;
+  -- sem o preço regular/desconto da migration 226: este teste cobre só o pedido; a regra de preço é do N61
+  update public.site_campaigns set content = (content - 'checkout_cents' - 'offer_regular_cents' - 'offer_discount_cents') || jsonb_build_object('checkout_handle', 'conta-teste') where id = v_c.id;
+  select * into v_c from public.site_campaigns where id = v_c.id;
 
   perform set_config('request.jwt.claims', '', true);
   set local role anon;
