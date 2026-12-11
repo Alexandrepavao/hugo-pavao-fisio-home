@@ -94,7 +94,7 @@ export default async (req: Request, context: Context) => {
 
 export const config: Config = {
   path: "/*",
-  excludedPath: ["/admin/*", "/login", "/logout", "/academy", "/academy/*", "/portal", "/portal/*", "/paciente", "/parceiro",
+  excludedPath: ["/go/*", "/eventos/*", "/admin/*", "/care", "/performance", "/performance/*", "/login", "/logout", "/academy", "/academy/*", "/portal", "/portal/*", "/paciente", "/parceiro",
     "/pesquisas", "/auth/*", "/redefinir-senha", "/primeiro-acesso", "/trabalhe-conosco", "/app", "/assets/*",
     "/lovable-uploads/*", "/favicon.png", "/hp-logo.jpg", "/placeholder.svg", "/robots.txt", "/sitemap.xml", "/.netlify/*"],
 };

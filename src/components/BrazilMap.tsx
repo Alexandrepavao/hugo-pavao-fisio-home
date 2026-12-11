@@ -75,7 +75,7 @@ const BrazilMap = ({ className = "" }: { className?: string }) => {
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-[11px] uppercase tracking-[0.14em] text-navy-400 sm:text-[12px] sm:tracking-[0.16em]">
         <span className="flex items-center gap-2">
           <span className="h-[8px] w-[8px] shrink-0 rounded-full bg-accent ring-4 ring-accent/20" />
-          Cidades com fisioterapeutas da rede
+          Cidades da rede · disponibilidade sob consulta
         </span>
         <span>26 estados + DF</span>
       </div>

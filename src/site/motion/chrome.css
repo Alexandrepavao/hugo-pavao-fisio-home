@@ -1,0 +1,55 @@
+/* Estrutura comum; cada marca define --bh-ink, --bh-paper, --bh-accent, --bh-font nos seus próprios estilos. */
+.bh { position: fixed; inset: 0 0 auto; z-index: 60; color: var(--bh-ink); font-family: var(--bh-font); transition: background-color .35s, box-shadow .35s, color .35s; }
+.bh[data-tone="light"] { color: #fff; }
+.bh[data-solid="true"] { background: color-mix(in srgb, var(--bh-paper) 94%, transparent); backdrop-filter: blur(14px); box-shadow: 0 1px 0 color-mix(in srgb, currentColor 14%, transparent); }
+.bh-row { display: flex; align-items: center; gap: 24px; height: 72px; max-width: 1320px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 48px); }
+.bh-skip { position: absolute; left: -999px; top: 8px; z-index: 2; background: var(--bh-ink); color: var(--bh-paper); padding: 10px 14px; border-radius: 6px; }
+.bh-skip:focus { left: 8px; }
+.bh-brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 17px; letter-spacing: .02em; white-space: nowrap; }
+.bh-brand img { height: 34px; width: auto; }
+.bh-links { display: none; gap: 26px; margin-left: auto; font-size: 14.5px; }
+.bh-links a, .bh-drawer a { opacity: .84; }
+.bh-links a:hover, .bh-drawer a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 6px; }
+.bh-end { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.bh-group { display: none; font-size: 13px; opacity: .7; }
+.bh-access { display: none; position: relative; }
+.bh-access > button { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 8px 4px; }
+.bh-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 230px; padding: 8px; border-radius: 14px; background: #fff; color: #0b1f3a; box-shadow: 0 24px 50px -20px rgba(8, 18, 36, .45); display: grid; }
+.bh-menu a { padding: 11px 12px; border-radius: 8px; font-size: 14px; }
+.bh-menu a:hover, .bh-menu a:focus-visible { background: #eef1f6; }
+.bh-cta { display: none; align-items: center; min-height: 42px; padding: 0 20px; border-radius: 999px; background: var(--bh-accent); color: var(--bh-accent-ink); font-size: 14px; font-weight: 700; }
+.bh-burger { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; }
+.bh-drawer { display: grid; gap: 2px; padding: 8px 24px 24px; max-height: calc(100svh - 72px); overflow: auto; background: var(--bh-paper); color: var(--bh-ink); }
+.bh[data-tone="light"] .bh-drawer { color: var(--bh-drawer-ink, #fff); }
+.bh-drawer a { padding: 13px 0; font-size: 18px; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.bh a:focus-visible, .bh button:focus-visible, .bf a:focus-visible, .bf button:focus-visible { outline: 3px solid var(--bh-accent); outline-offset: 3px; border-radius: 4px; }
+@media (min-width: 640px) { .bh-cta { display: inline-flex; } }
+@media (min-width: 1020px) {
+  .bh-links { display: flex; }
+  .bh-end { margin-left: 8px; }
+  .bh-group, .bh-access { display: block; }
+  .bh-burger, .bh-drawer { display: none; }
+}
+
+.bf { background: var(--bf-bg); color: var(--bf-ink); font-family: var(--bh-font); padding: 64px clamp(20px, 4vw, 48px) 28px; font-size: 14.5px; }
+.bf-row { max-width: 1224px; margin: 0 auto; display: grid; gap: 32px; }
+.bf-row nav { display: grid; gap: 10px; align-content: start; justify-items: start; }
+.bf-row p { margin-top: 6px; opacity: .78; }
+.bf-row p a { text-decoration: underline; text-underline-offset: 4px; }
+.bf-brand { font-size: 22px; font-weight: 700; opacity: 1 !important; }
+.bf-copy { max-width: 1224px; margin: 40px auto 0; padding-top: 20px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); font-size: 12.5px; opacity: .65; }
+@media (min-width: 800px) { .bf-row { grid-template-columns: 1.6fr 1fr 1fr; } }
+
+/* revelação ao entrar na tela */
+.rv { opacity: 0; transform: translateY(26px); transition: opacity .8s ease, transform .8s cubic-bezier(.2, .7, .2, 1); }
+.rv[data-seen="true"] { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } }
+
+/* Fecho das páginas de marca */
+.bsig { position: relative; z-index: 6; display: grid; place-items: center; padding: clamp(96px, 14vw, 200px) 24px; text-align: center; background: var(--bsig-bg); color: var(--bsig-ink); }
+.bsig img { width: clamp(88px, 11vw, 140px); height: auto; margin: 0 auto clamp(32px, 4vw, 52px); }
+.bsig p { max-width: 18ch; margin: 0 auto; font-family: var(--bsig-font); font-size: clamp(2.1rem, 5.4vw, 4.6rem); line-height: 1.08; font-style: italic; font-weight: var(--bsig-weight, 500); text-wrap: balance; }
+.bsig[data-brand="performance"] { --bsig-bg: #101214; --bsig-ink: #c8f031; --bsig-font: "Archivo Variable", system-ui, sans-serif; --bsig-weight: 850; }
+.bsig[data-brand="group"] { --bsig-bg: #0c2344; --bsig-ink: #f6f1e7; --bsig-font: "Newsreader Variable", Georgia, serif; --bsig-weight: 400; }
+.bsig[data-brand="care"] { --bsig-bg: #463628; --bsig-ink: #fbf7ef; --bsig-font: "Newsreader Variable", Georgia, serif; --bsig-weight: 400; }
+.bsig[data-brand="academy"] { --bsig-bg: #0e1e3a; --bsig-ink: #f4f1ea; --bsig-font: "Bricolage Grotesque Variable", system-ui, sans-serif; --bsig-weight: 600; }

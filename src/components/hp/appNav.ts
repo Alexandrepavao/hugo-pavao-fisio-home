@@ -1,4 +1,4 @@
-import { Coins, Eye, FlaskConical, LineChart, BarChart3, Building, Building2, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, FileBarChart2, Filter, Gauge, LayoutGrid, FileSignature, FileText, GraduationCap, Handshake, HeartPulse, Image, Landmark, LayoutDashboard, ListChecks, Lock, Megaphone, MessageCircleQuestion, Package, Plug, Percent, Receipt, Repeat, ScrollText, Settings, ShieldCheck, ShoppingCart, Sunrise, Table2, Target, TrendingUp, LifeBuoy, Users, UsersRound, Wallet } from "lucide-react";
+import { CalendarRange, Coins, Eye, FlaskConical, LineChart, BarChart3, Building, Building2, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, FileBarChart2, Filter, Gauge, LayoutGrid, FileSignature, FileText, GraduationCap, Handshake, HeartPulse, Image, Landmark, LayoutDashboard, ListChecks, Lock, Megaphone, MessageCircleQuestion, Package, Plug, Percent, Receipt, Repeat, ScrollText, Settings, ShieldCheck, ShoppingCart, Sunrise, Table2, Target, TrendingUp, LifeBuoy, Users, UsersRound, Wallet } from "lucide-react";
 import type { AppRole } from "@/auth/AuthProvider";
 import type { FrameNavSection } from "./AppFrame";
 import { APPS, appVisible, type AppId } from "./apps";
@@ -80,6 +80,7 @@ export const PAGES_NAV: FrameNavSection[] = [
     { to: "/admin/paginas", label: "Páginas", icon: FileText, roles: PEOPLE, keywords: "landing formulários site templates editor" },
   ] },
   { label: "Captação", items: [
+    { to: "/admin/eventos", label: "Eventos e site", icon: CalendarRange, roles: PEOPLE, keywords: "evento landing qr code lead campanha performance depoimentos parceiros mídia" },
     { to: "/admin/captacao-leads", label: "Captação de leads", icon: MessageCircleQuestion, roles: PEOPLE, keywords: "quiz avaliação parceria whatsapp resultados indicadores" },
     { to: "/admin/pesquisas", label: "Pesquisas", icon: ClipboardCheck, roles: ADMINS, keywords: "perguntas respostas satisfação nps" },
   ] },

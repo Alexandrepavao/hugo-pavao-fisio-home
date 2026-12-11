@@ -1,4 +1,4 @@
-// ACEITE da release v1 — CAPTAÇÃO PELOS BOTÕES DO SITE: nenhum botão abre o WhatsApp direto. Todos levam ao quiz da jornada certa (paciente ou fisioterapeuta),
+// ACEITE da release v1 — CAPTAÇÃO PELOS BOTÕES DO SITE (os de atendimento ficam em /care desde o site HP Group): nenhum botão abre o WhatsApp direto. Todos levam ao quiz da jornada certa (paciente ou fisioterapeuta),
 // cuja 1ª etapa captura NOME COMPLETO, e-mail e WhatsApp (o lead é gravado ali). Paciente → quiz de avaliação; fisioterapeuta → quiz de parceria, que termina
 // com as perguntas sobre um futuro programa de ensino para ter a própria clínica (interesse e prazo; o programa ainda não existe, nada é vendido).
 // Dados próprios (runId, e-mails example.com); o WhatsApp é interceptado (nenhuma mensagem real).
@@ -28,12 +28,12 @@ test.describe.serial("@release Captação: botões do site → quiz (nome comple
       await action(); await expect(p).toHaveURL(dest); await expect(p.getByLabel("Nome completo")).toBeVisible({ timeout: 20_000 });
       await expect(p.getByLabel("E-mail", { exact: true })).toBeVisible(); await expect(p.getByLabel("WhatsApp com DDD")).toBeVisible();
     };
-    const paciente = /\/avaliacao\?from=%2F$/; const fisio = /\/seja-parceiro\?from=%2Ftrabalhe-conosco$/;
-    await check("/", () => p.getByRole("button", { name: "Agendar Avaliação", exact: true }).click(), paciente);
-    await check("/", () => p.getByRole("button", { name: /Agendar minha avaliação/ }).click(), paciente);
-    await check("/", () => p.getByRole("button", { name: /Consultar disponibilidade na minha cidade/ }).click(), paciente);
-    await check("/", () => p.getByRole("link", { name: /Agendar avaliação: falar com a HP/ }).click(), paciente);
-    await check("/", () => p.getByRole("link", { name: /Pacientes \/ Agendamentos/ }).click(), paciente);
+    const paciente = /\/avaliacao\?from=%2Fcare$/; const fisio = /\/seja-parceiro\?from=%2Ftrabalhe-conosco$/;
+    await check("/care", () => p.getByRole("button", { name: "Agendar Avaliação", exact: true }).click(), paciente);
+    await check("/care", () => p.getByRole("button", { name: /Agendar minha avaliação/ }).click(), paciente);
+    await check("/care", () => p.getByRole("button", { name: /Consultar disponibilidade na minha cidade/ }).click(), paciente);
+    await check("/care", () => p.getByRole("link", { name: /Agendar avaliação: falar com a HP/ }).click(), paciente);
+    await check("/care", () => p.getByRole("link", { name: /Pacientes \/ Agendamentos/ }).click(), paciente);
     await check("/trabalhe-conosco", () => p.getByRole("button", { name: "Quero fazer parte" }).first().click(), fisio);
     await check("/trabalhe-conosco", () => p.getByRole("button", { name: "Quero fazer parte" }).nth(1).click(), fisio);
     await check("/trabalhe-conosco", () => p.getByRole("link", { name: /Quero fazer parte: falar com a HP/ }).click(), fisio);

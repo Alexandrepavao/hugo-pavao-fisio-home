@@ -1,0 +1,27 @@
+/* Fecho com hierarquia editorial: chamada espaçada, linha fina e uma palavra em peso, recortando um filme. */
+.mv { position: relative; z-index: 6; padding: clamp(4rem, min(8vw, 9vh), 7rem) clamp(1.25rem, 6vw, 5.5rem); text-align: center; overflow: hidden; color: var(--mv-ink); line-height: 1.5; background: radial-gradient(70% 55% at 50% 52%, var(--mv-glow), transparent 70%), linear-gradient(180deg, var(--mv-top), var(--mv-bg) 80%); }
+.mv[data-tone="heart"] { --mv-top: #06281e; --mv-bg: #04201a; --mv-glow: rgb(110 240 122 / 0.13); --mv-ink: #f2f6ec; --mv-accent: #6ef07a; --mv-tip: #d9ffd6; }
+.mv[data-tone="performance"] { --mv-top: #14171a; --mv-bg: #101214; --mv-glow: rgb(200 240 49 / 0.1); --mv-ink: #ffffff; --mv-accent: #c8f031; --mv-tip: #f1ffc4; }
+.mv[data-tone="care"] { --mv-top: #4a3a2a; --mv-bg: #35291d; --mv-glow: rgb(217 198 165 / 0.16); --mv-ink: #fbf7ef; --mv-accent: #d9c6a5; --mv-tip: #fbf3e4; }
+.mv img { width: clamp(3.4rem, 6vw, 4.4rem); margin: 0 auto; display: block; }
+.mv img + .mv-title::before { content: ""; display: block; width: 1px; height: clamp(2rem, 5vh, 3.5rem); margin: 1.1rem auto; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--mv-ink) 55%, transparent)); }
+.mv .mv-title { max-width: none; margin: 0 auto; font-family: "Archivo Variable", "Arial Narrow", sans-serif; font-size: inherit; font-stretch: 68%; font-style: italic; font-weight: 850; line-height: 1; letter-spacing: -0.005em; word-spacing: 0.09em; text-transform: uppercase; text-wrap: balance; color: var(--mv-ink); }
+.mv-lead, .mv-light, .mv-key { display: block; }
+.mv-lead { max-width: 34rem; margin: 0 auto clamp(1rem, 2.5vw, 1.8rem); font-family: "Figtree Variable", system-ui, sans-serif; font-size: clamp(0.82rem, 1.35vw, 1.05rem); font-style: normal; font-stretch: 100%; font-weight: 500; line-height: 1.9; letter-spacing: 0.3em; text-wrap: balance; color: color-mix(in srgb, var(--mv-ink) 82%, transparent); }
+.mv-light { font-size: clamp(2.8rem, min(10vw, 13vh), 7rem); font-weight: 180; line-height: 0.95; letter-spacing: 0.015em; }
+/* "movimentar." é uma janela: o PNG recorta o filme no formato das letras */
+.mv-key { width: min(100%, calc(min(15.2vw, 23vh, 12.5rem) * 5.6)); margin: 0.35rem auto 0; }
+.mv-film { display: block; aspect-ratio: 2400 / 312; background: var(--mv-accent); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+.mv-film video, .mv-film img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mv-fios { display: block; width: min(46rem, 100%); height: clamp(2.4rem, 6vh, 4rem); margin: clamp(0.6rem, 2vh, 1.4rem) auto; }
+/* celular: letras mais altas e quase de borda a borda, para as cenas aparecerem */
+@media (max-width: 640px) {
+  .mv-key { width: calc(100% + 1.4rem); max-width: none; margin-inline: -0.7rem; }
+  .mv-film { aspect-ratio: 2400 / 440; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mv-in .mv-title > span { opacity: 0; transform: translateY(26px); transition: opacity 0.9s cubic-bezier(.2,.7,.2,1), transform 0.9s cubic-bezier(.2,.7,.2,1); }
+  .mv-in[data-seen="true"] .mv-title > span { opacity: 1; transform: none; }
+  .mv-in[data-seen="true"] .mv-title > .mv-light { transition-delay: 0.15s; }
+  .mv-in[data-seen="true"] .mv-title > .mv-key { transition-delay: 0.3s; }
+}

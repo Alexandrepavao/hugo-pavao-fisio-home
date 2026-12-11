@@ -17,6 +17,10 @@ crédito visual de modelo externo** (sem “Powered by”); a atribuição exigi
 - **Privacidade:** a geometria é estática e vai dentro do pacote da aplicação — nenhuma chamada a serviço externo e nenhum dado de pessoa sai da página.
 - **Onde aparece:** Hub (Distribuição geográfica) e Administrativo (Cadastros por estado).
 
+## Fotos do site institucional
+
+Autores e origem em [`../src/assets/site/CREDITOS.md`](../src/assets/site/CREDITOS.md) (Licença Pexels).
+
 ## Fontes
 - **Manrope** e **Inter** — [SIL Open Font License 1.1](https://openfontlicense.org/), carregadas do Google Fonts (`index.html`).
 
