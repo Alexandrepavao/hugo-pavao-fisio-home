@@ -33,7 +33,7 @@ export default function Performance() {
         <section className="px-hero">
           <Loop name="perf-saibro" priority alt="Treino de tênis em quadra de saibro" />
           <div className="px-hero-text">
-            <h1><span>Para quem</span><span>vive o</span><span className="px-lime">esporte.</span></h1>
+            <h1><span className="px-lead">Para quem</span>{" "}<span className="px-light">vive o</span>{" "}<span className="px-key">esporte.</span></h1>
             <p>Para o corpo que entra em quadra, em campo e na pista. Fisioterapia que avalia, prepara e acompanha a sua temporada, do tênis ao futebol.</p>
             <a href="#contato" className="px-btn">Quero conversar<ArrowRight size={18} aria-hidden /></a>
           </div>

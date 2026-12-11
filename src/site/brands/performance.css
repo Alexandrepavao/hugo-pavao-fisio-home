@@ -20,10 +20,15 @@
 .px-hero > video, .px-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .px-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16, 18, 20, .55) 0%, rgba(16, 18, 20, .1) 30%, rgba(16, 18, 20, .55) 65%, var(--graphite) 100%); }
 .px-hero-text { position: relative; z-index: 1; padding: 120px clamp(20px, 4vw, 48px) 56px; width: 100%; max-width: 1320px; margin: 0 auto; }
-.px-hero h1 { font-size: clamp(3.4rem, min(11.5vw, 17vh), 11rem); }
+/* mesma hierarquia do fecho da HEART: chamada espaçada, linha em traço fino e uma palavra em peso */
+.px-hero h1 { font-size: inherit; line-height: 1; }
 .px-hero h1 span { display: block; animation: px-in .9s cubic-bezier(.16, .8, .2, 1) both; }
-.px-hero h1 span:nth-child(2) { margin-left: .55em; animation-delay: .1s; }
-.px-hero h1 span:nth-child(3) { animation-delay: .2s; }
+.px-hero h1 span:nth-child(2) { animation-delay: .12s; }
+.px-hero h1 span:nth-child(3) { animation-delay: .24s; }
+.px-hero h1 .px-lead { display: flex; align-items: center; gap: 14px; margin-bottom: clamp(10px, 2vh, 22px); font-style: normal; font-stretch: 100%; font-weight: 600; font-size: clamp(.85rem, 1.4vw, 1.15rem); letter-spacing: .42em; text-shadow: 0 1px 14px rgba(0, 0, 0, .6); }
+.px-lead::before { content: ""; width: clamp(34px, 5vw, 72px); height: 1px; background: var(--lime); }
+.px-hero h1 .px-light { font-weight: 200; font-size: clamp(2.8rem, min(8.4vw, 13vh), 8rem); line-height: .95; letter-spacing: .01em; text-shadow: 0 2px 28px rgba(0, 0, 0, .45); }
+.px-hero h1 .px-key { width: fit-content; max-width: 100%; padding: 0 .14em .04em 0; font-weight: 900; font-size: clamp(3rem, min(13vw, 21vh), 13rem); line-height: .92; letter-spacing: -.015em; background: linear-gradient(100deg, #f1ffc4 4%, var(--lime) 46%, #8cc414 96%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
 .px-lime { color: var(--lime); }
 .px-hero p { margin: 22px 0 28px; max-width: 46ch; font-size: 17px; }
 @keyframes px-in { from { transform: translateX(-8vw) skewX(-10deg); opacity: 0; } to { transform: none; opacity: 1; } }
