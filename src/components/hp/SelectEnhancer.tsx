@@ -3,8 +3,8 @@ import { useEffect } from "react";
 /** Troca o menu aberto dos <select> nativos (que o navegador desenha sem borda arredondada e sem o visual do sistema) por uma lista própria, arredondada e em vidro, em toda a área logada.
  *  O <select> continua sendo a fonte da verdade: ao escolher, o valor é gravado nele e os eventos input/change disparam — formulários controlados, validações e testes seguem iguais.
  *  Teclado: Enter/Espaço/Alt+↓ abrem; ↑ ↓ Home End navegam; Enter/Espaço escolhem; Esc fecha e devolve o foco. Em telas estreitas e em selects múltiplos fica o seletor nativo do aparelho. */
-const SelectEnhancer = () => {
-  useEffect(() => {
+const install = () => {
+  {
     let menu: HTMLDivElement | null = null; let owner: HTMLSelectElement | null = null; let active = -1; let seq = 0; let at = { top: 0, left: 0 };
     const eligible = (el: EventTarget | null): HTMLSelectElement | null => {
       const s = el instanceof Element ? el.closest("select") : null;
@@ -31,7 +31,8 @@ const SelectEnhancer = () => {
     const open = (sel: HTMLSelectElement) => {
       close(false); owner = sel; sel.focus({ preventScroll: true }); sel.setAttribute("aria-haspopup", "listbox"); sel.setAttribute("aria-expanded", "true");
       const host = (sel.closest('[role="dialog"]') as HTMLElement | null) ?? document.body; const inBody = host === document.body;
-      const m = document.createElement("div"); const id = `hp-sel-${++seq}`; m.id = id; m.className = "hp-select-menu"; m.setAttribute("role", "listbox"); m.tabIndex = -1;
+      const m = document.createElement("div"); const id = `hp-sel-${++seq}`; m.id = id; m.className = "hp-select-menu"; m.setAttribute("role", "listbox");
+      const skin = sel.closest<HTMLElement>("[data-select-skin]")?.dataset.selectSkin; if (skin) m.dataset.skin = skin;   // páginas públicas: lista no visual da marca m.tabIndex = -1;
       const labelled = sel.id ? document.querySelector(`label[for="${sel.id}"]`) : null; if (labelled?.textContent) m.setAttribute("aria-label", labelled.textContent.trim());
       let group: Element | null = null;
       Array.from(sel.options).forEach((o, i) => {
@@ -83,7 +84,15 @@ const SelectEnhancer = () => {
       const r = owner.getBoundingClientRect(); if (Math.abs(r.top - at.top) > 2 || Math.abs(r.left - at.left) > 2) close(false);
     };
     document.addEventListener("scroll", onScroll, true);
-    return () => { close(false); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("mousedown", onDown, true); window.removeEventListener("keydown", onKey, true); window.removeEventListener("resize", onAway); window.removeEventListener("blur", onAway); window.removeEventListener("popstate", onAway); };
+    return (): void => { close(false); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("mousedown", onDown, true); window.removeEventListener("keydown", onKey, true); window.removeEventListener("resize", onAway); window.removeEventListener("blur", onAway); window.removeEventListener("popstate", onAway); };
+  }
+};
+// vários formulários na mesma página montam o componente: o ouvinte é instalado uma vez só
+let users = 0; let remove: (() => void) | null = null;
+const SelectEnhancer = () => {
+  useEffect(() => {
+    if (users++ === 0) remove = install();
+    return () => { if (--users === 0) { remove?.(); remove = null; } };
   }, []);
   return null;
 };

@@ -38,7 +38,7 @@ export default function Performance() {
   };
 
   return (
-    <div className="px">
+    <div className="px" data-select-skin="performance">
       <BrandHeader brand="performance" tone="light" links={[["#programas", "Programas"], ["#fases", "Como acompanhamos"], ["#app", "No aplicativo"], ["#parcerias", "Parcerias"]]} cta={{ to: "#contato", label: "Falar com a HP" }} />
       <main id="conteudo">
         <section className="px-hero">

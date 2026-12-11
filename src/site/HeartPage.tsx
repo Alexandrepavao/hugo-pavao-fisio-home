@@ -181,7 +181,7 @@ const HeartPage = () => {
 
   return (
     <LazyMotion features={domAnimation}>
-    <div className="hx">
+    <div className="hx" data-select-skin="heart">
       <a className="bh-skip" href="#conteudo">Pular para o conteúdo</a>
       <header className="hx-top">
         <A to={brandHref("group")} aria-label="HP Group: página inicial"><img src={logo} alt="HP Group" width={132} height={40} /></A>
