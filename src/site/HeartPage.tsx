@@ -97,7 +97,7 @@ const HeartPage = () => {
   const still = useReducedMotionPref();
   /** Entrada da campanha: curta e em ordem. Com movimento reduzido, tudo já nasce no lugar. */
   const rise = (i: number) => (still ? {} : { initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.55, delay: 0.1 + i * 0.09, ease: EASE } });
-  usePageMeta("group", `${campaignName} | HP Group`, context, "/go/heart");
+  usePageMeta("group", "HEART & HP Performance", context, "/go/heart");
 
   // quem chega pelo QR começa sempre no topo, na campanha (inclusive ao atualizar a página)
   useEffect(() => {

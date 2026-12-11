@@ -33,6 +33,7 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
       for (const passo of ["abrir", "atualizar"]) {
         if (passo === "abrir") await page.goto("/go/heart"); else await page.reload();
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Do movimento ao cuidado");
+        await expect(page).toHaveTitle("HEART & HP Performance");
         await expect(page.getByRole("heading", { level: 1 }), "visível já na primeira tela").toBeInViewport();
         expect(new URL(page.url()).pathname + new URL(page.url()).search, "sem redirecionamento").toBe("/go/heart");
       }

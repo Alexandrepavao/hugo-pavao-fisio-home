@@ -156,7 +156,7 @@
 
 .hx-fixed { position: fixed; z-index: 20; inset: auto 0.8rem max(0.8rem, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 54px; border-radius: 6px; background: var(--hx-vivid); color: var(--hx-ink); font-weight: 800; box-shadow: 0 10px 30px rgb(0 0 0 / 0.4); }
 
-.hx .bf { background: #0c2344; color: #f6f1e7; }
+.hx .bf { background: var(--hx-deep); color: var(--hx-paper); }   /* continua o verde do fecho */
 
 @media (min-width: 900px) {
   .hx-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(25rem, 33rem); align-items: center; column-gap: clamp(1.5rem, 4vw, 4rem); min-height: 100svh; padding: 6.5rem var(--hx-pad) 2.5rem; overflow: hidden; }
