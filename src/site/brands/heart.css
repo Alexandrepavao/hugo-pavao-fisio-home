@@ -157,6 +157,8 @@
 .pg-offer strong { display: block; font-family: "Archivo Variable", system-ui, sans-serif; font-stretch: 78%; font-style: italic; font-weight: 800; font-size: clamp(1.7rem, 3.6vw, 2.8rem); line-height: 1.05; text-transform: uppercase; color: var(--hx-vivid); }
 .pg-offer p { margin-top: .6rem; max-width: 70ch; line-height: 1.55; font-size: .95rem; }
 .hx-pay { display: grid; gap: .5rem; justify-items: start; }
+.hx-pay .hx-btn:disabled { opacity: .7; cursor: progress; }
+.hx-back { margin: 0; padding: 1rem var(--hx-pad); background: var(--hx-vivid); color: var(--hx-ink); font-weight: 800; text-align: center; }
 
 .hx-final .hx-btn { border-radius: 999px; padding-inline: 2rem; }
 

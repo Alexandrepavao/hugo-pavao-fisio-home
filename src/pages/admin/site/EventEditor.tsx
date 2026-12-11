@@ -1,4 +1,5 @@
 // Editor de um evento: página, formulário e CRM, links com QR code, contatos e métricas.
+import { toCents } from "@/site/programs/checkout";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +24,14 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
     name: c.name, slug: c.slug, capture_mode: c.capture_mode, starts_on: c.starts_on ?? "", ends_on: c.ends_on ?? "", location: c.location ?? "", channel: c.channel ?? "", partner_name: c.partner_name ?? "",
   });
   const [content, setContent] = useState<Record<string, string>>(c.content as Record<string, string>);
+  const cents = (c.content as { checkout_cents?: number }).checkout_cents;
+  const [price, setPrice] = useState(cents ? (cents / 100).toFixed(2).replace(".", ",") : "");
+  /** O valor vai ao banco em centavos (número); vazio tira o pagamento online. */
+  const toSave = () => {
+    const { checkout_cents: _old, ...rest } = content;
+    const value = toCents(price);
+    return price.trim() && value !== null ? { ...rest, checkout_cents: value } : rest;
+  };
   const d = MODE_DEFAULTS[f.capture_mode];
   const landing = c.slug === "heart";   // /go/heart: tem condição do evento e as três frentes
   const products = useQuery({
@@ -40,7 +49,7 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
     </Field>
   );
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void save({ ...f, content }); }} className="space-y-5">
+    <form onSubmit={(e) => { e.preventDefault(); void save({ ...f, content: toSave() }); }} className="space-y-5">
       <fieldset className="hp-card p-4 grid gap-3 sm:grid-cols-2">
         <legend className="sr-only">Dados do evento</legend>
         {input("name", "Nome do evento", { required: true })}
@@ -84,7 +93,12 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
             </select>
           </Field>
           {copy("offer_terms", "Condições completas (prazo, modalidades, forma de pagamento, acúmulo). Só o que já estiver definido.", "", 4)}
-          {copy("checkout_url", "Link de pagamento InfinitePay desta condição (https://…infinitepay.io/…). Vazio: a página diz que a contratação é combinada com a equipe.")}
+          <p className="sm:col-span-2 text-sm font-medium mt-2">Pagamento online (InfinitePay)</p>
+          <p className="sm:col-span-2 text-xs text-muted-foreground">Com a InfiniteTag e o valor preenchidos, quem envia o formulário com interesse em Performance ou Care pode pagar na hora. Exige o "checkout integrado" ligado na conta da InfinitePay.</p>
+          {copy("checkout_handle", "InfiniteTag (nome da conta, sem o $)")}
+          <Field label="Valor cobrado, já com o desconto (R$)">
+            <input className={inputCls} inputMode="decimal" value={price} placeholder="Vazio: sem pagamento online" onChange={(e) => setPrice(e.target.value)} aria-invalid={(!!price.trim() && toCents(price) === null) || undefined} />
+          </Field>
           <p className="sm:col-span-2 text-sm font-medium mt-2">Textos e destinos das frentes</p>
           {copy("care_text", "Texto da HP Care", "", 2)}
           {copy("care_url", "Destino da HP Care (vazio = página da marca)")}

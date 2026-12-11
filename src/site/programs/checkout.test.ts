@@ -1,11 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { checkoutLink } from "./checkout";
+import { describe, expect, it, vi } from "vitest";
 
-describe("link de pagamento da condição", () => {
-  it("aceita só https da InfinitePay", () => {
-    expect(checkoutLink("https://invoice.infinitepay.io/loja/abc")).toBe("https://invoice.infinitepay.io/loja/abc");
-    for (const ruim of [undefined, "", "http://infinitepay.io/x", "https://infinitepay.io.golpe.com/x", "https://exemplo.com/infinitepay.io", "javascript:alert(1)", "/pagar"]) {
-      expect(checkoutLink(ruim), String(ruim)).toBeNull();
-    }
+vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: vi.fn() } } }));
+import { returnParams, toCents } from "./checkout";
+
+describe("valor e retorno do pagamento", () => {
+  it("entende o valor como se escreve em reais", () => {
+    expect(toCents("900")).toBe(90000);
+    expect(toCents("R$ 1.200,50")).toBe(120050);
+    expect(toCents("1200.5")).toBe(120050);
+    expect(toCents("1.200")).toBe(120000);
+    for (const ruim of ["", "abc", "-5", "9,999"]) expect(toCents(ruim), ruim).toBeNull();
+  });
+  it("só lê o retorno marcado como pagamento", () => {
+    expect(returnParams("?pagamento=retorno&order_nsu=o&transaction_nsu=t&slug=s")).toEqual({ order_nsu: "o", transaction_nsu: "t", slug: "s" });
+    expect(returnParams("?utm_source=evento&order_nsu=o")).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import { supabase, backendConfigured } from "@/lib/supabase";
 import InterestForm from "./InterestForm";
 import Programs from "./programs/Programs";
 import { programName } from "./programs/content";
-import { checkoutLink } from "./programs/checkout";
+import { brl, confirmReturn, returnParams, startCheckout } from "./programs/checkout";
 import { BrandFooter, usePageMeta } from "./motion/Chrome";
 import { A, Loop, Reveal, useReducedMotionPref } from "./motion/Smart";
 import MovementClose from "./motion/MovementClose";
@@ -35,14 +35,24 @@ const dest = (url: string | undefined, fallback: string) => (url && /^(https:\/\
 interface OfferProps {
   chosen: Interest[]; campaignName: string; sentence: string | null; audience: string; terms?: string; title: string; text: string;
   whatsapp?: string; message: string; next: Record<string, [string, string]>; onShow: () => void;
-  program?: Program; checkout: string | null;
+  program?: Program; pay: { cents: number; request: string } | null;
 }
 /** Só existe depois do envio confirmado pelo servidor. */
-const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, whatsapp, message, next, onShow, program, checkout }: OfferProps) => {
+const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, whatsapp, message, next, onShow, program, pay }: OfferProps) => {
   const chosenProgram = programName(program);
   // a condição é de sessões de atendimento: o pagamento só aparece para quem pediu Performance ou Care
   const pays = !!sentence && chosen.some((i) => i === "performance" || i === "care");
   const talk = chosenProgram ? `${message} Programa de interesse: ${chosenProgram}.` : message;
+  const online = pays && pay;
+  const [paying, setPaying] = useState<"" | "indo" | "pago" | "falhou">("");
+  const goPay = async () => {
+    if (!pay) return;
+    setPaying("indo");
+    try {
+      const r = await startCheckout(pay.request);
+      if (r.paid) setPaying("pago"); else window.location.assign(r.url);
+    } catch { setPaying("falhou"); }
+  };
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     onShow();
@@ -66,17 +76,23 @@ const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, w
       {chosenProgram && <p><strong>Programa escolhido:</strong> {chosenProgram}</p>}
       <h4>Próximo passo</h4>
       <p>
-        A equipe HP fala com você pelo WhatsApp que você informou.{sentence && " Diga que veio do evento HEART e peça a condição."}
-        {sentence && <> Este formulário não aplica nem reserva o desconto: ele é tratado na contratação.</>}
+        A equipe HP fala com você pelo WhatsApp que você informou.{sentence && !online && " Diga que veio do evento HEART e peça a condição."}
+        {online ? <> Se preferir, pague agora: o valor abaixo já considera o desconto do evento.</>
+          : sentence && <> Este formulário não aplica nem reserva o desconto: ele é tratado na contratação.</>}
       </p>
-      {pays && (checkout ? (
+      {online ? (
         <div className="hx-pay">
-          <a className="hx-btn" href={checkout} target="_blank" rel="noopener noreferrer">Pagar com InfinitePay<ArrowUpRight size={18} aria-hidden /></a>
-          <p className="hx-terms">Abre a página de pagamento da InfinitePay. Confirme o valor e o número de sessões antes de pagar.</p>
+          {paying === "pago" ? <p><strong>Este pagamento já foi confirmado.</strong></p> : (
+            <button type="button" className="hx-btn" onClick={goPay} disabled={paying === "indo"}>
+              {paying === "indo" ? "Abrindo a InfinitePay…" : `Pagar ${brl(pay.cents)} com InfinitePay`}<ArrowUpRight size={18} aria-hidden />
+            </button>
+          )}
+          {paying === "falhou" && <p className="hx-terms" role="alert">Não foi possível abrir o pagamento agora. Seu contato já está registrado: a equipe combina a contratação com você.</p>}
+          <p className="hx-terms">Pagamento por Pix ou cartão na página da InfinitePay. A condição é comercial: a frequência das sessões é definida após a avaliação.</p>
         </div>
-      ) : <p className="hx-terms">O pagamento online ainda não está disponível nesta página: a contratação é combinada com a equipe.</p>)}
+      ) : pays && <p className="hx-terms">O pagamento online ainda não está disponível nesta página: a contratação é combinada com a equipe.</p>}
       {whatsapp && (
-        <a className={pays && checkout ? "hx-link" : "hx-btn"} href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(talk)}`} target="_blank" rel="noopener noreferrer">
+        <a className={online ? "hx-link" : "hx-btn"} href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(talk)}`} target="_blank" rel="noopener noreferrer">
           <MessageCircle size={18} aria-hidden />Falar pelo WhatsApp
         </a>
       )}
@@ -106,6 +122,17 @@ const HeartPage = () => {
   const audience = c.offer_audience || "Condição para quem veio pelo evento HEART";
 
   const [done, setDone] = useState(false);
+  // volta da InfinitePay: o servidor reconsulta; a página só repete o que ele confirmar
+  const [back, setBack] = useState<"" | "checking" | "paid" | "pending">("");
+  useEffect(() => {
+    const p = returnParams(window.location.search);
+    if (!p) return;
+    setBack("checking");
+    const q = new URLSearchParams(window.location.search);
+    ["pagamento", "order_nsu", "transaction_nsu", "slug", "capture_method", "receipt_url"].forEach((k) => q.delete(k));
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
+    void confirmReturn(p).then(setBack);
+  }, []);
   const [formSeen, setFormSeen] = useState(false);
   const [heroCta, setHeroCta] = useState(true);
   const [formShown, setFormShown] = useState(false);   // os campos entram em sequência só na primeira vez
@@ -164,6 +191,13 @@ const HeartPage = () => {
       <main id="conteudo">
         {data?.status === "preview" && <p role="status" className="hx-draft">Rascunho: só a equipe vê o formulário. Publique a campanha para liberar o envio.</p>}
 
+        {back && (
+          <p className="hx-back" role="status">
+            {back === "checking" ? "Conferindo seu pagamento com a InfinitePay…"
+              : back === "paid" ? "Pagamento confirmado. A equipe HP vai falar com você para marcar a avaliação."
+              : "Ainda não recebemos a confirmação do pagamento. Guarde o comprovante: a equipe HP confere e fala com você."}
+          </p>
+        )}
         <div className="hx-stage">
           <section className="hx-hero">
             <m.div className="hx-media" aria-hidden
@@ -203,9 +237,9 @@ const HeartPage = () => {
                 {event ? (
                   <InterestForm
                     campaign={event} compact preview={data?.status === "preview"} submitLabel={cta} program={asked}
-                    renderDone={(chosen, picked) => (
+                    renderDone={(chosen, picked, request) => (
                       <Offer
-                        program={picked} checkout={checkoutLink(c.checkout_url)} chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
+                        program={picked} pay={c.checkout_handle && c.checkout_cents && request ? { cents: c.checkout_cents, request } : null} chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
                         title={c.confirmation_title || "Recebemos seu contato."} text={c.confirmation_text || "Veja abaixo a condição do evento e o próximo passo."}
                         whatsapp={event.settings.whatsapp_phone} message={event.settings.whatsapp_message || "Olá! Vim do evento HEART e quero saber sobre a condição."}
                       />

@@ -11,12 +11,12 @@ const MOBILE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 const CTA = "Quero aproveitar a condição HEART";
 const PARTNERSHIP = "https://partners.hpfisioterapia.com.br/performance/tennis/partnership/#fisioterapia";
-const CHECKOUT = "https://invoice.infinitepay.io/teste-n58/abc";
+const CHECKOUT = "https://pagar.exemplo.invalid/teste-n58";
 
 async function visitor(browser: Browser, viewport = MOBILE) {
   const ctx = await browser.newContext({ viewport, reducedMotion: "reduce", locale: "pt-BR", timezoneId: "America/Sao_Paulo", isMobile: viewport.width < 500, hasTouch: viewport.width < 500, storageState: { cookies: [], origins: [] } });
   await ctx.addInitScript(() => localStorage.setItem("hp_consent_tracking", "0"));
-  await ctx.route(/googletagmanager\.com|google-analytics\.com|wa\.me|api\.whatsapp\.com|infinitepay\.io/, (r) => r.abort());
+  await ctx.route(/googletagmanager\.com|google-analytics\.com|wa\.me|api\.whatsapp\.com|pagar\.exemplo\.invalid/, (r) => r.abort());
   const page = await ctx.newPage();
   return { ctx, page, errors: collectErrors(page) };
 }
@@ -83,27 +83,49 @@ test.describe.serial("Programas da HP Performance", () => {
     await ctx.close();
   });
 
-  test("evento: com link da InfinitePay cadastrado, o botão aparece só depois do envio confirmado", async ({ browser }) => {
+  test("evento: com conta e valor, o pagamento aparece só depois do envio e leva ao checkout criado pelo servidor", async ({ browser }) => {
     const antes = await campaign();
-    const salvar = async (content: Record<string, string>) => {
+    const salvar = async (content: Record<string, unknown>) => {
       const r = await (await manager()).post("rpc/site_campaign_save", { p: { id: antes.id, content } });
       expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
     };
-    await salvar({ ...antes.content, checkout_url: CHECKOUT });
+    await salvar({ ...antes.content, checkout_handle: "conta-teste", checkout_cents: 90000 });
     try {
       const { ctx, page } = await visitor(browser);
+      // a função é simulada: nenhum checkout de verdade é criado pelos testes
+      const pedidos: Record<string, string>[] = [];
+      await page.route(/functions\/v1\/site-checkout\/create/, async (r) => {
+        if (r.request().method() !== "POST") return r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "ok" });
+        pedidos.push(r.request().postDataJSON());
+        await r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ status: "pending", url: CHECKOUT }) });
+      });
       await page.goto("/go/heart");
-      await expect(page.getByRole("link", { name: /Pagar com InfinitePay/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /com InfinitePay/ })).toHaveCount(0);
       const form = page.locator("#inscricao");
       await form.getByLabel("Nome").fill(`N58 Pagamento ${run}`);
       await form.getByLabel("WhatsApp com DDD").fill(phone());
       await form.getByRole("radio", { name: "HP Performance" }).check();
       await form.getByRole("checkbox").first().check();
       await form.getByRole("button", { name: CTA }).click();
-      await expect(page.getByRole("link", { name: /Pagar com InfinitePay/ })).toHaveAttribute("href", CHECKOUT);
+      const pagar = page.getByRole("button", { name: /Pagar R\$\s?900,00 com InfinitePay/ });
+      const saida = page.waitForRequest(CHECKOUT);
+      await pagar.click();
+      await saida;
+      expect(pedidos).toHaveLength(1);
+      expect(Object.keys(pedidos[0]), "o navegador não envia valor nem conta").toEqual(["request_id"]);
       await ctx.close();
     } finally {
       await salvar(antes.content);
     }
+  });
+
+  test("evento: voltar da InfinitePay sem confirmação não diz que está pago", async ({ browser }) => {
+    const { ctx, page, errors } = await visitor(browser);
+    await page.goto("/go/heart?pagamento=retorno&order_nsu=00000000-0000-4000-8000-000000000000&transaction_nsu=t&slug=s&utm_source=evento");
+    await expect(page.getByText("Ainda não recebemos a confirmação do pagamento")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Pagamento confirmado")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/go\/heart\?utm_source=evento$/);
+    expect(errors.filter((e) => !/400|Failed to load/.test(e)), errors.join("\n")).toEqual([]);
+    await ctx.close();
   });
 });
