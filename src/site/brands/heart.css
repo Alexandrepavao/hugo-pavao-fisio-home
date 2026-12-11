@@ -97,8 +97,10 @@
 .hx-care > div { padding-left: var(--hx-pad); }
 .hx-care .hx-link, .hx-academy .hx-link { color: #0f6b3d; }
 .hx-perf { position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: 80svh; padding: 4rem var(--hx-pad); color: var(--hx-paper); background: var(--hx-forest); clip-path: polygon(0 3rem, 100% 0, 100% 100%, 0 100%); }
-.hx-perf > video, .hx-perf > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 35% 50%; filter: saturate(0.5); }
-.hx-perf::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(190deg, rgb(11 58 40 / 0.3), rgb(4 32 26 / 0.9) 68%); }
+/* No celular o vídeo ocupa o topo e o texto fica abaixo, para não escurecer quem está sendo atendido. */
+.hx-perf { padding-top: calc(75vw + 1rem); }
+.hx-perf > video, .hx-perf > img { position: absolute; inset: 0 0 auto 0; z-index: -2; width: 100%; height: 75vw; object-fit: cover; object-position: 35% 50%; filter: saturate(0.8); }
+.hx-perf::after { content: ""; position: absolute; inset: 0 0 auto 0; z-index: -1; height: 75vw; background: linear-gradient(180deg, transparent 65%, var(--hx-forest)); }
 .hx-perf em { color: var(--hx-vivid); }
 .hx-academy { display: grid; gap: 1.8rem; padding: 4.5rem var(--hx-pad); }
 .hx-academy figure { order: -1; aspect-ratio: 16 / 11; margin-left: 12%; margin-right: calc(var(--hx-pad) * -1); }
@@ -120,7 +122,10 @@
   .hx-care { grid-template-columns: 1.25fr 1fr; align-items: center; gap: 4rem; padding: 0 var(--hx-pad) 7rem 0; }
   .hx-care figure { aspect-ratio: 5 / 4; }
   .hx-care > div { padding-left: 0; }
-  .hx-academy { grid-template-columns: 1fr 1.1fr; align-items: end; gap: 4rem; padding-block: 7rem; }
+  .hx-perf { padding-top: 4rem; }
+  .hx-perf > video, .hx-perf > img, .hx-perf::after { inset: 0; height: 100%; }
+  .hx-perf::after { background: linear-gradient(45deg, rgb(4 32 26 / 0.95) 15%, rgb(4 32 26 / 0.72) 38%, rgb(4 32 26 / 0.1) 72%); }
+  .hx-academy { grid-template-columns: 1fr 1.1fr;align-items: end; gap: 4rem; padding-block: 7rem; }
   .hx-academy figure { order: 0; margin: -2rem calc(var(--hx-pad) * -1) 0 0; aspect-ratio: 4 / 3; }
   .hx-fixed { display: none; }
 }

@@ -191,7 +191,7 @@ const HeartPage = () => {
           </Reveal>
 
           <article className="hx-care">
-            <figure><Loop name="care-casa" /></figure>
+            <figure><Loop name="heart-care" /></figure>
             <Reveal>
               <h3>HP <em>Care</em></h3>
               <p>{c.care_text || "Fisioterapia domiciliar e acompanhamento profissional."}</p>
@@ -201,7 +201,7 @@ const HeartPage = () => {
           </article>
 
           <article className="hx-perf">
-            <Loop name="perf-saibro" />
+            <Loop name="heart-perf" />
             <Reveal>
               <h3>HP <em>Performance</em></h3>
               <p>{c.performance_text || "Fisioterapia esportiva para avaliação, preparação, acompanhamento e recuperação."}</p>
@@ -216,7 +216,7 @@ const HeartPage = () => {
               <p>{c.academy_text || "Formação para fisioterapeutas: desenvolvimento clínico e gestão empresarial para quem deseja construir a própria clínica."}</p>
               <A className="hx-link" to={NEXT.academy[1]}>Ver a HP Academy<ArrowUpRight size={18} aria-hidden /></A>
             </Reveal>
-            <figure><Loop name="academy-pratica" /></figure>
+            <figure><Loop name="heart-academy" /></figure>
           </article>
         </section>
 
