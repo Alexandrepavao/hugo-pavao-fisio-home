@@ -18,7 +18,7 @@ test("gaveta do CRM: o campo Responsável fecha ao clicar de novo, fora, com Esc
   const antes = await campo.inputValue();
 
   await abrir(); await campo.click(); await fechou("clicar de novo no campo");
-  await abrir(); await gaveta.getByText("Criada em").click({ force: true }); await fechou("clicar fora");
+  await abrir(); await gaveta.getByRole("heading").first().click(); await fechou("clicar fora");   // o título fica acima: a lista não o cobre
   await abrir(); await page.keyboard.press("Escape"); await fechou("Esc");
   await abrir(); await listas.locator('[data-selected="1"]').click(); await fechou("escolher a opção atual");
   await expect(campo).toHaveValue(antes);
