@@ -2,8 +2,8 @@
 
 - `public/site/*.mp4` e `*.webp`: trechos de banco licenciado (Mixkit/Pexels), os mesmos catalogados no filme institucional da HP
   (`HP-Group-Filme-Institucional/10-LICENCAS-E-FONTES`). Não são imagens de pacientes, atletas ou alunos da HP.
-- `public/site/heart-*.mp4`/`.webp` (só `/go/heart`), cortes do acervo do mesmo filme: `heart-care` = HP_019A (Pexels, Kampus Production,
-  [origem](https://www.pexels.com/video/elderly-man-talking-to-a-nurse-7517381/)); `heart-tenis` = HP_024C (Mixkit
+- `public/site/heart-*.mp4`/`.webp` (só `/go/heart`), `heart-casa` (Care) = Pexels License,
+  baixado em 11/12/2026 ([origem](https://www.pexels.com/video/woman-stretching-and-exercising-6975009/)); do acervo do mesmo filme: `heart-tenis` = HP_024C (Mixkit
   Stock Video Free License, jogadora em contraluz); `heart-academy` = HP_006A (Mixkit
   Stock Video Free License, estúdio de pilates).
 - `app/*.webp`: capturas reais dos aplicativos no ambiente de teste, com nomes substituídos por “(exemplo)”.

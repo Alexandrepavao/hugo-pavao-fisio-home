@@ -191,7 +191,7 @@ const HeartPage = () => {
           </Reveal>
 
           <article className="hx-care">
-            <figure><Loop name="heart-care" /></figure>
+            <figure><Loop name="heart-casa" /></figure>
             <Reveal>
               <h3>HP <em>Care</em></h3>
               <p>{c.care_text || "Fisioterapia domiciliar e acompanhamento profissional."}</p>
