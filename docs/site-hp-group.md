@@ -45,7 +45,7 @@ o exclui (`netlify/edge-functions/go.ts`) e o banco não deixa criar um redireci
 - **CRM:** etiquetas `origem:evento`, `evento:heart`, `interesse:care|performance|academy|group` e `canal:qr-banner` (só quando o envio vem do ponto do
   banner); uma oportunidade na frente escolhida; histórico com o evento e a condição informada, marcada como **não aplicada**. Ninguém vira paciente,
   aluno ou parceiro.
-- **Vídeos das três frentes:** só `/go/heart` usa `public/site/heart-care|perf|academy` (origem em `src/assets/site/CREDITOS-REDESIGN.md`); as páginas das marcas seguem com os seus. Na Performance, no celular, o vídeo fica acima do texto.
+- **Vídeos das três frentes:** só `/go/heart` usa `public/site/heart-care`, `heart-tenis` (Performance) e `heart-academy` (origem em `src/assets/site/CREDITOS-REDESIGN.md`); as páginas das marcas seguem com os seus. Na Performance, no celular, o vídeo fica acima do texto.
 - **Abertura:** a bola de tênis em câmera lenta (`public/site/perf-bola-lenta.mp4`, derivada de `perf-bola.mp4`, mesmo licenciamento Mixkit/Pexels). A página abre sempre no
   topo; no celular, o aviso de cookies fica compacto e a oferta e o botão ficam acima dele.
 - **Condição:** `10 sessões` e `R$ 100 de desconto`, editáveis no Hub (Pages → Eventos e site → HEART → *Página*), junto com o produto do catálogo,

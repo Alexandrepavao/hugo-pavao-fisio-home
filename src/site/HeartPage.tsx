@@ -201,7 +201,7 @@ const HeartPage = () => {
           </article>
 
           <article className="hx-perf">
-            <Loop name="heart-perf" />
+            <Loop name="heart-tenis" />
             <Reveal>
               <h3>HP <em>Performance</em></h3>
               <p>{c.performance_text || "Fisioterapia esportiva para avaliação, preparação, acompanhamento e recuperação."}</p>
