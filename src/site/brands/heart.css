@@ -155,18 +155,10 @@
 .hx-final-key { width: min(100%, calc(min(15.2vw, 23vh, 12.5rem) * 5.6)); margin: 0.35rem auto 0; }
 .hx-film { display: block; aspect-ratio: 2400 / 312; background: var(--hx-vivid); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 .hx-film video, .hx-film img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.hx-film-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem 1.4rem; margin: clamp(0.8rem, 2.2vh, 1.4rem) auto 0; }
-.hx-film-controls > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15rem 0.35rem; }
-.hx-film-controls button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.7rem; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: color-mix(in srgb, var(--hx-paper) 70%, transparent); border-bottom: 1px solid transparent; transition: color 0.25s, border-color 0.25s; }
-.hx-film-controls button:hover { color: var(--hx-paper); }
-.hx-film-controls button[aria-pressed="true"] { color: var(--hx-vivid); border-bottom-color: var(--hx-vivid); }
-.hx-film-controls .hx-film-play { min-width: 11.5rem; justify-content: center; color: var(--hx-paper); border: 1px solid color-mix(in srgb, var(--hx-paper) 28%, transparent); border-radius: 999px; }
 /* celular: letras mais altas e quase de borda a borda, para as cenas aparecerem */
 @media (max-width: 640px) {
   .hx-final-key { width: calc(100% + 1.4rem); max-width: none; margin-inline: -0.7rem; }
   .hx-film { aspect-ratio: 2400 / 440; }
-  .hx-film-controls > div { display: grid; grid-template-columns: repeat(3, auto); }
-  .hx-film-controls button[aria-pressed]:first-child { grid-column: 1 / -1; justify-self: center; }
 }
 .hx-final-fios { display: block; width: min(46rem, 100%); height: clamp(2.4rem, 6vh, 4rem); margin: clamp(0.6rem, 2vh, 1.4rem) auto; }
 .hx-final .hx-btn { border-radius: 999px; padding-inline: 2rem; }

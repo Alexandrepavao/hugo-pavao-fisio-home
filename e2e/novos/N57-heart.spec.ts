@@ -202,23 +202,21 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await ctx.close();
   });
 
-  test("a palavra “movimentar” mostra as cenas, deixa escolher o esporte e respeita movimento reduzido", async ({ browser }) => {
-    // com movimento: o filme completo toca, dá para trocar de esporte e pausar
+  test("a palavra “movimentar” mostra as cenas em loop, sem botões, e respeita movimento reduzido", async ({ browser }) => {
+    // com movimento: um filme só, que toca sozinho e recomeça
     const ctx = await browser.newContext({ viewport: MOBILE, locale: "pt-BR", isMobile: true, hasTouch: true, storageState: { cookies: [], origins: [] } });
     await ctx.addInitScript(() => localStorage.setItem("hp_consent_tracking", "0"));
     const page = await ctx.newPage();
     const errors = collectErrors(page);
     await page.goto("/go/heart");
     const fecho = page.locator(".hx-final");
-    await fecho.scrollIntoViewIfNeeded();
+    await fecho.locator(".hx-film").scrollIntoViewIfNeeded();
     await expect(page.getByRole("heading", { name: "Não espere perder movimentos para descobrir o valor de se movimentar." })).toBeVisible();
-    await expect(fecho.locator("video")).toHaveAttribute("src", "/site/mov-completa.mp4");
-    await expect(fecho.getByRole("button", { name: "Pausar" })).toBeVisible();
-    await fecho.getByRole("button", { name: "Tênis" }).click();
-    await expect(fecho.locator("video")).toHaveAttribute("src", "/site/mov-tenis.mp4");
-    await expect(fecho.getByRole("button", { name: "Tênis" })).toHaveAttribute("aria-pressed", "true");
-    await fecho.getByRole("button", { name: "Pausar" }).click();
-    await expect(fecho.getByRole("button", { name: "Reproduzir" })).toBeVisible();
+    const video = fecho.locator("video");
+    await expect(video).toHaveAttribute("src", "/site/mov-loop.mp4");
+    await expect(video).toHaveJSProperty("loop", true);
+    await expect(video).toHaveJSProperty("paused", false);
+    await expect(fecho.getByRole("button"), "só o botão do formulário").toHaveCount(1);
     expect(await noOverflow(page)).toBe(true);
     expect(errors, errors.join("\n")).toEqual([]);
     await ctx.close();
@@ -227,9 +225,8 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     const quieto = await visitor(browser, DESKTOP);
     await quieto.page.goto("/go/heart");
     await quieto.page.locator(".hx-final").scrollIntoViewIfNeeded();
-    await expect(quieto.page.locator(".hx-final img[src='/site/mov-completa.webp']")).toBeVisible();
+    await expect(quieto.page.locator(".hx-final img[src='/site/mov-loop.webp']")).toBeVisible();
     await expect(quieto.page.locator(".hx-final video")).toHaveCount(0);
-    await expect(quieto.page.locator(".hx-film-play")).toHaveCount(0);
     expect(quieto.errors, quieto.errors.join("\n")).toEqual([]);
     await quieto.ctx.close();
   });
