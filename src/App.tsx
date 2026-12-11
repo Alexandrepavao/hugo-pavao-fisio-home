@@ -111,7 +111,7 @@ const PhysioPatients = lazy(() => import("./fisio/Patients"));
 const PhysioAgenda = lazy(() => import("./fisio/Agenda"));
 const PhysioSettings = lazy(() => import("./fisio/Settings"));
 const Partner = lazy(() => import("./pages/portal/Partner"));
-const AcademyLanding = lazy(() => import("./site/brands/Academy"));
+const AcademyLanding = lazy(() => import("./academy/Landing"));
 const AcademyLegal = lazy(() => import("./academy/Legal"));
 import CookieNotice from "@/components/CookieNotice";
 const AcademyAluno = lazy(() => import("./academy/Aluno"));
