@@ -6,6 +6,7 @@ import { supabase, backendConfigured } from "@/lib/supabase";
 import { currentOrigin } from "./origin";
 import { appHref, brandHref } from "./brands";
 import { A } from "./motion/Smart";
+import { mixTotal, type Mix } from "./heart/package";
 import { ALL_INTERESTS, DETAIL_OPTIONS, INTERESTS, UFS, type Interest, type Program, type PublicEvent } from "./data";
 import "./site.css";
 
@@ -20,7 +21,7 @@ const nextSteps = (): Record<Interest, { title: string; text: string; to: string
 });
 
 const COMPACT_ORDER: Interest[] = ["care", "performance", "academy", "group"];
-const ERRORS = /^(Informe|E-mail inválido|UF inválida|Escolha|Este formulário)/;
+const ERRORS = /^(Informe|E-mail inválido|UF inválida|Escolha|Distribua|Este formulário)/;
 const PREFILLED = "Olá! Acabei de enviar meu contato pelo site da HP e quero continuar a conversa.";
 
 type Fields = { name: string; phone: string; email: string; city: string; uf: string; care_for: string; modality: string; academy_goal: string; partnership_type: string; program: string };
@@ -47,13 +48,15 @@ interface Props {
   renderDone?: (chosen: Interest[], program?: Program, request?: string) => React.ReactNode;
   /** Programa escolhido fora do formulário; `n` muda a cada escolha, para reaplicar a mesma. */
   program?: { id: Program; n: number };
+  /** Oferta com pacote (landing HEART): interesse único (Performance), sem perguntas de frente, e a divisão das sessões vai junto do envio. */
+  offer?: { sessions: number; mix: Mix; note: string };
 }
 
-const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a HP", confirmation, preview, onStart, compact, renderDone, program }: Props) => {
+const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a HP", confirmation, preview, onStart, compact, renderDone, program, offer }: Props) => {
   const enabled = campaign?.settings.interests?.length ? ALL_INTERESTS.filter((i) => campaign.settings.interests!.includes(i.id)) : INTERESTS;
   // no formulário curto cada opção é uma frente, na ordem em que a HP as apresenta
   const allowed = compact ? [...enabled].sort((a, b) => COMPACT_ORDER.indexOf(a.id) - COMPACT_ORDER.indexOf(b.id)) : enabled;
-  const [chosen, setChosen] = useState<Interest[]>(() => allowed.length === 1 ? [allowed[0].id] : preset.filter((p) => allowed.some((a) => a.id === p)));
+  const [chosen, setChosen] = useState<Interest[]>(() => offer ? ["performance"] : allowed.length === 1 ? [allowed[0].id] : preset.filter((p) => allowed.some((a) => a.id === p)));
   const [f, setF] = useState<Fields>(EMPTY);
   const [marketing, setMarketing] = useState(false);
   const [trap, setTrap] = useState("");
@@ -84,7 +87,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
 
   const fail = (field: string, message: string) => {
     setInvalid(field); setError(message);
-    form.current?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+    (form.current?.querySelector<HTMLElement>(`[name="${field}"]`) ?? document.querySelector<HTMLElement>(`[data-field="${field}"]`))?.focus();
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -98,6 +101,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
     if (needCity && !f.city.trim()) return fail("city", "Informe cidade e UF.");
     if (needCity && !f.uf) return fail("uf", "Informe cidade e UF.");
     if (!chosen.length) return fail("interests", compact ? "Escolha seu interesse principal." : "Escolha pelo menos um interesse.");
+    if (offer && mixTotal(offer.mix) !== offer.sessions) return fail("package", `Distribua exatamente ${offer.sessions} sessões entre os tipos de atendimento.`);
     if (compact && !consent) return fail("consent", "Marque a autorização para podermos responder ao seu pedido.");
     if (preview) return setError("Pré-visualização: o envio só funciona depois de publicar o evento.");
     if (!backendConfigured) return setError("Formulário indisponível neste ambiente.");
@@ -109,7 +113,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
       p: {
         ...currentOrigin(campaign?.slug),
         request_id: request.current.id, website: trap, campaign: campaign?.slug ?? null,
-        name: f.name, phone: f.phone, email: f.email, city: f.city, uf: f.uf, interests: chosen,
+        name: f.name, phone: f.phone, email: f.email, city: f.city, uf: f.uf, interests: chosen, ...(offer ? { package_mix: offer.mix } : {}),
         details: { care_for: f.care_for, modality: f.modality, academy_goal: f.academy_goal, partnership_type: f.partnership_type, program: f.program },
         contact_consent_version: "site-v1", marketing_consent: marketing,
       },
@@ -195,7 +199,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
         )}
       </div>
 
-      <fieldset aria-describedby={invalid === "interests" ? "hpg-form-erro" : undefined}>
+      {!offer && <fieldset aria-describedby={invalid === "interests" ? "hpg-form-erro" : undefined}>
         <legend className="text-[15px] text-navy-900 font-medium mb-3">{compact ? "Interesse principal" : <>O que interessa a você? <span className="font-normal text-navy-400">Pode marcar mais de um.</span></>}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {allowed.map((i) => (
@@ -206,7 +210,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
           ))}
         </div>
         {inline("interests")}
-      </fieldset>
+      </fieldset>}
 
       {!compact && (has("care", "performance", "academy_clinica", "academy_gestao", "parceria")) && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -218,7 +222,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
         </div>
       )}
 
-      {compact && has("performance") && select("program", "Programa da Performance", DETAIL_OPTIONS.program)}
+      {compact && !offer && has("performance") && select("program", "Programa da Performance", DETAIL_OPTIONS.program)}
 
       {compact && (
         <div>
@@ -240,9 +244,11 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
         Veja a <A to={appHref("/privacidade")} className="underline hover:text-navy-900">Política de Privacidade</A>.
       </p>
 
-      {!(compact && invalid) && <p id="hpg-form-erro" role="alert" className="text-[14px] text-destructive empty:hidden">{error}</p>}
+      {!(compact && invalid && invalid !== "package") && <p id="hpg-form-erro" role="alert" className="text-[14px] text-destructive empty:hidden">{error}</p>}
 
-      <button type="submit" className="btn-primary w-full sm:w-auto disabled:opacity-60" disabled={state === "sending"}>
+      {offer && <p className="text-[13px] text-navy-400 leading-relaxed" id="hpg-offer-note">{offer.note}</p>}
+
+      <button type="submit" className="btn-primary w-full sm:w-auto disabled:opacity-60" disabled={state === "sending"} aria-describedby={offer ? "hpg-offer-note" : undefined}>
         {state === "sending" ? "Enviando…" : submitLabel}
         {state === "sending" ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ArrowRight className="w-4 h-4" aria-hidden />}
       </button>

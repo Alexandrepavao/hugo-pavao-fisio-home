@@ -50,6 +50,8 @@ export interface EventContent {
   offer_sessions?: string; offer_discount?: string; offer_terms?: string; offer_product_id?: string; offer_audience?: string;
   /** Pagamento online (InfinitePay): conta e valor já com o desconto. Sem os dois, a equipe combina a contratação. */
   checkout_handle?: string; checkout_cents?: number;
+  /** Preço da oferta em centavos: regular e desconto; o valor cobrado é a diferença. */
+  offer_regular_cents?: number; offer_discount_cents?: number;
   care_text?: string; academy_text?: string; care_url?: string; performance_url?: string; academy_url?: string;
 }
 export interface EventSettings { interests?: Interest[]; require_email?: boolean; ask_city?: boolean; whatsapp_phone?: string; whatsapp_message?: string; tags?: string[]; owner_user_id?: string }

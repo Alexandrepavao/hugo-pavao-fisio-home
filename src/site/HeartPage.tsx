@@ -13,6 +13,9 @@ import InterestForm from "./InterestForm";
 import Programs from "./programs/Programs";
 import { programName } from "./programs/content";
 import { brl, confirmReturn, returnParams, startCheckout } from "./programs/checkout";
+import PackageOffer from "./heart/PackageOffer";
+import Review from "./heart/Review";
+import { defaultMix, mixTotal } from "./heart/package";
 import { BrandFooter, usePageMeta } from "./motion/Chrome";
 import { A, Loop, Reveal, useReducedMotionPref } from "./motion/Smart";
 import MovementClose from "./motion/MovementClose";
@@ -121,6 +124,16 @@ const HeartPage = () => {
 
   const audience = c.offer_audience || "Condição para quem veio pelo evento HEART";
 
+  // pacote misto: a oferta tem um número de sessões e a pessoa escolhe como dividi-las antes de deixar os dados
+  const sessions = /^\d{1,2}$/.test(c.offer_sessions ?? "") ? Number(c.offer_sessions) : 0;
+  const packageMode = !!sentence && sessions > 0;
+  const prices = c.offer_regular_cents && c.offer_discount_cents != null && c.offer_regular_cents > c.offer_discount_cents
+    ? { regular: c.offer_regular_cents, discount: c.offer_discount_cents, final: c.offer_regular_cents - c.offer_discount_cents } : null;
+  const [mix, setMix] = useState(() => defaultMix(sessions || 10));
+  useEffect(() => { if (sessions && mixTotal(mix) !== sessions && sessions !== 10) setMix(defaultMix(sessions)); }, [sessions, mix]);
+  const payOnline = !!c.checkout_handle && !!c.checkout_cents;
+  const formTitle = c.form_title || (packageMode ? "Garanta sua condição HEART" : "Seus dados, em menos de um minuto");
+
   const [done, setDone] = useState(false);
   // volta da InfinitePay: o servidor reconsulta; a página só repete o que ele confirmar
   const [back, setBack] = useState<"" | "checking" | "paid" | "pending">("");
@@ -164,14 +177,14 @@ const HeartPage = () => {
     if (live) trackEvent(SLUG, "cta_click");
     const el = document.getElementById("inscricao");
     el?.scrollIntoView({ behavior: smooth() });
-    (el?.querySelector<HTMLElement>('input[name="name"]') ?? el?.querySelector<HTMLElement>('[role="status"]'))?.focus({ preventScroll: true });
+    // com o pacote, a oferta vem antes dos campos: o foco fica no começo do card, não num campo que está fora da tela
+    (packageMode && !done ? el : el?.querySelector<HTMLElement>('input[name="name"]') ?? el?.querySelector<HTMLElement>('[role="status"]'))?.focus({ preventScroll: true });
   };
 
   const shown = useCallback(() => setDone(true), []);
   const [program, setProgram] = useState<Program>("reabilitacao");
-  const [asked, setAsked] = useState<{ id: Program; n: number }>();
-  /** Leva o programa escolhido ao formulário (ou à confirmação, se já enviou). */
-  const take = (id: Program) => { setAsked((v) => ({ id, n: (v?.n ?? 0) + 1 })); goToForm(); };
+  /** Leva ao formulário (ou à confirmação, se já enviou). */
+  const take = () => goToForm();
   const NEXT: Record<string, [string, string]> = {
     care: ["HP Care", dest(c.care_url, brandHref("care"))],
     performance: ["HP Performance", dest(c.performance_url, brandHref("performance"))],
@@ -224,20 +237,32 @@ const HeartPage = () => {
             <p className="hx-credit">Imagens ilustrativas</p>
           </section>
 
-          <section id="inscricao" className="hx-capture" data-seen={formShown} aria-label="Formulário da campanha">
+          <section id="inscricao" className="hx-capture" data-seen={formShown} aria-label="Formulário da campanha" tabIndex={-1}>
             <Threads className="hx-threads-down" flow="down" count={9} still={still} />
             <div className="hx-panel">
               {!done && (
                 <div className="hx-capture-head">
-                  <h2>{c.form_title || "Seus dados, em menos de um minuto"}</h2>
-                  <p>{sentence ? `${sentence}. Preencha para receber o próximo passo.` : "Deixe seu contato para receber o próximo passo."}</p>
+                  <h2>{formTitle}</h2>
+                  <p>{packageMode ? `${sessions} sessões para combinar Performance, Recovery e Preventive, com ${offer?.discount} de desconto.` : sentence ? `${sentence}. Preencha para receber o próximo passo.` : "Deixe seu contato para receber o próximo passo."}</p>
                 </div>
               )}
               <div className="hx-sheet">
-                {event ? (
+                {event ? (<>
+                  {packageMode && !done && <PackageOffer mix={mix} onChange={setMix} sessions={sessions} prices={prices} />}
                   <InterestForm
-                    campaign={event} compact preview={data?.status === "preview"} submitLabel={cta} program={asked}
-                    renderDone={(chosen, picked, request) => (
+                    campaign={event} compact preview={data?.status === "preview"}
+                    submitLabel={packageMode ? (payOnline ? "Continuar para o pagamento" : "Continuar para a conferência") : cta}
+                    offer={packageMode ? { sessions, mix, note: payOnline
+                      ? "Ao continuar, salvamos seus dados e levamos você à conferência final do pacote antes do pagamento. Nada é cobrado agora."
+                      : "Ao continuar, salvamos seus dados e mostramos a conferência final do pacote. Nada é cobrado agora." } : undefined}
+                    renderDone={(chosen, picked, request) => packageMode ? (
+                      <Review
+                        mix={mix} prices={prices} campaignName={campaignName} title="Confira sua oferta" onShow={shown}
+                        pay={payOnline && request ? { cents: c.checkout_cents!, request } : null} terms={c.offer_terms}
+                        whatsapp={event.settings.whatsapp_phone} message={event.settings.whatsapp_message || "Olá! Vim do evento HEART e quero continuar com o pacote."}
+                        performanceUrl={NEXT.performance[1]}
+                      />
+                    ) : (
                       <Offer
                         program={picked} pay={c.checkout_handle && c.checkout_cents && request ? { cents: c.checkout_cents, request } : null} chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
                         title={c.confirmation_title || "Recebemos seu contato."} text={c.confirmation_text || "Veja abaixo a condição do evento e o próximo passo."}
@@ -246,7 +271,7 @@ const HeartPage = () => {
                     )}
                     onStart={() => { if (live) trackEvent(SLUG, "form_start"); }}
                   />
-                ) : query.isLoading ? (
+                </>) : query.isLoading ? (
                   <p className="hx-wait" aria-live="polite">Carregando o formulário…</p>
                 ) : (
                   <div className="hx-done" role="status">
@@ -262,7 +287,7 @@ const HeartPage = () => {
         </div>
 
         <Programs
-          tone="heart" selected={program} onSelect={setProgram} onTalk={take} onOffer={sentence ? take : undefined} offerLabel="Quero aproveitar a condição HEART"
+          tone="heart" selected={program} onSelect={setProgram} onTalk={() => take()} onOffer={sentence ? () => take() : undefined} offerLabel="Quero aproveitar a condição HEART"
           intro="A HP Group reúne fisioterapia em casa, no esporte e formação profissional. No esporte, a HP Performance cuida em três caminhos, sempre a partir de uma avaliação."
         >
           {sentence && (

@@ -57,39 +57,51 @@ test.describe.serial("Programas da HP Performance", () => {
     });
   }
 
-  test("evento: a escolha chega ao CRM e, sem link confirmado, não há botão de pagamento", async ({ browser }) => {
-    const { ctx, page, errors } = await visitor(browser);
-    const name = `N58 Programa ${run}`;
-    await page.goto("/go/heart?utm_source=evento&utm_medium=qr&utm_campaign=heart_saude_em_movimento");
-    const secao = page.getByRole("region", { name: "Escolha o cuidado para o seu momento" });
-    await expect(secao).toContainText("R$ 100 de desconto na contratação de 10 sessões");
-    await secao.getByRole("tab", { name: /^Performance/ }).click();
-    await secao.getByRole("button", { name: CTA }).click();
-    const form = page.locator("#inscricao");
-    await expect(form.getByRole("radio", { name: "HP Performance" })).toBeChecked();
-    await form.getByLabel("Nome").fill(name);
-    await form.getByLabel("WhatsApp com DDD").fill(phone());
-    await form.getByRole("checkbox").first().check();
-    await form.getByRole("button", { name: CTA }).click();
-    await expect(page.getByText("Programa escolhido: Performance")).toBeVisible();
-    await expect(page.getByText("O pagamento online ainda não está disponível")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Pagar com InfinitePay/ })).toHaveCount(0);
+  /** Preço e conta de teste, coerentes com a regra da campanha (valor cobrado = regular − desconto). */
+  const COM_CHECKOUT = { checkout_handle: "conta-teste", offer_regular_cents: 200000, offer_discount_cents: 10000, checkout_cents: 190000 };
+  const salvar = async (id: string, content: Record<string, unknown>) => {
+    const r = await (await manager()).post("rpc/site_campaign_save", { p: { id, content } });
+    expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+  };
 
-    await expect.poll(async () => (await rows(name)).length).toBe(1);
-    const [row] = await rows(name);
-    expect(row.details).toEqual({ program: "performance" });
-    await expect.poll(async () => tagsOf(row.person_id)).toEqual(expect.arrayContaining(["evento_heart", "hp_performance", "origem_qr", "interesse_performance"]));
-    expect(errors, errors.join("\n")).toEqual([]);
-    await ctx.close();
+  test("evento: pelos programas se chega ao card da oferta; sem checkout configurado a pendência fica clara e nada é pago", async ({ browser }) => {
+    const antes = await campaign();
+    const { checkout_handle: _h, checkout_cents: _c, ...semCheckout } = antes.content as Record<string, unknown>;
+    await salvar(antes.id, semCheckout);
+    try {
+      const { ctx, page, errors } = await visitor(browser);
+      const name = `N58 Programa ${run}`;
+      await page.goto("/go/heart?utm_source=evento&utm_medium=qr&utm_campaign=heart_saude_em_movimento");
+      const secao = page.getByRole("region", { name: "Escolha o cuidado para o seu momento" });
+      await expect(secao).toContainText("R$ 100 de desconto na contratação de 10 sessões");
+      await secao.getByRole("tab", { name: /^Performance/ }).click();
+      await secao.getByRole("button", { name: CTA }).click();
+      const form = page.locator("#inscricao");
+      await expect(page.getByRole("heading", { name: "Pacote misto de 10 sessões" })).toBeVisible();
+      await expect(form.getByRole("radio"), "sem escolha de frente").toHaveCount(0);
+      await form.getByLabel("Nome").fill(name);
+      await form.getByLabel("WhatsApp com DDD").fill(phone());
+      await form.getByRole("checkbox").first().check();
+      await form.getByRole("button", { name: "Continuar para a conferência" }).click();
+      await expect(page.getByRole("heading", { name: "Confira sua oferta" })).toBeVisible();
+      await expect(page.getByText("Pagamento online ainda não disponível")).toBeVisible();
+      await expect(page.getByRole("button", { name: /com InfinitePay/ })).toHaveCount(0);
+
+      await expect.poll(async () => (await rows(name)).length).toBe(1);
+      const [row] = await rows(name);
+      expect(row.details).toEqual({});
+      expect(row).toMatchObject({ package_mix: { performance: 3, recovery: 5, reabilitacao: 2 } });
+      await expect.poll(async () => tagsOf(row.person_id)).toEqual(expect.arrayContaining(["evento_heart", "hp_performance", "origem_qr", "pacote_10_sessoes", "mix_3_performance_5_recovery_2_reabilitacao"]));
+      expect(errors, errors.join("\n")).toEqual([]);
+      await ctx.close();
+    } finally {
+      await salvar(antes.id, antes.content);
+    }
   });
 
-  test("evento: com conta e valor, o pagamento aparece só depois do envio e leva ao checkout criado pelo servidor", async ({ browser }) => {
+  test("evento: com conta e valor, o checkout só é pedido depois do envio e leva ao endereço criado pelo servidor", async ({ browser }) => {
     const antes = await campaign();
-    const salvar = async (content: Record<string, unknown>) => {
-      const r = await (await manager()).post("rpc/site_campaign_save", { p: { id: antes.id, content } });
-      expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
-    };
-    await salvar({ ...antes.content, checkout_handle: "conta-teste", checkout_cents: 90000 });
+    await salvar(antes.id, { ...antes.content, ...COM_CHECKOUT });
     try {
       const { ctx, page } = await visitor(browser);
       // a função é simulada: nenhum checkout de verdade é criado pelos testes
@@ -102,20 +114,25 @@ test.describe.serial("Programas da HP Performance", () => {
       await page.goto("/go/heart");
       await expect(page.getByRole("button", { name: /com InfinitePay/ })).toHaveCount(0);
       const form = page.locator("#inscricao");
-      await form.getByLabel("Nome").fill(`N58 Pagamento ${run}`);
+      const name = `N58 Pagamento ${run}`;
+      await form.getByLabel("Nome").fill(name);
       await form.getByLabel("WhatsApp com DDD").fill(phone());
-      await form.getByRole("radio", { name: "HP Performance" }).check();
       await form.getByRole("checkbox").first().check();
-      await form.getByRole("button", { name: CTA }).click();
-      const pagar = page.getByRole("button", { name: /Pagar R\$\s?900,00 com InfinitePay/ });
+      await form.getByRole("button", { name: "Continuar para o pagamento" }).click();
+      const resumo = page.getByRole("region", { name: "Resumo da oferta" });
+      await expect(resumo).toContainText("3 Performance + 5 Recovery + 2 Preventive");
+      await expect(resumo).toContainText("R$ 1.900,00");
+      expect(pedidos, "o botão do formulário só salva: não pede pagamento").toHaveLength(0);
+      const pagar = page.getByRole("button", { name: /Pagar R\$\s?1\.900,00 com InfinitePay/ });
       const saida = page.waitForRequest(CHECKOUT);
       await pagar.click();
       await saida;
       expect(pedidos).toHaveLength(1);
       expect(Object.keys(pedidos[0]), "o navegador não envia valor nem conta").toEqual(["request_id"]);
+      await expect.poll(async () => (await rows(name)).length).toBe(1);
       await ctx.close();
     } finally {
-      await salvar(antes.content);
+      await salvar(antes.id, antes.content);
     }
   });
 

@@ -10,9 +10,12 @@ const phone = () => `119${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
 const CTA = "Quero aproveitar a condição HEART";
+/** Botão do formulário: segue para a conferência e o pagamento (o texto muda se a campanha não tem checkout). */
+const NEXT = /^Continuar para/;
+const TITULO = "Garanta sua condição HEART";
 const VOUCHER = "R$ 100 de desconto na contratação de 10 sessões";
-/** A confirmação da condição (a frase também aparece junto aos programas, antes do envio). */
-const voucher = (p: Page) => p.locator(".hx-voucher").getByText(VOUCHER, { exact: true });
+/** A conferência do pacote (a frase da condição também aparece junto aos programas, antes do envio). */
+const review = (p: Page) => p.getByRole("heading", { name: "Confira sua oferta" });
 
 async function visitor(browser: Browser, viewport = MOBILE, consent: "0" | "1" = "0") {
   const ctx = await browser.newContext({ viewport, reducedMotion: "reduce", locale: "pt-BR", timezoneId: "America/Sao_Paulo", isMobile: viewport.width < 500, hasTouch: viewport.width < 500, storageState: { cookies: [], origins: [] } });
@@ -22,7 +25,7 @@ async function visitor(browser: Browser, viewport = MOBILE, consent: "0" | "1" =
   return { ctx, page, errors: collectErrors(page) };
 }
 const noOverflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-const submit = (p: Page) => p.locator("#inscricao").getByRole("button", { name: CTA });
+const submit = (p: Page) => p.locator("#inscricao").getByRole("button", { name: NEXT });
 const rows = async (name: string) => (await api(await signIn(QA.manager)).get(`site_submissions?full_name=eq.${encodeURIComponent(name)}&select=*`)).body as Record<string, never>[];
 const tagsOf = async (person: string) => ((await api(await signIn(QA.manager)).get(`person_tags?person_id=eq.${person}&select=tag:tags(name)`)).body as { tag: { name: string } }[]).map((t) => t.tag.name);
 
@@ -39,9 +42,11 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
         await expect(page.getByRole("heading", { level: 1 }), "visível já na primeira tela").toBeInViewport();
         expect(new URL(page.url()).pathname + new URL(page.url()).search, "sem redirecionamento").toBe("/go/heart");
       }
-      await expect(page.getByRole("main").getByRole("button", { name: CTA }).first()).toBeInViewport();
+      await expect(page.getByRole("main").getByRole("button", { name: /^(Quero aproveitar a condição HEART|Continuar para)/ }).first()).toBeAttached();
       await expect(page.locator(".hx-offer")).toContainText("R$ 100");
-      if (nome === "desktop") await expect(page.locator("#inscricao form").getByRole("button", { name: CTA }), "campanha e formulário juntos na primeira tela").toBeInViewport({ ratio: 1 });
+      if (nome === "desktop") await expect(page.getByRole("heading", { name: TITULO }), "campanha e o início da oferta juntos na primeira tela").toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("heading", { name: "Pacote misto de 10 sessões" })).toBeVisible();
+      await expect(page.locator("#hx-pkg-sum")).toContainText("3 + 5 + 2 = 10 sessões");
       await expect(page.getByRole("heading", { name: /Não espere perder movimentos/ }), "a frase fecha a página").toHaveCount(1);
       await expect(page.getByText("Condição do evento HEART"), "a condição detalhada só vem depois do envio").toHaveCount(0);
       await expect(page.getByRole("link", { name: "Ver a HP Care" })).toHaveAttribute("href", /^\/care/);
@@ -86,8 +91,8 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
       expect(await page.evaluate(() => window.scrollY), "volta para o topo ao atualizar").toBe(0);
       await aviso.getByRole("button", { name: "Recusar" }).click();
       await page.locator(".hx-hero .hx-btn").click();
-      await expect(page.getByLabel("Nome", { exact: true })).toBeFocused();
-      await expect(page.getByLabel("Nome", { exact: true })).toBeInViewport();
+      await expect(page.locator("#inscricao"), "o foco vai ao começo do card").toBeFocused();
+      await expect(page.getByRole("heading", { name: TITULO }), "a oferta aparece primeiro").toBeInViewport();
       await ctx.close();
     });
   }
@@ -100,13 +105,16 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Pular para o conteúdo" })).toBeFocused();
     await page.getByRole("main").getByRole("button", { name: CTA }).first().press("Enter");
-    await expect(page.getByLabel("Nome", { exact: true }), "o botão leva ao primeiro campo").toBeFocused();
+    await expect(page.locator("#inscricao"), "o botão leva ao começo do card").toBeFocused();
 
     await expect(form.locator("textarea, select"), "sem campo livre nem perguntas extras").toHaveCount(0);
     const labels = await form.locator("label, legend").allInnerTexts();
     expect(labels.join(" | ")).not.toMatch(/diagn[óo]stic|sintoma|\bdor\b|hist[óo]rico|les[ãa]o|cirurgia|modalidade/i);
-    await expect(form.getByRole("radio")).toHaveCount(4);
-    for (const n of ["HP Care", "HP Performance", "HP Academy", "Conhecer a HP Group"]) await expect(form.getByRole("radio", { name: n })).toHaveCount(1);
+    await expect(form.getByRole("radio"), "esta landing é só da oferta Performance: sem escolha de frente").toHaveCount(0);
+    await expect(page.locator("#inscricao").getByText("Interesse principal")).toHaveCount(0);
+    for (const n of ["HP Care", "HP Academy", "Conhecer a HP Group"]) await expect(page.locator("#inscricao").getByText(n, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: /Autorizo a HP Group/ })).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Quero receber novidades/ })).not.toBeChecked();
 
     const erro = page.getByRole("alert");
     await submit(page).click();
@@ -121,15 +129,16 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await submit(page).click();
     await expect(erro).toContainText("E-mail inválido.");
     await page.getByLabel(/^E-mail/).fill("");
+    // a divisão das sessões precisa fechar as 10
+    await expect(page.getByRole("button", { name: "Uma sessão a mais de Recovery" }), "com 10 de 10 não dá para acrescentar").toBeDisabled();
+    await page.getByRole("button", { name: "Uma sessão a menos de Recovery" }).click();
+    await expect(page.locator("#hx-pkg-sum")).toContainText("3 + 4 + 2 = 9 sessões");
+    await expect(page.locator("#hx-pkg-sum")).toContainText("Falta");
     await submit(page).click();
-    await expect(erro).toContainText("Escolha seu interesse principal.");
-    await form.getByRole("radio", { name: "HP Academy" }).check();
-    await submit(page).click();
-    await expect(erro, "a Academy segue o fluxo atual, com e-mail").toContainText("Informe seu e-mail.");
-    await form.getByRole("radio", { name: "HP Care" }).check();
-    await expect(page.getByLabel("Cidade", { exact: true }), "HP Care pede a região").toBeVisible();
-    await form.getByRole("radio", { name: "Conhecer a HP Group" }).check();
-    await expect(page.getByLabel("Cidade", { exact: true })).toHaveCount(0);
+    await expect(erro).toContainText("Distribua exatamente 10 sessões");
+    await expect(page.locator("#hx-pkg-sum")).toBeFocused();
+    await page.getByRole("button", { name: "Uma sessão a mais de Preventive" }).click();
+    await expect(page.locator("#hx-pkg-sum")).toContainText("3 + 4 + 3 = 10 sessões");
     await submit(page).click();
     await expect(erro).toContainText("Marque a autorização");
     await expect(page.getByRole("checkbox", { name: /Quero receber novidades/ })).not.toBeChecked();
@@ -146,32 +155,34 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await page.getByRole("main").getByRole("button", { name: CTA }).first().click();
     await page.getByLabel("Nome", { exact: true }).fill(nome);
     await page.getByLabel("WhatsApp com DDD").fill(phone());
-    await page.getByRole("radio", { name: "HP Performance" }).check();
     await page.getByRole("checkbox", { name: /Autorizo a HP Group/ }).check();
     let calls = 0;
     await page.route("**/rpc/site_lead_submit", (r) => (++calls === 1 ? r.abort("internetdisconnected") : r.continue()));
     await submit(page).click();
     await expect(page.getByRole("alert")).toContainText("Seus dados continuam aqui");
-    await expect(voucher(page), "sem envio confirmado não há condição").toHaveCount(0);
+    await expect(review(page), "sem envio confirmado não há conferência").toHaveCount(0);
     await submit(page).dblclick();
-    await expect(page.getByRole("heading", { name: "Recebemos seu contato." })).toBeVisible({ timeout: 30_000 });
-    await expect(voucher(page)).toBeVisible();
-    await expect(page.getByText("não aplica nem reserva o desconto")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Recebemos seu contato." }), "o resultado vem para o alto da tela, inteiro").toBeInViewport({ ratio: 1 });
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    await expect(review(page), "o resultado vem para o alto da tela, inteiro").toBeInViewport({ ratio: 1 });
     await page.waitForTimeout(1200);
-    await expect(page.getByRole("heading", { name: "Recebemos seu contato." }), "e continua lá depois da rolagem").toBeInViewport({ ratio: 1 });
-    await expect(voucher(page)).toBeInViewport();
-    await expect(page.locator(".hx-voucher")).toContainText("Condição para quem veio pelo evento HEART");
+    await expect(review(page), "e continua lá depois da rolagem").toBeInViewport({ ratio: 1 });
+    const resumo = page.getByRole("region", { name: "Resumo da oferta" });
+    await expect(resumo).toContainText("Pacote misto de 10 sessões");
+    await expect(resumo).toContainText("3 Performance + 5 Recovery + 2 Preventive");
+    await expect(resumo).toContainText("R$ 2.000,00");
+    await expect(resumo).toContainText("R$ 100,00");
+    await expect(resumo).toContainText("R$ 1.900,00");
+    await expect(page.getByRole("button", { name: "Pagar R$ 1.900,00 com InfinitePay" }), "pagar só depois de salvar e conferir").toBeVisible();
+    await expect(page.getByText("Nada foi cobrado até aqui")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("enviado-celular.png") });
-    await expect(page.getByRole("heading", { name: "Próximo passo", exact: true })).toBeVisible();
     expect(calls, "toque duplo não envia duas vezes").toBe(2);
     expect(page.url(), "nenhum dado pessoal no endereço").toMatch(/\/go\/heart$/);
 
     const [row, ...extra] = await rows(nome);
     expect(extra).toHaveLength(0);
-    expect(row).toMatchObject({ link_code: "qr-principal", marketing_consent: false, crm_status: "done", city: null, details: {} });
+    expect(row).toMatchObject({ link_code: "qr-principal", marketing_consent: false, crm_status: "done", city: null, details: {}, interests: ["performance"], package_mix: { performance: 3, recovery: 5, reabilitacao: 2 } });
     expect(row.utm).toMatchObject({ utm_source: "evento", utm_medium: "qr", utm_campaign: "heart_saude_em_movimento", utm_content: "qr_principal" });
-    expect(await tagsOf(row.person_id)).toEqual(expect.arrayContaining(["origem:evento", "evento:heart", "canal:qr-banner", "interesse:performance"]));
+    expect(await tagsOf(row.person_id)).toEqual(expect.arrayContaining(["origem:evento", "evento:heart", "canal:qr-banner", "interesse:performance", "evento_heart", "hp_performance", "origem_qr", "pacote_10_sessoes", "mix_3_performance_5_recovery_2_reabilitacao"]));
     expect(errors.filter((e) => !/Failed to fetch|ERR_INTERNET_DISCONNECTED/.test(e)), errors.join("\n")).toEqual([]);
     await ctx.close();
   });
@@ -186,20 +197,27 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await page.getByLabel("Nome", { exact: true }).fill(nome);
     await page.getByLabel("WhatsApp com DDD").fill(phone());
     await page.getByLabel(/^E-mail/).fill(`anuncio.${run}@example.com`);
-    await page.getByRole("radio", { name: "HP Academy" }).check();
+    // outra divisão das 10 sessões: 5 Performance + 5 Recovery (nenhuma Preventive)
+    for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Uma sessão a menos de Preventive" }).click();
+    await page.getByRole("button", { name: "Uma sessão a menos de Recovery" }).click();
+    await page.getByRole("button", { name: "Uma sessão a mais de Performance" }).click();
+    await page.getByRole("button", { name: "Uma sessão a mais de Performance" }).click();
+    await page.getByRole("button", { name: "Uma sessão a mais de Recovery" }).click();
+    await expect(page.locator("#hx-pkg-sum")).toContainText("5 + 5 + 0 = 10 sessões");
     await page.getByRole("checkbox", { name: /Autorizo a HP Group/ }).check();
     await page.getByRole("checkbox", { name: /Quero receber novidades/ }).check();
     await page.getByRole("button", { name: "Quero conhecer minha condição" }).click();
     await expect(page.getByLabel("Nome", { exact: true }), "o botão do fim retoma o formulário sem perder nada").toHaveValue(nome);
     await submit(page).click();
-    await expect(voucher(page)).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("#inscricao").getByRole("link", { name: "Conhecer a HP Academy" })).toBeVisible();
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("region", { name: "Resumo da oferta" })).toContainText("5 Performance + 5 Recovery");
 
     const [row] = await rows(nome);
     expect(row.utm).toMatchObject({ utm_source: "instagram", utm_medium: "social", utm_campaign: "teste_a", utm_content: "story", utm_term: "tenis" });
     expect(row).toMatchObject({ link_code: null, marketing_consent: true, crm_status: "done" });
     const tags = await tagsOf(row.person_id);
-    expect(tags).toEqual(expect.arrayContaining(["evento:heart", "interesse:academy", "Potencial Academy"]));
+    expect(tags).toEqual(expect.arrayContaining(["evento:heart", "interesse:performance", "mix_5_performance_5_recovery"]));
+    expect(tags).not.toContain("Potencial Academy");
     expect(tags).not.toContain("canal:qr-banner");
     expect(errors, errors.join("\n")).toEqual([]);
     await ctx.close();
@@ -258,6 +276,9 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await expect(page.getByLabel("Produto do catálogo ligado à condição")).toBeVisible();
     await expect(page.getByLabel(/^Condições completas/)).toHaveValue("");
     await expect(page.getByLabel(/^Destino da HP Care/)).toBeVisible();
+    await expect(page.getByLabel("Preço regular do pacote (R$)")).toHaveValue("2.000,00");
+    await expect(page.getByLabel("Desconto da parceria (R$)")).toHaveValue("100,00");
+    await expect(page.getByText("Valor cobrado no pagamento: R$ 1.900,00")).toBeVisible();
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Salvo." })).toBeVisible();
     await page.getByRole("tab", { name: "Links e QR" }).click();
