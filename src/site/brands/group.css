@@ -86,7 +86,6 @@
 .gx-panel.is-academy .gx-tag { color: #8acbee; }
 .gx-panel.is-academy b { color: #8acbee; }
 .gx-panel.is-academy .gx-go { border: 1.5px solid #8acbee; color: #f4f8fc; }
-.gx-ac-small { display: none; }
 
 @media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
   .gx-pan { height: 330vh; }
@@ -104,10 +103,8 @@
   .gx-panel.is-performance .gx-panel-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(80deg, rgba(10, 12, 14, .92) 8%, rgba(10, 12, 14, .55) 46%, rgba(10, 12, 14, 0) 78%); }
   .gx-panel.is-performance .gx-panel-text { margin: auto 0 4vh; max-width: 70%; }
   .gx-panel.is-performance h2 { font-size: clamp(3rem, 7.4vw, 7rem); max-width: 11ch; }
-  /* Academy: duas imagens em composição de revista */
+  /* Academy: uma imagem sangrando na metade direita */
   .gx-panel.is-academy .gx-panel-media { right: 0; top: 0; bottom: 0; width: 50%; }
-  .gx-panel.is-academy .gx-ac-big { position: absolute; inset: 0; }
-  .gx-panel.is-academy .gx-ac-small { display: block; position: absolute; left: -14%; bottom: 8vh; width: 46%; height: 30vh; border: 10px solid #07131f; z-index: 1; }
 }
 
 /* ---------- aplicativos ---------- */

@@ -120,8 +120,7 @@ const Panels = () => {
 
           <article className="gx-panel is-academy">
             <div className="gx-panel-media">
-              <Loop name="academy-pratica" alt="Aula prática de orientação de movimento" className="gx-ac-big" />
-              <Loop name="academy-maos" alt="" className="gx-ac-small" />
+              <Loop name="academy-maos" alt="Mãos de fisioterapeuta em atendimento" />
             </div>
             <div className="gx-panel-text">
               <p className="gx-tag">HP Academy</p>
