@@ -22,7 +22,7 @@ import "./group.css";
 // a biblioteca 3D chega depois do texto: a primeira dobra não espera por ela
 const Filaments = lazy(() => import("../motion/Filaments"));
 
-export const COLORS: FilamentColors = { ink: "#123059", paper: "#f6f1e7", care: "#5f8a6b", performance: "#8fae14", academy: "#b8743a" };
+export const COLORS: FilamentColors = { ink: "#123059", paper: "#f6f1e7", care: "#a8845a", performance: "#8fae14", academy: "#2f7fb8" };
 
 const OLD_ANCHORS: Record<string, string> = { "#especialidades": "especialidades", "#como-funciona": "como-funciona", "#cobertura": "cobertura", "#faq": "faq", "#sobre": "" };
 
