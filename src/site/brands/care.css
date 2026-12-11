@@ -1,7 +1,7 @@
-/* HP Care: branco quente, verde sálvia e verde profundo; tipografia humanista e grande. Os componentes reaproveitados herdam a paleta. */
-.cx { --background: 40 56% 97%; --card: 40 50% 99%; --primary: 150 31% 18%; --primary-foreground: 40 56% 97%; --navy-900: 150 31% 17%; --navy-700: 150 24% 24%;
-  --navy-400: 150 10% 33%; --accent: 130 22% 34%; --border: 100 14% 84%; --muted: 100 16% 90%; --ring: 130 25% 30%;
-  --sage: #a8bba0; --deep: #1f3b2f; --warm: #fbf7ef;
+/* HP Care: branco quente, areia e marrom; tipografia humanista e grande. Os componentes reaproveitados herdam a paleta. */
+.cx { --background: 40 56% 97%; --card: 40 50% 99%; --primary: 28 27% 22%; --primary-foreground: 40 56% 97%; --navy-900: 28 27% 21%; --navy-700: 28 22% 28%;
+  --navy-400: 28 12% 37%; --accent: 32 33% 41%; --border: 36 30% 84%; --muted: 36 36% 91%; --ring: 32 33% 36%;
+  --sage: #d9c6a5; --deep: #463628; --warm: #fbf7ef;
   --bh-ink: var(--deep); --bh-paper: var(--warm); --bh-accent: var(--deep); --bh-accent-ink: #fff; --bh-font: "Figtree Variable", system-ui, sans-serif;
   background: var(--warm); color: var(--deep); overflow-x: clip; font-family: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; font-size: 18px; line-height: 1.65; }
 .cx h1, .cx h2, .cx h3, .cx .font-display { font-family: "Figtree Variable", system-ui, sans-serif; letter-spacing: -.022em; }
@@ -9,9 +9,9 @@
 .cx-wrap { max-width: 1224px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 48px); }
 .cx section[id] { scroll-margin-top: 80px; }
 .cx-primary { display: inline-flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 32px; border-radius: 999px; background: var(--deep); color: #fff; font-family: "Figtree Variable", sans-serif; font-weight: 700; font-size: 17px; }
-.cx-primary:hover { background: #14291f; }
+.cx-primary:hover { background: #33271c; }
 .cx-quiet { display: inline-flex; align-items: center; min-height: 48px; text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--sage); text-decoration-thickness: 2px; font-weight: 600; }
-.cx a:focus-visible, .cx button:focus-visible { outline: 3px solid #47714f; outline-offset: 3px; }
+.cx a:focus-visible, .cx button:focus-visible { outline: 3px solid #8a6a45; outline-offset: 3px; }
 
 .cx-hero { display: grid; gap: 40px; max-width: 1320px; margin: 0 auto; padding: 108px clamp(20px, 4vw, 48px) 72px; }
 .cx-hero h1 { font-size: clamp(2.7rem, 6vw, 5.2rem); max-width: 11ch; }
@@ -28,16 +28,16 @@
   .cx-hero-media { height: min(80vh, 760px); }
 }
 
-.cx-journey { padding: clamp(72px, 9vw, 130px) 0; background: #eef1e7; }
+.cx-journey { padding: clamp(72px, 9vw, 130px) 0; background: #f3ebdd; }
 .cx-journey h2, .cx-spec h2 { font-size: clamp(2.2rem, 4.2vw, 3.8rem); max-width: 17ch; }
 .cx-journey-grid { display: grid; gap: 48px; margin-top: 56px; }
 .cx-steps { position: relative; }
 .cx-steps svg { position: absolute; left: -6px; top: 0; width: 60px; height: 100%; overflow: visible; }
-.cx-steps path { fill: none; stroke: #47714f; stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .25s linear; }
+.cx-steps path { fill: none; stroke: #8a6a45; stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .25s linear; }
 .cx-steps li { position: relative; padding: 0 0 clamp(56px, 11vh, 120px) 76px; }
 .cx-steps li:last-child { padding-bottom: 8px; }
-.cx-steps li > span { position: absolute; left: 13px; top: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #47714f; background: #eef1e7; transition: background-color .3s, box-shadow .3s; }
-.cx-steps li[data-on="true"] > span { background: #47714f; box-shadow: 0 0 0 7px rgba(71, 113, 79, .16); }
+.cx-steps li > span { position: absolute; left: 13px; top: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #8a6a45; background: #f3ebdd; transition: background-color .3s, box-shadow .3s; }
+.cx-steps li[data-on="true"] > span { background: #8a6a45; box-shadow: 0 0 0 7px rgba(138, 106, 69, .16); }
 .cx-steps h3 { font-size: clamp(1.4rem, 2.2vw, 1.9rem); font-weight: 600; line-height: 1.2; }
 .cx-steps p { margin-top: 10px; max-width: 44ch; }
 .cx-phone-col { display: flex; justify-content: center; }
@@ -65,13 +65,13 @@
 @media (min-width: 720px) { .cx-spec ul { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1060px) { .cx-spec ul { grid-template-columns: 1fr 1fr 1fr; } }
 
-.cx-who { padding: 56px 0; background: var(--sage); color: #12261d; }
+.cx-who { padding: 56px 0; background: var(--sage); color: #2e2319; }
 .cx-who .cx-wrap { display: grid; gap: 28px; }
 .cx-who p { font-size: clamp(1.15rem, 1.8vw, 1.55rem); line-height: 1.5; max-width: 34ch; }
 @media (min-width: 800px) { .cx-who .cx-wrap { grid-template-columns: 1fr 1fr; gap: 64px; } }
 .cx #cobertura, .cx #faq { border: 0; }
 
-.cx-close { padding: clamp(80px, 11vw, 150px) 24px; text-align: center; background: #eef1e7; }
+.cx-close { padding: clamp(80px, 11vw, 150px) 24px; text-align: center; background: #f3ebdd; }
 .cx-close h2 { font-size: clamp(2.2rem, 4.8vw, 4rem); }
 .cx-close p { margin: 22px auto 34px; max-width: 46ch; }
 .cx-close .cx-quiet { display: flex; justify-content: center; margin-top: 14px; font-size: 16px; }

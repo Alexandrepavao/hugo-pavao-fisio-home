@@ -4,6 +4,7 @@ import { ChevronDown, Menu, X } from "lucide-react";
 import { CookiePreferencias } from "@/components/CookieNotice";
 import simbolo from "@/assets/site/brand/hp-simbolo.svg";
 import simboloClaro from "@/assets/site/brand/hp-simbolo-claro.svg";
+import simboloCare from "@/assets/site/brand/hp-simbolo-care.svg";
 import { A, Reveal } from "./Smart";
 import { appHref, brandHref, currentHostBrand, APEX, BRAND_PATH, HOSTS_LIVE, type Brand } from "../brands";
 import "./chrome.css";
@@ -68,7 +69,7 @@ export function BrandHeader({ brand, links, cta, tone = "dark", children }: {
       <a className="bh-skip" href="#conteudo">Pular para o conteúdo</a>
       <div className="bh-row">
         <A to={home} className="bh-brand" aria-label={`${BRAND_NAME[brand]}: início`}>
-          <img src={tone === "light" && !(solid || open) ? simboloClaro : tone === "light" ? simboloClaro : simbolo} alt="" aria-hidden />
+          <img src={tone === "light" ? simboloClaro : brand === "care" ? simboloCare : simbolo} alt="" aria-hidden />
           <span>{BRAND_NAME[brand]}</span>
         </A>
         <nav className="bh-links" aria-label="Seções">{nav}{children}</nav>
