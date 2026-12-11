@@ -31,9 +31,9 @@ const Threads = ({ flow = "side", count = 14, still, className = "" }: { flow?: 
     <svg className={className} viewBox={down ? "0 0 400 90" : "0 0 800 200"} preserveAspectRatio="none" aria-hidden focusable="false">
       <defs>
         <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={down ? 0 : 800} y2={down ? 90 : 0}>
-          <stop offset="0" stopColor="#6ef07a" stopOpacity="0" />
-          <stop offset=".4" stopColor="#6ef07a" stopOpacity=".55" />
-          <stop offset="1" stopColor="#d9ffd6" stopOpacity=".95" />
+          <stop offset="0" style={{ stopColor: "var(--mv-accent, #6ef07a)" }} stopOpacity="0" />
+          <stop offset=".4" style={{ stopColor: "var(--mv-accent, #6ef07a)" }} stopOpacity=".55" />
+          <stop offset="1" style={{ stopColor: "var(--mv-tip, #d9ffd6)" }} stopOpacity=".95" />
         </linearGradient>
       </defs>
       {paths.map((p, i) => still

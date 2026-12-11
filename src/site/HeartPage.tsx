@@ -12,13 +12,12 @@ import { supabase, backendConfigured } from "@/lib/supabase";
 import InterestForm from "./InterestForm";
 import { BrandFooter, usePageMeta } from "./motion/Chrome";
 import { A, Loop, Reveal, useReducedMotionPref } from "./motion/Smart";
-import FilmWord from "./motion/FilmWord";
+import MovementClose from "./motion/MovementClose";
 import Threads from "./motion/Threads";
 import { appHref, brandHref } from "./brands";
 import { trackEvent } from "./origin";
 import type { EventResult, Interest } from "./data";
 import logo from "@/assets/site/brand/hp-group-logo-claro.svg";
-import simbolo from "@/assets/site/brand/hp-simbolo-claro.svg";
 import "./brands/heart.css";
 
 const SLUG = "heart";
@@ -245,17 +244,9 @@ const HeartPage = () => {
           </article>
         </section>
 
-        <section className="hx-final">
-          <Reveal className="hx-final-in">
-            <img src={simbolo} alt="Símbolo da HP" />
-            <FilmWord word="movimentar." still={still}>
-              <span className="hx-final-lead">Não espere perder movimentos para descobrir</span>{" "}
-              <span className="hx-final-light">o valor de se</span>
-            </FilmWord>
-            <Threads className="hx-final-fios" count={7} still={still} />
-            <button type="button" className="hx-btn" onClick={goToForm}>Quero conhecer minha condição<ArrowRight size={18} aria-hidden /></button>
-          </Reveal>
-        </section>
+        <MovementClose tone="heart" className="hx-final">
+          <button type="button" className="hx-btn" onClick={goToForm}>Quero conhecer minha condição<ArrowRight size={18} aria-hidden /></button>
+        </MovementClose>
       </main>
 
       {!done && !formSeen && !heroCta && <button type="button" className="hx-fixed" onClick={goToForm}>Aproveitar a condição<ArrowRight size={18} aria-hidden /></button>}

@@ -4,7 +4,8 @@ import { useLocation } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
-import { BrandFooter, BrandHeader, Signature, usePageMeta } from "../motion/Chrome";
+import { BrandFooter, BrandHeader, usePageMeta } from "../motion/Chrome";
+import MovementClose from "../motion/MovementClose";
 import { Loop, Reveal } from "../motion/Smart";
 import { DemoLabel, Phone } from "../motion/Devices";
 import InterestForm from "../InterestForm";
@@ -85,7 +86,7 @@ export default function Performance() {
 
         {/* Cartão claro sobre vídeo em tela cheia (referência: "Build With Us", MotionSites). */}
         <section id="contato" className="px-talk">
-          <Loop name="perf-contato" />
+          <div className="px-talk-bg"><Loop name="perf-esportes" /></div>
           <div className="px-talk-text">
             <h2>Vamos falar do seu esporte?</h2>
             <p>Deixe seu contato e marque o que interessa. Leva menos de um minuto.</p>
@@ -96,7 +97,7 @@ export default function Performance() {
             <InterestForm key={asked ?? "performance"} preset={[asked ?? "performance"]} submitLabel="Quero conhecer a HP" />
           </div>
         </section>
-        <Signature brand="performance" />
+        <MovementClose tone="performance" />
       </main>
       <BrandFooter brand="performance"><p>Fisioterapia esportiva, parcerias e eventos.</p></BrandFooter>
     </div>

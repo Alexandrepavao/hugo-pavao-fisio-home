@@ -10,7 +10,8 @@ import FAQ from "@/components/FAQ";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import { specialties } from "@/components/Specialties";
 import { useStartJourney } from "@/lib/useStartJourney";
-import { BrandHeader, Signature, usePageMeta } from "../motion/Chrome";
+import { BrandHeader, usePageMeta } from "../motion/Chrome";
+import MovementClose from "../motion/MovementClose";
 import { Loop, Reveal, useScrollProgress } from "../motion/Smart";
 import { DemoLabel, Phone, SHOTS } from "../motion/Devices";
 import { brandHref } from "../brands";
@@ -130,7 +131,7 @@ export default function Care() {
             <a href={`${brandHref("performance")}`} className="cx-quiet">É para o esporte? Conheça a HP Performance</a>
           </Reveal>
         </section>
-        <Signature brand="care" />
+        <MovementClose tone="care" />
       </main>
       <Footer showCta={false} />
       <WhatsAppFloat />

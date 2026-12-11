@@ -210,7 +210,7 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     const errors = collectErrors(page);
     await page.goto("/go/heart");
     const fecho = page.locator(".hx-final");
-    await fecho.locator(".hx-film").scrollIntoViewIfNeeded();
+    await fecho.locator(".mv-film").scrollIntoViewIfNeeded();
     await expect(page.getByRole("heading", { name: "Não espere perder movimentos para descobrir o valor de se movimentar." })).toBeVisible();
     const video = fecho.locator("video");
     await expect(video).toHaveAttribute("src", "/site/mov-loop.mp4");

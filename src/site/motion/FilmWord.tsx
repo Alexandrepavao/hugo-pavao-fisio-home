@@ -4,15 +4,15 @@ import mascara from "@/assets/site/mascara-movimentar.png";
 /**
  * "movimentar." como janela para cenas esportivas, em loop.
  *
- * MÍDIA: `public/site/mov-loop.mp4` + `.webp` (pôster = primeiro quadro), 1536×224, sem áudio: quatro
+ * MÍDIA: `public/site/<film>.mp4` + `.webp` (`mov-loop`, `mov-loop-lima`, `mov-loop-areia`: mesmas cenas, uma cor por marca) (pôster = primeiro quadro), 1536×224, sem áudio: quatro
  * blocos de 9 s (performance completa, tênis, corrida, futebol), cada um com cenas lado a lado correndo da
  * esquerda para a direita, e o último emendando no primeiro. Para usar imagens próprias da HP, troque esses
- * dois arquivos mantendo nome e tamanho. A palavra do recorte está em
+ * arquivos mantendo nome e tamanho. A palavra do recorte está em
  * `src/assets/site/mascara-movimentar.png`: se o texto mudar, o PNG precisa ser gerado de novo.
  */
 const saveData = () => typeof navigator !== "undefined" && !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
-export const FilmWord = ({ word, children, still }: { word: string; children: ReactNode; still: boolean }) => {
+export const FilmWord = ({ word, film, children, still }: { word: string; film: string; children: ReactNode; still: boolean }) => {
   const poster = still || saveData();
   const [near, setNear] = useState(false);
   const [seen, setSeen] = useState(false);
@@ -44,15 +44,15 @@ export const FilmWord = ({ word, children, still }: { word: string; children: Re
   }, [near, seen]);
 
   return (
-    <h2>
+    <h2 className="mv-title">
       {children}{" "}
-      <span className="hx-final-key">
+      <span className="mv-key">
         <span className="sr-only">{word}</span>
-        <span ref={win} className="hx-film" aria-hidden style={{ WebkitMaskImage: `url(${mascara})`, maskImage: `url(${mascara})` }}>
+        <span ref={win} className="mv-film" aria-hidden style={{ WebkitMaskImage: `url(${mascara})`, maskImage: `url(${mascara})` }}>
           {poster ? (
-            <img src="/site/mov-loop.webp" alt="" loading="lazy" />
+            <img src={`/site/${film}.webp`} alt="" loading="lazy" />
           ) : (
-            <video ref={video} muted loop playsInline preload={near ? "auto" : "none"} src={near ? "/site/mov-loop.mp4" : undefined} poster="/site/mov-loop.webp" />
+            <video ref={video} muted loop playsInline preload={near ? "auto" : "none"} src={near ? `/site/${film}.mp4` : undefined} poster={`/site/${film}.webp`} />
           )}
         </span>
       </span>
