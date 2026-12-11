@@ -10,13 +10,16 @@ import "@fontsource-variable/archivo/wdth-italic.css";
 import "@fontsource-variable/figtree";
 import { supabase, backendConfigured } from "@/lib/supabase";
 import InterestForm from "./InterestForm";
+import Programs from "./programs/Programs";
+import { programName } from "./programs/content";
+import { checkoutLink } from "./programs/checkout";
 import { BrandFooter, usePageMeta } from "./motion/Chrome";
 import { A, Loop, Reveal, useReducedMotionPref } from "./motion/Smart";
 import MovementClose from "./motion/MovementClose";
 import Threads from "./motion/Threads";
 import { appHref, brandHref } from "./brands";
 import { trackEvent } from "./origin";
-import type { EventResult, Interest } from "./data";
+import type { EventResult, Interest, Program } from "./data";
 import logo from "@/assets/site/brand/hp-group-logo-claro.svg";
 import "./brands/heart.css";
 
@@ -32,9 +35,14 @@ const dest = (url: string | undefined, fallback: string) => (url && /^(https:\/\
 interface OfferProps {
   chosen: Interest[]; campaignName: string; sentence: string | null; audience: string; terms?: string; title: string; text: string;
   whatsapp?: string; message: string; next: Record<string, [string, string]>; onShow: () => void;
+  program?: Program; checkout: string | null;
 }
 /** Só existe depois do envio confirmado pelo servidor. */
-const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, whatsapp, message, next, onShow }: OfferProps) => {
+const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, whatsapp, message, next, onShow, program, checkout }: OfferProps) => {
+  const chosenProgram = programName(program);
+  // a condição é de sessões de atendimento: o pagamento só aparece para quem pediu Performance ou Care
+  const pays = !!sentence && chosen.some((i) => i === "performance" || i === "care");
+  const talk = chosenProgram ? `${message} Programa de interesse: ${chosenProgram}.` : message;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     onShow();
@@ -55,13 +63,20 @@ const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, w
           {terms && <p className="hx-terms">{terms}</p>}
         </div>
       )}
+      {chosenProgram && <p><strong>Programa escolhido:</strong> {chosenProgram}</p>}
       <h4>Próximo passo</h4>
       <p>
         A equipe HP fala com você pelo WhatsApp que você informou.{sentence && " Diga que veio do evento HEART e peça a condição."}
         {sentence && <> Este formulário não aplica nem reserva o desconto: ele é tratado na contratação.</>}
       </p>
+      {pays && (checkout ? (
+        <div className="hx-pay">
+          <a className="hx-btn" href={checkout} target="_blank" rel="noopener noreferrer">Pagar com InfinitePay<ArrowUpRight size={18} aria-hidden /></a>
+          <p className="hx-terms">Abre a página de pagamento da InfinitePay. Confirme o valor e o número de sessões antes de pagar.</p>
+        </div>
+      ) : <p className="hx-terms">O pagamento online ainda não está disponível nesta página: a contratação é combinada com a equipe.</p>)}
       {whatsapp && (
-        <a className="hx-btn" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">
+        <a className={pays && checkout ? "hx-link" : "hx-btn"} href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(talk)}`} target="_blank" rel="noopener noreferrer">
           <MessageCircle size={18} aria-hidden />Falar pelo WhatsApp
         </a>
       )}
@@ -126,6 +141,10 @@ const HeartPage = () => {
   };
 
   const shown = useCallback(() => setDone(true), []);
+  const [program, setProgram] = useState<Program>("reabilitacao");
+  const [asked, setAsked] = useState<{ id: Program; n: number }>();
+  /** Leva o programa escolhido ao formulário (ou à confirmação, se já enviou). */
+  const take = (id: Program) => { setAsked((v) => ({ id, n: (v?.n ?? 0) + 1 })); goToForm(); };
   const NEXT: Record<string, [string, string]> = {
     care: ["HP Care", dest(c.care_url, brandHref("care"))],
     performance: ["HP Performance", dest(c.performance_url, brandHref("performance"))],
@@ -183,10 +202,10 @@ const HeartPage = () => {
               <div className="hx-sheet">
                 {event ? (
                   <InterestForm
-                    campaign={event} compact preview={data?.status === "preview"} submitLabel={cta}
-                    renderDone={(chosen) => (
+                    campaign={event} compact preview={data?.status === "preview"} submitLabel={cta} program={asked}
+                    renderDone={(chosen, picked) => (
                       <Offer
-                        chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
+                        program={picked} checkout={checkoutLink(c.checkout_url)} chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
                         title={c.confirmation_title || "Recebemos seu contato."} text={c.confirmation_text || "Veja abaixo a condição do evento e o próximo passo."}
                         whatsapp={event.settings.whatsapp_phone} message={event.settings.whatsapp_message || "Olá! Vim do evento HEART e quero saber sobre a condição."}
                       />
@@ -207,6 +226,18 @@ const HeartPage = () => {
             </div>
           </section>
         </div>
+
+        <Programs
+          tone="heart" selected={program} onSelect={setProgram} onTalk={take} onOffer={sentence ? take : undefined} offerLabel="Quero aproveitar a condição HEART"
+          intro="A HP Group reúne fisioterapia em casa, no esporte e formação profissional. No esporte, a HP Performance cuida em três caminhos, sempre a partir de uma avaliação."
+        >
+          {sentence && (
+            <aside className="pg-offer" aria-label="Condição do evento">
+              <strong>{sentence}</strong>
+              <p>{audience}. É uma condição comercial, não uma prescrição: a frequência é definida após a avaliação, e a equipe confirma em qual programa ela se aplica.</p>
+            </aside>
+          )}
+        </Programs>
 
         <section id="conheca" className="hx-group" aria-labelledby="hx-conheca">
           <Reveal>

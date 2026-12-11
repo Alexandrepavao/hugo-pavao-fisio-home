@@ -1,12 +1,12 @@
 // Formulário único de interesse (site e eventos), em uma etapa. Não pergunta nada de saúde.
 // O envio é idempotente: repetir o mesmo pedido (internet caiu, toque duplo) não cria outro cadastro.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Loader2, MessageCircle } from "lucide-react";
 import { supabase, backendConfigured } from "@/lib/supabase";
 import { currentOrigin } from "./origin";
 import { appHref, brandHref } from "./brands";
 import { A } from "./motion/Smart";
-import { ALL_INTERESTS, DETAIL_OPTIONS, INTERESTS, UFS, type Interest, type PublicEvent } from "./data";
+import { ALL_INTERESTS, DETAIL_OPTIONS, INTERESTS, UFS, type Interest, type Program, type PublicEvent } from "./data";
 import "./site.css";
 
 const nextSteps = (): Record<Interest, { title: string; text: string; to: string; label: string }> => ({
@@ -23,14 +23,14 @@ const COMPACT_ORDER: Interest[] = ["care", "performance", "academy", "group"];
 const ERRORS = /^(Informe|E-mail inválido|UF inválida|Escolha|Este formulário)/;
 const PREFILLED = "Olá! Acabei de enviar meu contato pelo site da HP e quero continuar a conversa.";
 
-type Fields = { name: string; phone: string; email: string; city: string; uf: string; care_for: string; modality: string; academy_goal: string; partnership_type: string };
+type Fields = { name: string; phone: string; email: string; city: string; uf: string; care_for: string; modality: string; academy_goal: string; partnership_type: string; program: string };
 const maskPhone = (v: string) => {
   const d = v.replace(/\D/g, "").slice(0, 11);
   if (d.length <= 2) return d;
   const cut = d.length > 10 ? 7 : 6;
   return d.length <= cut ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, cut)}-${d.slice(cut)}`;
 };
-const EMPTY: Fields = { name: "", phone: "", email: "", city: "", uf: "", care_for: "", modality: "", academy_goal: "", partnership_type: "" };
+const EMPTY: Fields = { name: "", phone: "", email: "", city: "", uf: "", care_for: "", modality: "", academy_goal: "", partnership_type: "", program: "" };
 
 interface Props {
   campaign?: PublicEvent;
@@ -43,10 +43,12 @@ interface Props {
   /** Formulário curto de campanha: um interesse só, sem perguntas extras e com autorização marcada pela pessoa. */
   compact?: boolean;
   /** Substitui a confirmação padrão (ex.: mostrar a condição do evento). */
-  renderDone?: (chosen: Interest[]) => React.ReactNode;
+  renderDone?: (chosen: Interest[], program?: Program) => React.ReactNode;
+  /** Programa escolhido fora do formulário; `n` muda a cada escolha, para reaplicar a mesma. */
+  program?: { id: Program; n: number };
 }
 
-const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a HP", confirmation, preview, onStart, compact, renderDone }: Props) => {
+const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a HP", confirmation, preview, onStart, compact, renderDone, program }: Props) => {
   const enabled = campaign?.settings.interests?.length ? ALL_INTERESTS.filter((i) => campaign.settings.interests!.includes(i.id)) : INTERESTS;
   // no formulário curto cada opção é uma frente, na ordem em que a HP as apresenta
   const allowed = compact ? [...enabled].sort((a, b) => COMPACT_ORDER.indexOf(a.id) - COMPACT_ORDER.indexOf(b.id)) : enabled;
@@ -63,6 +65,13 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
   const form = useRef<HTMLFormElement>(null);
 
   const has = (...ids: Interest[]) => ids.some((i) => chosen.includes(i));
+  const canPerform = allowed.some((a) => a.id === "performance");
+  useEffect(() => {
+    if (!program || !canPerform) return;
+    setF((v) => ({ ...v, program: program.id }));
+    setChosen((v) => (compact ? ["performance"] : v.includes("performance") ? v : [...v, "performance"]));
+    setInvalid("");
+  }, [program, canPerform, compact]);
   const needEmail = has("academy", "academy_clinica", "academy_gestao", "parceria") || !!campaign?.settings.require_email;
   const needCity = campaign?.settings.ask_city !== false || has("care");
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -100,7 +109,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
         ...currentOrigin(campaign?.slug),
         request_id: request.current.id, website: trap, campaign: campaign?.slug ?? null,
         name: f.name, phone: f.phone, email: f.email, city: f.city, uf: f.uf, interests: chosen,
-        details: { care_for: f.care_for, modality: f.modality, academy_goal: f.academy_goal, partnership_type: f.partnership_type },
+        details: { care_for: f.care_for, modality: f.modality, academy_goal: f.academy_goal, partnership_type: f.partnership_type, program: f.program },
         contact_consent_version: "site-v1", marketing_consent: marketing,
       },
     });
@@ -114,7 +123,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
     setState("done");
   };
 
-  if (state === "done" && renderDone) return <>{renderDone(chosen)}</>;
+  if (state === "done" && renderDone) return <>{renderDone(chosen, has("performance") && f.program ? f.program as Program : undefined)}</>;
   if (state === "done") {
     const NEXT = nextSteps();
     const phone = campaign?.settings.whatsapp_phone;
@@ -201,11 +210,14 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
       {!compact && (has("care", "performance", "academy_clinica", "academy_gestao", "parceria")) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {has("care") && select("care_for", "O atendimento seria", DETAIL_OPTIONS.care_for)}
+          {has("performance") && select("program", "Programa da Performance", DETAIL_OPTIONS.program)}
           {has("performance") && select("modality", "Sua modalidade", DETAIL_OPTIONS.modality)}
           {has("academy_clinica", "academy_gestao") && select("academy_goal", "Seu objetivo na Academy", DETAIL_OPTIONS.academy_goal)}
           {has("parceria") && select("partnership_type", "Tipo de parceria", DETAIL_OPTIONS.partnership_type)}
         </div>
       )}
+
+      {compact && has("performance") && select("program", "Programa da Performance", DETAIL_OPTIONS.program)}
 
       {compact && (
         <div>
