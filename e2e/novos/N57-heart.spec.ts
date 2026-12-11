@@ -9,7 +9,7 @@ const run = Date.now().toString(36);
 const phone = () => `119${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
-const CTA = "Quero aproveitar a condição do evento";
+const CTA = "Quero aproveitar a condição HEART";
 const VOUCHER = "R$ 100 de desconto na contratação de 10 sessões";
 
 async function visitor(browser: Browser, viewport = MOBILE, consent: "0" | "1" = "0") {
@@ -38,6 +38,8 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
       }
       await expect(page.getByRole("main").getByRole("button", { name: CTA }).first()).toBeInViewport();
       await expect(page.locator(".hx-offer")).toContainText("R$ 100");
+      if (nome === "desktop") await expect(page.locator("#inscricao form").getByRole("button", { name: CTA }), "campanha e formulário juntos na primeira tela").toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("heading", { name: /Não espere perder movimentos/ }), "a frase fecha a página").toHaveCount(1);
       await expect(page.getByText("Condição do evento HEART"), "a condição detalhada só vem depois do envio").toHaveCount(0);
       await expect(page.getByRole("link", { name: "Ver a HP Care" })).toHaveAttribute("href", /^\/care/);
       await expect(page.getByRole("link", { name: "Ver a HP Performance" })).toHaveAttribute("href", /^\/performance/);

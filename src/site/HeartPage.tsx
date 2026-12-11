@@ -3,6 +3,7 @@
 // "heart", editável no Hub (textos, foto, condição, produto e destinos das frentes).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { LazyMotion, domAnimation, m } from "framer-motion";
 import { ArrowDown, ArrowRight, ArrowUpRight, MessageCircle, Phone as PhoneIcon } from "lucide-react";
 import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
@@ -10,16 +11,19 @@ import "@fontsource-variable/figtree";
 import { supabase, backendConfigured } from "@/lib/supabase";
 import InterestForm from "./InterestForm";
 import { BrandFooter, usePageMeta } from "./motion/Chrome";
-import { A, Loop, Reveal } from "./motion/Smart";
+import { A, Loop, Reveal, useReducedMotionPref } from "./motion/Smart";
+import Threads from "./motion/Threads";
 import { appHref, brandHref } from "./brands";
 import { trackEvent } from "./origin";
 import type { EventResult, Interest } from "./data";
 import logo from "@/assets/site/brand/hp-group-logo-claro.svg";
+import simbolo from "@/assets/site/brand/hp-simbolo-claro.svg";
 import "./brands/heart.css";
 
 const SLUG = "heart";
 const OPTIONS: Interest[] = ["care", "performance", "academy", "group"];
 const TEL = "+5511913634424";
+const EASE = [0.2, 0.7, 0.2, 1] as const;
 
 /** Destino configurado no Hub (https ou caminho do próprio site); qualquer outra coisa cai no destino padrão. */
 const smooth = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
@@ -34,8 +38,10 @@ const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, w
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     onShow();
-    box.current?.scrollIntoView({ behavior: smooth(), block: "start" });
     box.current?.focus({ preventScroll: true });
+    // rola só depois de o painel se acomodar (o título do formulário sai e ele muda de altura)
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => box.current?.scrollIntoView({ behavior: smooth(), block: "start" })); });
+    return () => cancelAnimationFrame(frame);
   }, [onShow]);
   return (
     <div className="hx-done" role="status" tabIndex={-1} ref={box}>
@@ -78,7 +84,7 @@ const HeartPage = () => {
   const campaignName = event?.name ?? "HEART — Saúde em Movimento";
   const headline = c.headline || "Do movimento ao cuidado";
   const context = c.context || "Performance, fisioterapia domiciliar e desenvolvimento profissional. A HP Group acompanha cada etapa.";
-  const cta = c.cta_label || "Quero aproveitar a condição do evento";
+  const cta = c.cta_label || "Quero aproveitar a condição HEART";
   const offer = c.offer_discount ? { discount: c.offer_discount, sessions: c.offer_sessions } : null;
   const sentence = offer ? `${offer.discount} de desconto${offer.sessions ? ` na contratação de ${offer.sessions} sessões` : ""}` : null;
 
@@ -87,6 +93,10 @@ const HeartPage = () => {
   const [done, setDone] = useState(false);
   const [formSeen, setFormSeen] = useState(false);
   const [heroCta, setHeroCta] = useState(true);
+  const [formShown, setFormShown] = useState(false);   // os campos entram em sequência só na primeira vez
+  const still = useReducedMotionPref();
+  /** Entrada da campanha: curta e em ordem. Com movimento reduzido, tudo já nasce no lugar. */
+  const rise = (i: number) => (still ? {} : { initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.55, delay: 0.1 + i * 0.09, ease: EASE } });
   usePageMeta("group", `${campaignName} | HP Group`, context, "/go/heart");
 
   // quem chega pelo QR começa sempre no topo, na campanha (inclusive ao atualizar a página)
@@ -103,8 +113,9 @@ const HeartPage = () => {
     if (!form || !first) return;
     const io = new IntersectionObserver(([e]) => setFormSeen(e.isIntersecting || e.boundingClientRect.top < 0), { rootMargin: "0px 0px -30% 0px" });
     const io2 = new IntersectionObserver(([e]) => setHeroCta(e.isIntersecting));
-    io.observe(form); io2.observe(first);
-    return () => { io.disconnect(); io2.disconnect(); };
+    const io3 = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setFormShown(true); io3.disconnect(); } }, { threshold: 0.05 });
+    io.observe(form); io2.observe(first); io3.observe(form);
+    return () => { io.disconnect(); io2.disconnect(); io3.disconnect(); };
   }, []);
 
   const goToForm = () => {
@@ -123,6 +134,7 @@ const HeartPage = () => {
   };
 
   return (
+    <LazyMotion features={domAnimation}>
     <div className="hx">
       <a className="bh-skip" href="#conteudo">Pular para o conteúdo</a>
       <header className="hx-top">
@@ -133,56 +145,68 @@ const HeartPage = () => {
       <main id="conteudo">
         {data?.status === "preview" && <p role="status" className="hx-draft">Rascunho: só a equipe vê o formulário. Publique a campanha para liberar o envio.</p>}
 
-        <section className="hx-hero">
-          <div className="hx-media" aria-hidden>
-            {c.image_url ? <img src={c.image_url} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <Loop name="perf-bola-lenta" priority />}
-          </div>
-          <div className="hx-hero-text">
-            <p className="hx-kicker">{campaignName}</p>
-            <h1>{headline}</h1>
-            <p className="hx-lead">{context}</p>
-            <div className="hx-offer">
-              {offer && (<>
-                {offer.sessions && <p><b>{offer.sessions}</b><span>sessões</span></p>}
-                <p className="hx-offer-main"><b>{offer.discount}</b><span>de desconto</span></p>
-              </>)}
+        <div className="hx-stage">
+          <section className="hx-hero">
+            <m.div className="hx-media" aria-hidden
+              {...(still ? {} : { initial: { opacity: 0, clipPath: "inset(0% 0% 0% 24%)" }, animate: { opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }, transition: { duration: 1.2, ease: EASE } })}>
+              {c.image_url ? <img src={c.image_url} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <Loop name="perf-bola-lenta" priority />}
+            </m.div>
+            <div className="hx-hero-text">
+              <m.p className="hx-kicker" {...rise(0)}>{campaignName}</m.p>
+              <m.h1 {...rise(1)}>{headline}</m.h1>
+              <m.p className="hx-lead" {...rise(2)}>{context}</m.p>
+              <m.div className="hx-offer" {...rise(3)}>
+                {offer && (<>
+                  {offer.sessions && <p><b>{offer.sessions}</b><span>sessões</span></p>}
+                  <p className="hx-offer-main"><b>{offer.discount}</b><span>de desconto</span></p>
+                </>)}
+              </m.div>
+              <m.p className="hx-for" {...rise(4)}>{offer ? audience : ""}</m.p>
+              <m.div {...rise(5)}>
+                <button type="button" className="hx-btn" onClick={goToForm}>{cta}<ArrowRight size={18} aria-hidden /></button>
+                <p className="hx-next">Preencha o formulário e receba o próximo passo.</p>
+              </m.div>
             </div>
-            <p className="hx-for">{offer ? audience : ""}</p>
-            <button type="button" className="hx-btn" onClick={goToForm}>{cta}<ArrowRight size={18} aria-hidden /></button>
-          </div>
-          <p className="hx-credit">Imagens ilustrativas</p>
-        </section>
+            <Threads className="hx-threads" still={still} />
+            <p className="hx-credit">Imagens ilustrativas</p>
+          </section>
 
-        <section id="inscricao" className="hx-capture">
-          <div className="hx-capture-head">
-            <h2>{c.form_title || "Seus dados, em menos de um minuto"}</h2>
-            <p>{sentence ? `${sentence}. ${audience}.` : "Deixe seu contato."} Preencha para receber o próximo passo.</p>
-          </div>
-          <div className="hx-sheet">
-            {event ? (
-              <InterestForm
-                campaign={event} compact preview={data?.status === "preview"} submitLabel={cta}
-                renderDone={(chosen) => (
-                  <Offer
-                    chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
-                    title={c.confirmation_title || "Recebemos seu contato."} text={c.confirmation_text || "Veja abaixo a condição do evento e o próximo passo."}
-                    whatsapp={event.settings.whatsapp_phone} message={event.settings.whatsapp_message || "Olá! Vim do evento HEART e quero saber sobre a condição."}
+          <section id="inscricao" className="hx-capture" data-seen={formShown} aria-label="Formulário da campanha">
+            <Threads className="hx-threads-down" flow="down" count={9} still={still} />
+            <div className="hx-panel">
+              {!done && (
+                <div className="hx-capture-head">
+                  <h2>{c.form_title || "Seus dados, em menos de um minuto"}</h2>
+                  <p>{sentence ? `${sentence}. Preencha para receber o próximo passo.` : "Deixe seu contato para receber o próximo passo."}</p>
+                </div>
+              )}
+              <div className="hx-sheet">
+                {event ? (
+                  <InterestForm
+                    campaign={event} compact preview={data?.status === "preview"} submitLabel={cta}
+                    renderDone={(chosen) => (
+                      <Offer
+                        chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
+                        title={c.confirmation_title || "Recebemos seu contato."} text={c.confirmation_text || "Veja abaixo a condição do evento e o próximo passo."}
+                        whatsapp={event.settings.whatsapp_phone} message={event.settings.whatsapp_message || "Olá! Vim do evento HEART e quero saber sobre a condição."}
+                      />
+                    )}
+                    onStart={() => { if (live) trackEvent(SLUG, "form_start"); }}
                   />
+                ) : query.isLoading ? (
+                  <p className="hx-wait" aria-live="polite">Carregando o formulário…</p>
+                ) : (
+                  <div className="hx-done" role="status">
+                    <h3>{data?.status === "closed" ? "Esta campanha já encerrou" : "O formulário não carregou"}</h3>
+                    <p>{data?.status === "closed" ? "As respostas foram encerradas. Você ainda pode falar com a HP." : "Verifique sua conexão e tente de novo, ou fale com a HP por telefone."}</p>
+                    {data?.status !== "closed" && <button type="button" className="hx-btn" onClick={() => void query.refetch()}>Tentar de novo</button>}
+                    <a className="hx-link" href={`tel:${TEL}`}><PhoneIcon size={18} aria-hidden />(11) 91363-4424</a>
+                  </div>
                 )}
-                onStart={() => { if (live) trackEvent(SLUG, "form_start"); }}
-              />
-            ) : query.isLoading ? (
-              <p className="hx-wait" aria-live="polite">Carregando o formulário…</p>
-            ) : (
-              <div className="hx-done" role="status">
-                <h3>{data?.status === "closed" ? "Esta campanha já encerrou" : "O formulário não carregou"}</h3>
-                <p>{data?.status === "closed" ? "As respostas foram encerradas. Você ainda pode falar com a HP." : "Verifique sua conexão e tente de novo, ou fale com a HP por telefone."}</p>
-                {data?.status !== "closed" && <button type="button" className="hx-btn" onClick={() => void query.refetch()}>Tentar de novo</button>}
-                <a className="hx-link" href={`tel:${TEL}`}><PhoneIcon size={18} aria-hidden />(11) 91363-4424</a>
               </div>
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
+        </div>
 
         <section id="conheca" className="hx-group" aria-labelledby="hx-conheca">
           <Reveal>
@@ -222,7 +246,8 @@ const HeartPage = () => {
 
         <section className="hx-final">
           <Reveal>
-            <h2>Seu próximo passo começa no <em>movimento.</em></h2>
+            <img src={simbolo} alt="Símbolo da HP" />
+            <h2>Não espere perder movimentos para descobrir o valor de se <em>movimentar.</em></h2>
             <button type="button" className="hx-btn" onClick={goToForm}>Quero conhecer minha condição<ArrowRight size={18} aria-hidden /></button>
           </Reveal>
         </section>
@@ -234,6 +259,7 @@ const HeartPage = () => {
         <p><A to={appHref("/privacidade")}>Como a HP usa os seus dados</A></p>
       </BrandFooter>
     </div>
+    </LazyMotion>
   );
 };
 

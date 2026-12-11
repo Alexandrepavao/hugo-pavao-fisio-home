@@ -1,7 +1,7 @@
 // Formulário único de interesse (site e eventos), em uma etapa. Não pergunta nada de saúde.
 // O envio é idempotente: repetir o mesmo pedido (internet caiu, toque duplo) não cria outro cadastro.
 import { useRef, useState } from "react";
-import { ArrowRight, Check, MessageCircle } from "lucide-react";
+import { ArrowRight, Check, Loader2, MessageCircle } from "lucide-react";
 import { supabase, backendConfigured } from "@/lib/supabase";
 import { currentOrigin } from "./origin";
 import { appHref, brandHref } from "./brands";
@@ -141,11 +141,17 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
     );
   }
 
+  // no formulário curto o aviso aparece junto do campo; nos demais, no pé
+  const inline = (...keys: string[]) => compact && keys.includes(invalid) && <span id="hpg-form-erro" role="alert" className="hpg-erro">{error}</span>;
+
   const field = (k: keyof Fields, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div>
     <label className="block">
       <span className="block text-[13px] text-navy-700 mb-1.5">{label}</span>
-      <input name={k} className="hpg-input" value={f[k]} onChange={set(k)} aria-invalid={invalid === k || undefined} aria-describedby={invalid === k ? "hpg-form-erro" : undefined} {...props} />
+      <input name={k} className="hpg-input" value={f[k]} onChange={set(k)} data-filled={f[k] ? true : undefined} aria-invalid={invalid === k || undefined} aria-describedby={invalid === k ? "hpg-form-erro" : undefined} {...props} />
     </label>
+    {k !== "city" && inline(k)}
+    </div>
   );
   const select = (k: keyof Fields, label: string, options: [string, string][]) => (
     <label className="block">
@@ -174,6 +180,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
                 {UFS.map((u) => <option key={u}>{u}</option>)}
               </select>
             </label>
+            {compact && (invalid === "city" || invalid === "uf") && <div className="col-span-2 -mt-2">{inline("city", "uf")}</div>}
           </div>
         )}
       </div>
@@ -188,6 +195,7 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
             </label>
           ))}
         </div>
+        {inline("interests")}
       </fieldset>
 
       {!compact && (has("care", "performance", "academy_clinica", "academy_gestao", "parceria")) && (
@@ -200,10 +208,13 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
       )}
 
       {compact && (
+        <div>
         <label className="flex gap-3 items-start text-[14px] text-navy-700 cursor-pointer">
           <input type="checkbox" name="consent" checked={consent} onChange={(e) => { setConsent(e.target.checked); setInvalid(""); }} aria-invalid={invalid === "consent" || undefined} aria-describedby={invalid === "consent" ? "hpg-form-erro" : undefined} className="mt-1 h-4 w-4 accent-[hsl(var(--primary))] shrink-0" />
           <span>Autorizo a HP Group a usar estes dados para responder ao meu pedido.</span>
         </label>
+        {inline("consent")}
+        </div>
       )}
 
       <label className="flex gap-3 items-start text-[14px] text-navy-700 cursor-pointer">
@@ -216,10 +227,11 @@ const InterestForm = ({ campaign, preset = [], submitLabel = "Quero conhecer a H
         Veja a <A to={appHref("/privacidade")} className="underline hover:text-navy-900">Política de Privacidade</A>.
       </p>
 
-      <p id="hpg-form-erro" role="alert" className="text-[14px] text-destructive empty:hidden">{error}</p>
+      {!(compact && invalid) && <p id="hpg-form-erro" role="alert" className="text-[14px] text-destructive empty:hidden">{error}</p>}
 
       <button type="submit" className="btn-primary w-full sm:w-auto disabled:opacity-60" disabled={state === "sending"}>
-        {state === "sending" ? "Enviando…" : submitLabel}<ArrowRight className="w-4 h-4" aria-hidden />
+        {state === "sending" ? "Enviando…" : submitLabel}
+        {state === "sending" ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ArrowRight className="w-4 h-4" aria-hidden />}
       </button>
     </form>
   );

@@ -40,6 +40,8 @@ Com `VITE_BRAND_HOSTS=on` os links e o `canonical` passam a usar os subdomínios
 O QR do banner aponta para `https://hpfisioterapia.com.br/go/heart`. Esse endereço **é a página** (`src/site/HeartPage.tsx`): a função de borda
 o exclui (`netlify/edge-functions/go.ts`) e o banco não deixa criar um redirecionamento com o código `heart`.
 
+- **Abertura e captação:** campanha e formulário dividem a mesma cena (a bola em câmera lenta). No computador ficam lado a lado na primeira tela; no celular, a campanha vem primeiro e o botão leva ao formulário. Os fios (`src/site/motion/Threads.tsx`, SVG) correm em espaço próprio, sem cruzar texto nem campo; com movimento reduzido tudo aparece pronto. A página termina com o símbolo da HP e a frase “Não espere perder movimentos…”.
+- **Botão:** “Quero aproveitar a condição HEART” (migration 223 troca o texto semeado; edição feita no Hub não é sobrescrita).
 - **Origem:** sem UTM na visita → `utm_source=evento`, `utm_medium=qr`, `utm_campaign=heart_saude_em_movimento`, `utm_content=qr_principal`, ponto
   `qr-principal`. Com UTM, o que veio na URL é preservado.
 - **CRM:** etiquetas `origem:evento`, `evento:heart`, `interesse:care|performance|academy|group` e `canal:qr-banner` (só quando o envio vem do ponto do
