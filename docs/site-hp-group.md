@@ -45,6 +45,8 @@ o exclui (`netlify/edge-functions/go.ts`) e o banco não deixa criar um redireci
 - **CRM:** etiquetas `origem:evento`, `evento:heart`, `interesse:care|performance|academy|group` e `canal:qr-banner` (só quando o envio vem do ponto do
   banner); uma oportunidade na frente escolhida; histórico com o evento e a condição informada, marcada como **não aplicada**. Ninguém vira paciente,
   aluno ou parceiro.
+- **Abertura:** a bola de tênis em câmera lenta (`public/site/perf-bola-lenta.mp4`, derivada de `perf-bola.mp4`, mesmo licenciamento Mixkit/Pexels). A página abre sempre no
+  topo; no celular, o aviso de cookies fica compacto e a oferta e o botão ficam acima dele.
 - **Condição:** `10 sessões` e `R$ 100 de desconto`, editáveis no Hub (Pages → Eventos e site → HEART → *Página*), junto com o produto do catálogo,
   as condições completas, textos e destinos das três frentes. Sem desconto preenchido, nada de oferta aparece. **Falta definir:** produto, preço
   final, prazo, forma de pagamento, modalidades, regras de uso e se acumula com outros descontos.
@@ -90,7 +92,7 @@ o exclui (`netlify/edge-functions/go.ts`) e o banco não deixa criar um redireci
 ## Testes
 
 - `supabase/tests/novos/N55_site_eventos.sql` (27) e `N56_site_qr.sql` (16).
-- `e2e/novos/N55-site-hp-group.spec.ts` (8 cenários), `N57-heart.spec.ts` (7), mais R25, R26, R33, N46, N47, N53 e 03 (30).
+- `e2e/novos/N55-site-hp-group.spec.ts` (8 cenários), `N57-heart.spec.ts` (9), mais R25, R26, R33, N46, N47, N53 e 03 (30).
 - `supabase/tests/novos/N57_site_heart.sql` (16).
 
 ## Observações fora do escopo

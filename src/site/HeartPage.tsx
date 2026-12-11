@@ -3,7 +3,7 @@
 // "heart", editável no Hub (textos, foto, condição, produto e destinos das frentes).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpRight, MessageCircle, Phone as PhoneIcon } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, MessageCircle, Phone as PhoneIcon } from "lucide-react";
 import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
 import "@fontsource-variable/figtree";
@@ -22,16 +22,21 @@ const OPTIONS: Interest[] = ["care", "performance", "academy", "group"];
 const TEL = "+5511913634424";
 
 /** Destino configurado no Hub (https ou caminho do próprio site); qualquer outra coisa cai no destino padrão. */
+const smooth = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 const dest = (url: string | undefined, fallback: string) => (url && /^(https:\/\/|\/(?!\/))/.test(url) ? url : fallback);
 
 interface OfferProps {
-  chosen: Interest[]; campaignName: string; sentence: string | null; terms?: string; title: string; text: string;
+  chosen: Interest[]; campaignName: string; sentence: string | null; audience: string; terms?: string; title: string; text: string;
   whatsapp?: string; message: string; next: Record<string, [string, string]>; onShow: () => void;
 }
 /** Só existe depois do envio confirmado pelo servidor. */
-const Offer = ({ chosen, campaignName, sentence, terms, title, text, whatsapp, message, next, onShow }: OfferProps) => {
+const Offer = ({ chosen, campaignName, sentence, audience, terms, title, text, whatsapp, message, next, onShow }: OfferProps) => {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { onShow(); box.current?.focus({ preventScroll: true }); }, [onShow]);
+  useEffect(() => {
+    onShow();
+    box.current?.scrollIntoView({ behavior: smooth(), block: "start" });
+    box.current?.focus({ preventScroll: true });
+  }, [onShow]);
   return (
     <div className="hx-done" role="status" tabIndex={-1} ref={box}>
       <h3>{title}</h3>
@@ -40,6 +45,7 @@ const Offer = ({ chosen, campaignName, sentence, terms, title, text, whatsapp, m
         <div className="hx-voucher">
           <small>Condição do evento {campaignName}</small>
           <strong>{sentence}</strong>
+          <p className="hx-terms">{audience}.</p>
           {terms && <p className="hx-terms">{terms}</p>}
         </div>
       )}
@@ -53,7 +59,8 @@ const Offer = ({ chosen, campaignName, sentence, terms, title, text, whatsapp, m
           <MessageCircle size={18} aria-hidden />Falar pelo WhatsApp
         </a>
       )}
-      {chosen.map((i) => next[i] && <A key={i} className="hx-link" to={next[i][1]}>Conhecer a {next[i][0]}<ArrowUpRight size={18} aria-hidden /></A>)}
+      {chosen.map((i) => i !== "group" && next[i] && <A key={i} className="hx-link" to={next[i][1]}>Conhecer a {next[i][0]}<ArrowUpRight size={18} aria-hidden /></A>)}
+      <button type="button" className="hx-link" onClick={() => document.getElementById("conheca")?.scrollIntoView({ behavior: smooth() })}>Ver as três frentes da HP Group<ArrowDown size={18} aria-hidden /></button>
     </div>
   );
 };
@@ -75,11 +82,20 @@ const HeartPage = () => {
   const offer = c.offer_discount ? { discount: c.offer_discount, sessions: c.offer_sessions } : null;
   const sentence = offer ? `${offer.discount} de desconto${offer.sessions ? ` na contratação de ${offer.sessions} sessões` : ""}` : null;
 
+  const audience = c.offer_audience || "Condição para quem veio pelo evento HEART";
+
   const [done, setDone] = useState(false);
   const [formSeen, setFormSeen] = useState(false);
   const [heroCta, setHeroCta] = useState(true);
   usePageMeta("group", `${campaignName} | HP Group`, context, "/go/heart");
 
+  // quem chega pelo QR começa sempre no topo, na campanha (inclusive ao atualizar a página)
+  useEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
   useEffect(() => { if (live) trackEvent(SLUG, "visit"); }, [live]);
   useEffect(() => {
     const form = document.getElementById("inscricao");
@@ -94,7 +110,7 @@ const HeartPage = () => {
   const goToForm = () => {
     if (live) trackEvent(SLUG, "cta_click");
     const el = document.getElementById("inscricao");
-    el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    el?.scrollIntoView({ behavior: smooth() });
     (el?.querySelector<HTMLElement>('input[name="name"]') ?? el?.querySelector<HTMLElement>('[role="status"]'))?.focus({ preventScroll: true });
   };
 
@@ -119,7 +135,7 @@ const HeartPage = () => {
 
         <section className="hx-hero">
           <div className="hx-media" aria-hidden>
-            {c.image_url ? <img src={c.image_url} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <Loop name="perf-bola" priority />}
+            {c.image_url ? <img src={c.image_url} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <Loop name="perf-bola-lenta" priority />}
           </div>
           <div className="hx-hero-text">
             <p className="hx-kicker">{campaignName}</p>
@@ -131,6 +147,7 @@ const HeartPage = () => {
                 <p className="hx-offer-main"><b>{offer.discount}</b><span>de desconto</span></p>
               </>)}
             </div>
+            <p className="hx-for">{offer ? audience : ""}</p>
             <button type="button" className="hx-btn" onClick={goToForm}>{cta}<ArrowRight size={18} aria-hidden /></button>
           </div>
           <p className="hx-credit">Imagens ilustrativas</p>
@@ -139,7 +156,7 @@ const HeartPage = () => {
         <section id="inscricao" className="hx-capture">
           <div className="hx-capture-head">
             <h2>{c.form_title || "Seus dados, em menos de um minuto"}</h2>
-            <p>{sentence ? `${sentence}.` : "Deixe seu contato."} Preencha para receber o próximo passo.</p>
+            <p>{sentence ? `${sentence}. ${audience}.` : "Deixe seu contato."} Preencha para receber o próximo passo.</p>
           </div>
           <div className="hx-sheet">
             {event ? (
@@ -147,7 +164,7 @@ const HeartPage = () => {
                 campaign={event} compact preview={data?.status === "preview"} submitLabel={cta}
                 renderDone={(chosen) => (
                   <Offer
-                    chosen={chosen} campaignName={campaignName} sentence={sentence} terms={c.offer_terms} next={NEXT} onShow={shown}
+                    chosen={chosen} campaignName={campaignName} sentence={sentence} audience={audience} terms={c.offer_terms} next={NEXT} onShow={shown}
                     title={c.confirmation_title || "Recebemos seu contato."} text={c.confirmation_text || "Veja abaixo a condição do evento e o próximo passo."}
                     whatsapp={event.settings.whatsapp_phone} message={event.settings.whatsapp_message || "Olá! Vim do evento HEART e quero saber sobre a condição."}
                   />
@@ -167,10 +184,10 @@ const HeartPage = () => {
           </div>
         </section>
 
-        <section className="hx-group" aria-labelledby="hx-conheca">
+        <section id="conheca" className="hx-group" aria-labelledby="hx-conheca">
           <Reveal>
             <h2 id="hx-conheca">Conheça a <em>HP Group</em></h2>
-            <p className="hx-intro">Três frentes, o mesmo cuidado com o movimento.</p>
+            <p className="hx-intro">A HP Group reúne fisioterapia em casa, fisioterapia esportiva e formação para fisioterapeutas.</p>
           </Reveal>
 
           <article className="hx-care">

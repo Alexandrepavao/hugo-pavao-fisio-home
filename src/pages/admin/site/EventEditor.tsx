@@ -76,6 +76,7 @@ const PageTab = ({ c, save }: { c: Campaign; save: Save }) => {
           <p className="sm:col-span-2 text-xs text-muted-foreground">Sem desconto preenchido, a página não mostra oferta. O formulário não aplica nem reserva desconto: isso é feito na contratação.</p>
           {copy("offer_discount", "Desconto (ex.: R$ 100)")}
           {copy("offer_sessions", "Quantidade de sessões")}
+          {copy("offer_audience", "Para quem é a condição", "Condição para quem veio pelo evento HEART")}
           <Field label="Produto do catálogo ligado à condição" wide>
             <select className={inputCls} value={content.offer_product_id ?? ""} onChange={(e) => setContent({ ...content, offer_product_id: e.target.value })}>
               <option value="">Ainda não definido</option>

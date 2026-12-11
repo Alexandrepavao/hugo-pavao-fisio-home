@@ -57,6 +57,33 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     });
   }
 
+  for (const [w, h] of [[360, 640], [390, 780]]) {
+    test(`primeira visita em ${w}×${h}: campanha, oferta e botão inteiros, sem o aviso de cookies por cima`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, locale: "pt-BR", storageState: { cookies: [], origins: [] } });
+      await ctx.route(/googletagmanager\.com|google-analytics\.com/, (r) => r.abort());
+      const page = await ctx.newPage();
+      await page.goto("/go/heart");
+      const aviso = page.getByRole("region", { name: "Aviso de cookies" });
+      await expect(aviso).toBeVisible();
+      await expect(page.locator(".hx-offer b").first()).toBeVisible({ timeout: 30_000 });
+      const topoAviso = (await aviso.boundingBox())!.y;
+      for (const alvo of [page.locator(".hx-top img"), page.locator(".hx-kicker"), page.getByRole("heading", { level: 1 }), page.locator(".hx-offer"), page.locator(".hx-for"), page.locator(".hx-hero .hx-btn")]) {
+        const b = (await alvo.boundingBox())!;
+        expect(b.y, "dentro da tela").toBeGreaterThanOrEqual(0);
+        expect(b.y + b.height, "acima do aviso").toBeLessThanOrEqual(topoAviso);
+      }
+      await page.evaluate(() => window.scrollTo({ top: 2000, behavior: "instant" }));
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+      expect(await page.evaluate(() => window.scrollY), "volta para o topo ao atualizar").toBe(0);
+      await aviso.getByRole("button", { name: "Recusar" }).click();
+      await page.locator(".hx-hero .hx-btn").click();
+      await expect(page.getByLabel("Nome", { exact: true })).toBeFocused();
+      await expect(page.getByLabel("Nome", { exact: true })).toBeInViewport();
+      await ctx.close();
+    });
+  }
+
   test("formulário: teclado, vazio, inválido e sem nada clínico", async ({ browser }) => {
     const { ctx, page, errors } = await visitor(browser, DESKTOP);
     await page.goto("/go/heart");
@@ -122,6 +149,13 @@ test.describe.serial("Campanha HEART em /go/heart", () => {
     await expect(page.getByRole("heading", { name: "Recebemos seu contato." })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(VOUCHER, { exact: true })).toBeVisible();
     await expect(page.getByText("não aplica nem reserva o desconto")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Recebemos seu contato." }), "o resultado vem para o alto da tela, inteiro").toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(1200);
+    await expect(page.getByRole("heading", { name: "Recebemos seu contato." }), "e continua lá depois da rolagem").toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(VOUCHER, { exact: true })).toBeInViewport();
+    await expect(page.locator(".hx-voucher")).toContainText("Condição para quem veio pelo evento HEART");
+    await page.screenshot({ path: test.info().outputPath("enviado-celular.png") });
+    await expect(page.getByRole("heading", { name: "Próximo passo", exact: true })).toBeVisible();
     expect(calls, "toque duplo não envia duas vezes").toBe(2);
     expect(page.url(), "nenhum dado pessoal no endereço").toMatch(/\/go\/heart$/);
 

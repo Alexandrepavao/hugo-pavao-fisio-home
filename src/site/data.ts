@@ -43,7 +43,7 @@ export interface EventContent {
   headline?: string; context?: string; subtitle?: string; cta_label?: string; form_title?: string; performance_text?: string;
   image?: string; image_url?: string; confirmation_title?: string; confirmation_text?: string;
   /** Condição do evento (landing /go/heart). Sem desconto preenchido, nada de oferta aparece. */
-  offer_sessions?: string; offer_discount?: string; offer_terms?: string; offer_product_id?: string;
+  offer_sessions?: string; offer_discount?: string; offer_terms?: string; offer_product_id?: string; offer_audience?: string;
   care_text?: string; academy_text?: string; care_url?: string; performance_url?: string; academy_url?: string;
 }
 export interface EventSettings { interests?: Interest[]; require_email?: boolean; ask_city?: boolean; whatsapp_phone?: string; whatsapp_message?: string; tags?: string[]; owner_user_id?: string }
