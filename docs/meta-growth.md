@@ -69,6 +69,7 @@ Para gerar o token de verificação no PowerShell (copie o resultado direto para
 
 * Tabelas novas: `meta_growth_settings`, `meta_growth_state`, `meta_sync_runs`, `meta_leads` (leitura só por administrador, via RLS; escrita só por funções).
 * Alterações: `mkt_connections.auth_mode` (`oauth`/`server`), coluna `reach` em `mkt_spend_daily` e `mkt_entity_daily`, `mkt_ingest_metrics` redefinida para gravar o alcance, e a restrição de `mkt_touches.kind` recriada para aceitar `lead_ad`.
+* Migration `20261213000231_marketing_metricas_por_anuncio.sql`: corrige um defeito anterior do Marketing (dois anúncios do mesmo conjunto colidiam no mesmo dia e o nível de anúncio não era gravado). Recria o índice único `mkt_entity_daily_uq` e a função `mkt_ingest_metrics`; não apaga dados.
 * Funções de servidor (`service_role`): `meta_lead_enqueue`, `meta_leads_claim`, `meta_lead_ingest`, `meta_lead_fail`, `meta_growth_state_save`, `meta_run_start`, `meta_run_finish`, `meta_growth_connect`.
 * Funções de administrador: `meta_growth_overview`, `meta_growth_metrics`, `meta_growth_settings_set`, `meta_lead_retry`.
 * Agenda `meta-leads-retry` (pg_cron, 5 min), que só chama a função quando há lead vencido. Precisa no Vault de `meta_leads_process_url` e `marketing_sync_secret`.

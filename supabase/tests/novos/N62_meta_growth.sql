@@ -31,13 +31,16 @@ begin
                             jsonb_build_object('campaign_external_id', '700001', 'day', v_today, 'spend', 50, 'impressions', 500, 'reach', 400, 'link_clicks', 10, 'clicks_all', 12, 'reported_results', 1));
   for n in 1..2 loop   -- sincronização repetida
     v_run := public.mkt_run_start(v_org, (select connection_id from public.mkt_ad_accounts where id = v_acc), v_acc, 'manual', v_today - 1, v_today, u_mgr, 'v26.0');
-    perform public.mkt_ingest_entities(v_run, camps, '[{"external_id":"800001","campaign_external_id":"700001","name":"Conjunto SP","status":"ACTIVE"}]', '[{"external_id":"600001","campaign_external_id":"700001","adset_external_id":"800001","name":"Anúncio vídeo","status":"PAUSED"}]');
+    perform public.mkt_ingest_entities(v_run, camps, '[{"external_id":"800001","campaign_external_id":"700001","name":"Conjunto SP","status":"ACTIVE"}]', '[{"external_id":"600001","campaign_external_id":"700001","adset_external_id":"800001","name":"Anúncio vídeo","status":"PAUSED"},{"external_id":"600002","campaign_external_id":"700001","adset_external_id":"800001","name":"Anúncio foto","status":"ACTIVE"}]');
     perform public.mkt_ingest_metrics(v_run, 'campaign', rows, 'BRL', 'America/Sao_Paulo', '{}');
-    perform public.mkt_ingest_metrics(v_run, 'ad', jsonb_build_array(jsonb_build_object('entity_external_id', '600001', 'day', v_today, 'spend', 50, 'impressions', 500, 'reach', 400, 'link_clicks', 10, 'reported_results', 1)), 'BRL', 'America/Sao_Paulo', '{}');
+    perform public.mkt_ingest_metrics(v_run, 'ad', jsonb_build_array(jsonb_build_object('entity_external_id', '600001', 'day', v_today, 'spend', 50, 'impressions', 500, 'reach', 400, 'link_clicks', 10, 'reported_results', 1),
+      jsonb_build_object('entity_external_id', '600002', 'day', v_today, 'spend', 7, 'impressions', 70, 'reach', 60, 'link_clicks', 2, 'reported_results', 0)), 'BRL', 'America/Sao_Paulo', '{}');   -- mesmo conjunto, mesmo dia
     perform public.mkt_run_finish(v_run, 'ok', 3, null, null, array[v_today - 1, v_today], '{}');
   end loop;
   select id into v_camp from public.mkt_campaigns where account_id = v_acc and external_id = '700001';
   rep := rep || pg_temp.chk((select count(*) from public.mkt_spend_daily where campaign_id = v_camp) = 2 and (select sum(spend) from public.mkt_spend_daily where campaign_id = v_camp) = 150, 'sincronizar de novo não duplica métricas');
+
+  rep := rep || pg_temp.chk((select count(*) = 2 and sum(e.spend) = 57 from public.mkt_entity_daily e where e.account_id = v_acc and e.level = 'ad' and e.day = v_today), 'dois anúncios do mesmo conjunto no mesmo dia ficam separados (sem duplicar ao repetir)');
 
   perform pg_temp.as_user(u_mgr); set local role authenticated;
   r := public.meta_growth_metrics(v_today - 1, v_today);
