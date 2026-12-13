@@ -135,6 +135,7 @@ const MarketingDashboards = lazy(() => import("./pages/admin/marketing/Marketing
 const MarketingFunnel = lazy(() => import("./pages/admin/marketing/MarketingFunnel"));
 const MarketingIntegrations = lazy(() => import("./pages/admin/marketing/MarketingIntegrations"));
 const MarketingSettings = lazy(() => import("./pages/admin/marketing/MarketingSettings"));
+const MetaGrowth = lazy(() => import("./pages/admin/marketing/MetaGrowth"));
 
 const R = {
   people: ["manager", "ops_admin", "unit_manager", "sales"] as AppRole[],
@@ -299,6 +300,7 @@ const App = () => (
                 <Route path="marketing/leads" element={g(R.leads, <FeatureGate feature="marketing"><MarketingLeads /></FeatureGate>)} />
                 <Route path="marketing/paineis" element={g(R.leads, <FeatureGate feature="marketing"><MarketingDashboards /></FeatureGate>)} />
                 <Route path="marketing/integracoes" element={g(R.leads, <FeatureGate feature="marketing"><MarketingIntegrations /></FeatureGate>)} />
+                <Route path="marketing/integracoes/meta-growth" element={g(R.team, <FeatureGate feature="marketing"><MetaGrowth /></FeatureGate>)} />
                 <Route path="marketing/configuracoes" element={g(R.team, <FeatureGate feature="marketing"><MarketingSettings /></FeatureGate>)} />
                 <Route path="equipe" element={g(R.team, <Team />)} />
                 <Route path="chamados" element={g(["manager", "ops_admin", "unit_manager"], <SupportAdmin />)} />

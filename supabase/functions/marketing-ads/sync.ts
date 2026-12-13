@@ -2,6 +2,7 @@
 // Garantias: execução protegida por trava (uma por conta), idempotente (chave conta+entidade+dia), paginação/retentativas dentro dos adaptadores, falha NUNCA grava gasto zero
 // (o dia fica "falho" na cobertura), e somente o nível de campanha entra no total canônico — conjunto/anúncio/posicionamento/dispositivo são detalhamentos separados.
 import { ApiError } from "./http.ts";
+import { redact } from "./redact.ts";
 import { eachDay, planWindow, todayIn, type Coverage, type Settings } from "./plan.ts";
 
 export type Level = "campaign" | "adset" | "ad" | "breakdown";
@@ -54,7 +55,7 @@ export async function syncAccount(db: Db, ad: Adapter, ctx: Ctx): Promise<Result
         try {
           const m = await ad.metrics(lv, ch.from, ch.to, onPage); retries += m.retries; const ok = inChunk(m.rows, ch.from, ch.to);
           rows += await db.ingestMetrics(run, lv, lv === "breakdown" ? splitBreakdown(ad.platform, ok) : ok, currency, tz, ad.defs);
-        } catch (e) { detailErr ??= `${lv}: ${(e as Error).message}`; }
+        } catch (e) { detailErr ??= `${lv}: ${redact(e)}`; }
       }
     }
     // dias do plano que não foram nem coletados nem marcados falhos (ex.: blocos não tentados) ficam SEM marcação — ausência de dado, nunca zero
@@ -63,7 +64,7 @@ export async function syncAccount(db: Db, ad: Adapter, ctx: Ctx): Promise<Result
     await db.finish(run, status, rows, firstErr?.code ?? (detailErr ? "detail_incomplete" : null), msg, daysOk, daysFailed);
     return { status, run, rows, code: firstErr?.code, message: msg ?? undefined, window: { from: plan.from, to: plan.to }, daysOk: daysOk.length, daysFailed: daysFailed.length };
   } catch (e) {
-    const code = e instanceof ApiError ? e.code : "internal"; const message = (e as Error).message ?? "erro";
+    const code = e instanceof ApiError ? e.code : "internal"; const message = redact(e) || "erro";
     await db.finish(run, "error", rows, code, message, daysOk, daysFailed).catch(() => undefined);
     return { status: "error", run, rows, code, message, window: { from: plan.from, to: plan.to }, daysOk: daysOk.length, daysFailed: daysFailed.length };
   }

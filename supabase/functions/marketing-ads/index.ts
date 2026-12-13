@@ -4,6 +4,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { decrypt, encrypt, pkcePair, sameSecret, signState, verifyState } from "./crypto.ts";
 import { ApiError, defaultDeps } from "./http.ts";
+import { redact } from "./redact.ts";
+import { metaSecrets, metaVersion, serverTokenFor } from "./server-token.ts";
 import { META_SCOPES, metaAccountInfo, metaAuthUrl, metaEntities, metaExchangeCode, metaGrantedScopes, metaInsights, metaListAccounts, metaLongLived, metaMe, metaRevoke, META_METRIC_DEFS, type MetaCfg } from "./meta.ts";
 import { GOOGLE_METRIC_DEFS, googleAuthUrl, googleDiscover, googleEntities, googleExchangeCode, googleMetrics, googleRefresh, googleRevoke, hasAdsScope, type GoogleCfg } from "./google.ts";
 import { syncAccount, type Adapter, type Db } from "./sync.ts";
@@ -23,7 +25,8 @@ import { syncAccount, type Adapter, type Db } from "./sync.ts";
  *
  * Secrets (Supabase → Edge Functions → Secrets; nunca no navegador/repositório):
  *   MKT_TOKEN_ENC_KEY (32 bytes base64) · MKT_SYNC_SECRET · MKT_RETURN_URL (origem do app) · MKT_ALLOWED_ORIGINS (opcional, lista)
- *   META_APP_ID, META_APP_SECRET, MKT_META_API_VERSION (padrão v26.0)
+ *   META_APP_ID, META_APP_SECRET, META_GRAPH_API_VERSION (ou MKT_META_API_VERSION; padrão v26.0)
+ *   META_ACCESS_TOKEN, META_AD_ACCOUNT_ID, META_ORG_SLUG — conexão "token do servidor" (Meta Growth; ver docs/meta-growth.md)
  *   GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, MKT_GOOGLE_ADS_API_VERSION (padrão v26), GOOGLE_ADS_DEVELOPER_TOKEN (opcional; ignorado pelo Google desde 09/09/2026)
  */
 // @ts-ignore
@@ -33,7 +36,7 @@ const allowedOrigins = () => [returnUrl(), ...env("MKT_ALLOWED_ORIGINS").split("
 const corsFor = (req: Request) => { const o = req.headers.get("origin") ?? ""; const ok = allowedOrigins().includes(o); return { "Access-Control-Allow-Origin": ok ? o : "null", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-cron-secret", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" }; };
 const json = (req: Request, status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...corsFor(req), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const redirectUri = (p: "meta" | "google") => `${env("SUPABASE_URL")}/functions/v1/marketing-ads/callback/${p}`;
-const metaCfg = (): MetaCfg | null => (env("META_APP_ID") && env("META_APP_SECRET") ? { appId: env("META_APP_ID"), appSecret: env("META_APP_SECRET"), version: env("MKT_META_API_VERSION") || "v26.0" } : null);
+const metaCfg = (): MetaCfg | null => (env("META_APP_ID") && env("META_APP_SECRET") ? { appId: env("META_APP_ID"), appSecret: env("META_APP_SECRET"), version: metaVersion(env) } : null);
 const googleCfg = (): GoogleCfg | null => (env("GOOGLE_ADS_CLIENT_ID") && env("GOOGLE_ADS_CLIENT_SECRET") ? { clientId: env("GOOGLE_ADS_CLIENT_ID"), clientSecret: env("GOOGLE_ADS_CLIENT_SECRET"), version: env("MKT_GOOGLE_ADS_API_VERSION") || "v26", developerToken: env("GOOGLE_ADS_DEVELOPER_TOKEN") || undefined } : null);
 const baseReady = () => !!(env("MKT_TOKEN_ENC_KEY") && returnUrl());
 const deps = defaultDeps();
@@ -51,6 +54,10 @@ const back = (result: string, platform: string) => Response.redirect(`${returnUr
 // ---------------------------------------------------------------- acesso às credenciais (só aqui, só no servidor)
 async function accessFor(sb: any, conn: any): Promise<{ token: string; cfg: MetaCfg | GoogleCfg }> {
   const key = env("MKT_TOKEN_ENC_KEY");
+  if (conn.platform === "meta" && conn.auth_mode === "server") {
+    const cfg = metaCfg(); if (!cfg) throw new ApiError("not_configured", "Credenciais da Meta ausentes no servidor.");
+    return { token: await serverTokenFor(sb, env, conn.org_id), cfg };          // token dos Secrets; nada é lido nem gravado no banco
+  }
   const { data } = await sb.from("mkt_credentials").select("token_enc, refresh_token_enc").eq("connection_id", conn.id).maybeSingle();
   if (conn.platform === "meta") {
     const cfg = metaCfg(); if (!cfg || !data?.token_enc) throw new ApiError("not_configured", "Credenciais da Meta ausentes no servidor.");
@@ -95,7 +102,7 @@ async function syncOrg(sb: any, orgId: string, kind: "scheduled" | "manual", use
     let q = sb.from("mkt_ad_accounts").select("*").eq("connection_id", conn.id).eq("selected", true).eq("origin", "api"); if (onlyAccount) q = q.eq("id", onlyAccount);
     const { data: accs } = await q; if (!accs?.length) continue;
     let access: { token: string; cfg: MetaCfg | GoogleCfg };
-    try { access = await accessFor(sb, conn); } catch (e) { const ae = e instanceof ApiError ? e : new ApiError("internal", (e as Error).message); await markAuthError(sb, conn, ae); out.push({ platform: conn.platform, status: "error", code: ae.code, message: ae.message }); continue; }
+    try { access = await accessFor(sb, conn); } catch (e) { const ae = e instanceof ApiError ? e : new ApiError("internal", redact(e, metaSecrets(env))); await markAuthError(sb, conn, ae); out.push({ platform: conn.platform, status: "error", code: ae.code, message: ae.message }); continue; }
     for (const acc of accs) {
       if (Date.now() > deadline) { out.push({ account: acc.name, status: "skipped", code: "time_budget", message: "Tempo da execução esgotado; segue na próxima." }); continue; }
       const { data: cov } = await sb.from("mkt_day_status").select("day, status").eq("account_id", acc.id).gte("day", new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10));
@@ -136,8 +143,9 @@ Deno.serve(async (req: Request) => {
           const me = await metaMe(deps, cfg, long.access_token);
           await sb.from("mkt_credentials").upsert({ connection_id: conn.id, org_id: st.o, token_enc: await encrypt(key, long.access_token), refresh_token_enc: null, updated_at: new Date().toISOString() }, { onConflict: "connection_id" });
           const exp = long.expires_in ? new Date(Date.now() + long.expires_in * 1000).toISOString() : null;
+          await sb.from("mkt_connections").update({ auth_mode: "oauth" }).eq("id", conn.id);
           await sb.rpc("mkt_connection_set_state", { p_connection: conn.id, p_status: "active", p_error: null, p_scopes: scopes.filter((s: string) => META_SCOPES.includes(s)), p_expires: exp, p_label: me.name ?? me.id, p_version: cfg.version, p_connected_by: st.u });
-          try { await sb.rpc("mkt_accounts_upsert", { p_connection: conn.id, p_accounts: await metaListAccounts(deps, cfg, long.access_token) }); } catch (e) { await sb.rpc("mkt_connection_set_state", { p_connection: conn.id, p_status: "error", p_error: (e as Error).message, p_scopes: null, p_expires: exp, p_label: null, p_version: null, p_connected_by: null }); return back("erro_contas", platform); }
+          try { await sb.rpc("mkt_accounts_upsert", { p_connection: conn.id, p_accounts: await metaListAccounts(deps, cfg, long.access_token) }); } catch (e) { await sb.rpc("mkt_connection_set_state", { p_connection: conn.id, p_status: "error", p_error: redact(e, metaSecrets(env)), p_scopes: null, p_expires: exp, p_label: null, p_version: null, p_connected_by: null }); return back("erro_contas", platform); }
         } else {
           const cfg = googleCfg(); if (!cfg) return back("indisponivel", platform);
           const verifier = used.data[0].code_verifier_enc ? await decrypt(key, used.data[0].code_verifier_enc) : "";
@@ -147,7 +155,7 @@ Deno.serve(async (req: Request) => {
           await sb.from("mkt_credentials").upsert({ connection_id: conn.id, org_id: st.o, token_enc: null, refresh_token_enc: await encrypt(key, tok.refresh_token), updated_at: new Date().toISOString() }, { onConflict: "connection_id" });
           await sb.rpc("mkt_connection_set_state", { p_connection: conn.id, p_status: "active", p_error: null, p_scopes: [tok.scope && "adwords"].filter(Boolean), p_expires: null, p_label: ui.email ?? null, p_version: cfg.version, p_connected_by: st.u });
           try { await sb.rpc("mkt_accounts_upsert", { p_connection: conn.id, p_accounts: await googleDiscover(deps, cfg, tok.access_token) }); }
-          catch (e) { await sb.rpc("mkt_connection_set_state", { p_connection: conn.id, p_status: "error", p_error: (e as Error).message, p_scopes: null, p_expires: null, p_label: null, p_version: null, p_connected_by: null }); return back("erro_contas", platform); }
+          catch (e) { await sb.rpc("mkt_connection_set_state", { p_connection: conn.id, p_status: "error", p_error: redact(e), p_scopes: null, p_expires: null, p_label: null, p_version: null, p_connected_by: null }); return back("erro_contas", platform); }
         }
         return back("conectado", platform);
       } catch { return back("erro", platform); }
@@ -169,7 +177,7 @@ Deno.serve(async (req: Request) => {
 
     if (req.method === "GET" && route === "status") {
       return json(req, 200, { base_ready: baseReady(), return_url: returnUrl() || null,
-        meta: { configured: !!metaCfg(), redirect_uri: redirectUri("meta"), api_version: (metaCfg()?.version ?? (env("MKT_META_API_VERSION") || "v26.0")), scopes: META_SCOPES },
+        meta: { configured: !!metaCfg(), redirect_uri: redirectUri("meta"), api_version: (metaCfg()?.version ?? metaVersion(env)), scopes: META_SCOPES },
         google: { configured: !!googleCfg(), redirect_uri: redirectUri("google"), api_version: (googleCfg()?.version ?? (env("MKT_GOOGLE_ADS_API_VERSION") || "v26")), developer_token_sent: !!env("GOOGLE_ADS_DEVELOPER_TOKEN") },
         cron_ready: !!env("MKT_SYNC_SECRET") });
     }
@@ -192,7 +200,7 @@ Deno.serve(async (req: Request) => {
       const { data: conn } = await sb.from("mkt_connections").select("*").eq("org_id", who.org_id).eq("platform", platform).maybeSingle(); if (!conn || conn.status === "disconnected") return json(req, 409, { error: "not_connected" });
       try { const a = await accessFor(sb, conn); const accounts = platform === "meta" ? await metaListAccounts(deps, a.cfg as MetaCfg, a.token) : await googleDiscover(deps, a.cfg as GoogleCfg, a.token);
         await sb.rpc("mkt_accounts_upsert", { p_connection: conn.id, p_accounts: accounts }); return json(req, 200, { ok: true, accounts: accounts.length }); }
-      catch (e) { const ae = e instanceof ApiError ? e : new ApiError("internal", (e as Error).message); await markAuthError(sb, conn, ae); return json(req, 502, { error: ae.code, message: ae.message }); }
+      catch (e) { const ae = e instanceof ApiError ? e : new ApiError("internal", redact(e, metaSecrets(env))); await markAuthError(sb, conn, ae); return json(req, 502, { error: ae.code, message: ae.message }); }
     }
     if (req.method === "POST" && route === "sync") {
       // "Atualizar agora": no mínimo manual_refresh_min_minutes entre execuções manuais da organização
@@ -207,11 +215,11 @@ Deno.serve(async (req: Request) => {
       const { data: conn } = await sb.from("mkt_connections").select("*").eq("org_id", who.org_id).eq("platform", platform).maybeSingle(); if (!conn) return json(req, 404, { error: "not_found" });
       let revoked = false;
       try { const key = env("MKT_TOKEN_ENC_KEY"); const { data } = await sb.from("mkt_credentials").select("token_enc, refresh_token_enc").eq("connection_id", conn.id).maybeSingle();
-        if (platform === "meta" && data?.token_enc && metaCfg()) { await metaRevoke(deps, metaCfg()!, await decrypt(key, data.token_enc)); revoked = true; }
+        if (platform === "meta" && conn.auth_mode !== "server" && data?.token_enc && metaCfg()) { await metaRevoke(deps, metaCfg()!, await decrypt(key, data.token_enc)); revoked = true; }
         if (platform === "google" && data?.refresh_token_enc) { await googleRevoke(deps, await decrypt(key, data.refresh_token_enc)); revoked = true; } } catch { /* já revogado ou sem acesso: segue limpando localmente */ }
       await sb.rpc("mkt_connection_set_state", { p_connection: conn.id, p_status: "disconnected", p_error: null, p_scopes: [], p_expires: null, p_label: null, p_version: null, p_connected_by: null });
       return json(req, 200, { ok: true, revoked_at_provider: revoked });
     }
     return json(req, 404, { error: "not_found" });
-  } catch (e) { return json(req, 500, { error: "internal", message: String((e as Error).message).slice(0, 200) }); }
+  } catch (e) { return json(req, 500, { error: "internal", message: redact(e, metaSecrets(env)).slice(0, 200) }); }
 });

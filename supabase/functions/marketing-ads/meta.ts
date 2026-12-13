@@ -22,7 +22,7 @@ export function classifyMeta(status: number, body: any) {
   return { retry: false, code: `http_${status}`, message: msg || `a Meta respondeu ${status}` };
 }
 
-async function graph(deps: HttpDeps, cfg: MetaCfg, token: string, pathOrUrl: string, params: Record<string, string> = {}, onRetry?: (n: number) => void) {
+export async function graph(deps: HttpDeps, cfg: MetaCfg, token: string, pathOrUrl: string, params: Record<string, string> = {}, onRetry?: (n: number) => void) {
   let url: URL;
   if (pathOrUrl.startsWith("https://")) { url = new URL(pathOrUrl); url.searchParams.delete("access_token"); }        // `paging.next` traz o token na URL: removido; usamos o cabeçalho
   else url = new URL(`${metaBase(cfg.version)}/${pathOrUrl.replace(/^\//, "")}`);
@@ -31,7 +31,7 @@ async function graph(deps: HttpDeps, cfg: MetaCfg, token: string, pathOrUrl: str
   assertMetaReadOnly("GET", url.toString());
   return requestJson(deps, url.toString(), { method: "GET", headers: { Authorization: `Bearer ${token}` } }, { classify: classifyMeta, onRetry });
 }
-async function pages(deps: HttpDeps, cfg: MetaCfg, token: string, path: string, params: Record<string, string>, onPage?: (n: number) => void, maxPages = 200) {
+export async function pages(deps: HttpDeps, cfg: MetaCfg, token: string, path: string, params: Record<string, string>, onPage?: (n: number) => void, maxPages = 200) {
   const out: any[] = []; let next: string | null = null; let n = 0; let retries = 0;
   for (;;) {
     const r = await graph(deps, cfg, token, next ?? path, next ? {} : params, () => retries++); n++; onPage?.(n);
@@ -82,25 +82,28 @@ export async function metaEntities(deps: HttpDeps, cfg: MetaCfg, token: string, 
   };
 }
 
-/** Ações que contam como "resultado" de captação de leads no relatório da Meta (aproximação declarada — não equivale ao “Resultados” do Gerenciador de Anúncios). */
-export const META_RESULT_ACTIONS = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"];
+/** Ações de lead da Meta. `lead` é o TOTAL (já inclui formulários nativos e leads fora da Meta); as demais são partes dele — somar tudo contaria o mesmo lead mais de uma vez. */
+export const META_LEAD_TOTAL = "lead";
+export const META_LEAD_PARTS = ["onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"];
+export const metaLeadResults = (actions: Record<string, number>) => actions[META_LEAD_TOTAL] ?? META_LEAD_PARTS.reduce((s, k) => s + (actions[k] ?? 0), 0);
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 export function parseMetaInsightRow(r: any, level: "campaign" | "adset" | "ad" | "breakdown") {
   const actions: Record<string, number> = {}; for (const a of r.actions ?? []) { const v = num(a.value); if (v != null) actions[String(a.action_type)] = v; }
-  const results = META_RESULT_ACTIONS.reduce((s, k) => s + (actions[k] ?? 0), 0);
-  const base = { day: String(r.date_start), spend: num(r.spend) ?? 0, impressions: num(r.impressions), link_clicks: num(r.inline_link_clicks), clicks_all: num(r.clicks), reported_results: Object.keys(actions).length ? results : null, reported_actions: Object.keys(actions).length ? actions : null };
+  const results = metaLeadResults(actions);
+  const base = { day: String(r.date_start), spend: num(r.spend) ?? 0, impressions: num(r.impressions), reach: num(r.reach), link_clicks: num(r.inline_link_clicks), clicks_all: num(r.clicks), reported_results: Object.keys(actions).length ? results : null, reported_actions: Object.keys(actions).length ? actions : null };
   if (level === "campaign") return { campaign_external_id: String(r.campaign_id), ...base };
   if (level === "breakdown") return { campaign_external_id: String(r.campaign_id), day: base.day, spend: base.spend, impressions: base.impressions, link_clicks: base.link_clicks, publisher: String(r.publisher_platform ?? "unknown"), position: String(r.platform_position ?? "unknown") };
-  return { entity_external_id: String(level === "adset" ? r.adset_id : r.ad_id), day: base.day, spend: base.spend, impressions: base.impressions, link_clicks: base.link_clicks, reported_results: base.reported_results };
+  return { entity_external_id: String(level === "adset" ? r.adset_id : r.ad_id), day: base.day, spend: base.spend, impressions: base.impressions, reach: base.reach, link_clicks: base.link_clicks, reported_results: base.reported_results };
 }
-export const META_METRIC_DEFS = { source: "Meta Marketing API · Insights", fields: "spend, impressions, clicks, inline_link_clicks, actions", link_clicks: "inline_link_clicks (cliques no link)", clicks_all: "clicks (todos os cliques)",
-  reported_results: `soma de actions ${META_RESULT_ACTIONS.join(" + ")} (aproximação; não é o “Resultados” do Gerenciador)`, attribution: "janela de atribuição padrão da conta (não alterada)", day: "dia na timezone da conta de anúncios" };
+export const META_METRIC_DEFS = { source: "Meta Marketing API · Insights", fields: "spend, impressions, reach, clicks, inline_link_clicks, actions", link_clicks: "inline_link_clicks (cliques no link)", clicks_all: "clicks (todos os cliques)",
+  reach: "alcance único do dia; não é somável entre dias nem entre campanhas",
+  reported_results: `leads reportados pela Meta: action "${META_LEAD_TOTAL}" (total); sem ela, ${META_LEAD_PARTS.join(" + ")} (aproximação; não é o “Resultados” do Gerenciador)`, attribution: "janela de atribuição padrão da conta (não alterada)", day: "dia na timezone da conta de anúncios" };
 
 /** Insights diários de um período. level: campaign | adset | ad | breakdown (publisher_platform + platform_position). Retorna linhas já normalizadas. */
 export async function metaInsights(deps: HttpDeps, cfg: MetaCfg, token: string, act: string, level: "campaign" | "adset" | "ad" | "breakdown", since: string, until: string, onPage?: (n: number) => void) {
   const idField = { campaign: "campaign_id,campaign_name", adset: "adset_id,campaign_id", ad: "ad_id,campaign_id", breakdown: "campaign_id" }[level];
   const params: Record<string, string> = { level: level === "breakdown" ? "campaign" : level, time_increment: "1", time_range: JSON.stringify({ since, until }), limit: "500",
-    fields: `${idField},spend,impressions,clicks,inline_link_clicks${level === "breakdown" ? "" : ",actions"},account_currency,date_start,date_stop` };
+    fields: `${idField},spend,impressions,clicks,inline_link_clicks${level === "breakdown" ? "" : ",reach,actions"},account_currency,date_start,date_stop` };
   if (level === "breakdown") params.breakdowns = "publisher_platform,platform_position";
   const r = await pages(deps, cfg, token, `${act}/insights`, params, onPage);
   const currency = r.rows.find((x) => x.account_currency)?.account_currency ?? null;

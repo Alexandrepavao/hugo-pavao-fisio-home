@@ -1,5 +1,9 @@
 # HP Group Hub — Status do Projeto
 
+## Meta Growth (app “HP Growth”) — 13/12/2026, branch `feat/meta-growth-leads`
+
+Código, migration `20261213000227` e testes locais prontos ([`meta-growth.md`](meta-growth.md)). **Nada commitado, aplicado no Dev ou publicado.** Falta: PR, migration e funções no Dev, Secrets, webhook e inscrição da Página no painel da Meta e o teste real.
+
 ## ESCOPO AMPLIADO AUTORIZADO (2026-09-30) — lista de acompanhamento (preservar entre sessões)
 
 > **Autorização do usuário**: executar no **Dev**, em `release/v1`, preservando o que funciona, conferindo o estado antes de alterar. **Sem merge, sem publicação em produção, sem DNS.** Pode criar migrations no Dev (convenções do projeto). Testar cálculos, permissões e jornadas reais de cada etapa. Atualizar o PR #3 (rascunho) e o preview do `hp-group-hub`. **Não pedir nova aprovação deste escopo.** Se uma integração exigir credencial/decisão não inferível: explicar o bloqueio específico e seguir com o resto. **Não declarar tudo concluído enquanto houver item pendente.** Ordem: indicadores → financeiro → jornada do paciente → calendários.
