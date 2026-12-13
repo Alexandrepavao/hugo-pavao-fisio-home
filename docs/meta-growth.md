@@ -75,9 +75,11 @@ Para gerar o token de verificação no PowerShell (copie o resultado direto para
 
 Retentativas: espera crescente (até 6 h), no máximo 8 tentativas; depois o lead fica “reenvie manualmente” na tela. Limite de requisições da Meta não conta como tentativa.
 
-## Publicar no Dev (ainda não feito)
+## Publicar no Dev
 
-Ordem: branch → PR → preview, como em [`fluxo-de-publicacao.md`](fluxo-de-publicacao.md).
+**Feito em 13/12/2026**: migration aplicada, `marketing-ads` (v9) e `meta-growth` (v1) publicadas, URL da retentativa no Vault e preview publicado. Faltam os Secrets (passo 4). Para republicar, na ordem branch → PR → preview de [`fluxo-de-publicacao.md`](fluxo-de-publicacao.md):
+
+> **Atenção, leads reais:** o Dev é banco de testes. Com o token real, “Sincronizar agora” importa os leads recentes da Página para o Dev, e o webhook apontado para o Dev faz o mesmo com os novos. No Dev, use “Testar conexão” e leads de teste; o webhook dos leads reais deve apontar para a produção.
 
 1. Aplicar a migration no banco Dev.
 2. Publicar **as duas** funções (`marketing-ads` também mudou):
@@ -90,10 +92,9 @@ node supabase/tools/marketing-publicar-funcao.mjs marketing-ads
 node supabase/tools/marketing-publicar-funcao.mjs meta-growth
 ```
 
-   O envio de `meta-growth` por este script (arquivos das duas pastas) **ainda não foi exercitado**; se falhar, use a CLI: `supabase functions deploy meta-growth --no-verify-jwt --project-ref fsvtzowcwhvwtluwrhnb`.
 3. Gravar a URL da retentativa no Vault: `node supabase/tools/marketing-configurar-dev.mjs`.
 4. Cadastrar os Secrets da tabela acima.
-5. Publicar o preview (`npm run preview:publicar`).
+5. Publicar o preview (`npm run preview:publicar`). Precisa do `.env.local` do Dev na pasta de onde se publica (num worktree ele não existe).
 
 Produção segue o mesmo roteiro com o projeto de produção (os scripts `marketing-*` se recusam a rodar lá) e só depois do teste no Dev.
 
