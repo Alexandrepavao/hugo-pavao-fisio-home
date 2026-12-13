@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Vídeos de fundo (sem controles): o navegador não desenha o play por cima. Ver src/site/motion/autoplay.ts. */
+video:not([controls])::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+
 /* HP Fisioterapia — Editorial Healthcare Design System
    All colors MUST be HSL.
 */
