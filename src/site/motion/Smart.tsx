@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { HIDDEN, useAutoplay } from "./autoplay";
 
 /** Link que funciona para rota interna ou para outro subdomínio. */
 export const A = ({ to, children, ...rest }: { to: string; children: ReactNode; className?: string; "aria-label"?: string; onFocus?: () => void; onClick?: () => void; "data-testid"?: string; style?: CSSProperties }) =>
@@ -63,18 +64,23 @@ export const Loop = ({ name, alt = "", className = "", priority = false }: { nam
   const saveData = typeof navigator !== "undefined" && !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const still = reduced || saveData;
   const [near, setNear] = useState(priority);
+  const { blocked, play } = useAutoplay(ref);
   useEffect(() => {
     const el = ref.current;
     if (!el || still) return;
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) { setNear(true); void el.play().catch(() => undefined); } else el.pause();
+      if (e.isIntersecting) { setNear(true); play(); } else el.pause();
     }, { rootMargin: "25% 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [still, near]);
-  if (still) return <img className={className} src={`/site/${name}.webp`} alt={alt} loading={priority ? "eager" : "lazy"} />;
+  }, [still, near, blocked, play]);
+  const photo = <img className={className} src={`/site/${name}.webp`} alt={alt} loading={priority ? "eager" : "lazy"} />;
+  if (still) return photo;
   return (
-    <video ref={ref} className={className} src={near ? `/site/${name}.mp4` : undefined} poster={`/site/${name}.webp`}
-      muted loop playsInline autoPlay preload={priority ? "auto" : "none"} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} />
+    <>
+      {blocked && photo}
+      <video ref={ref} className={className} style={blocked ? HIDDEN : undefined} src={near ? `/site/${name}.mp4` : undefined} poster={`/site/${name}.webp`}
+        muted loop playsInline autoPlay preload={priority ? "auto" : "none"} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} />
+    </>
   );
 };
