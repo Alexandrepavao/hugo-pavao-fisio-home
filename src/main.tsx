@@ -3,14 +3,10 @@ import App from './App.tsx'
 import './index.css'
 import './styles/app.css'
 import './styles/glass.css'
+import { ligarAnalytics, resposta } from './lib/consent'
 
-// Pageview manual e saneado: só origem + caminho, nunca querystring/hash (evita vazar token_hash de
-// links de confirmação de autenticação para o Analytics — ver index.html).
-declare global { interface Window { gtag?: (...args: unknown[]) => void } }
-window.gtag?.('event', 'page_view', {
-  page_location: window.location.origin + window.location.pathname,
-  page_title: document.title,
-});
+// Google Analytics só para quem já aceitou os cookies (o aviso fica em components/CookieNotice).
+if (resposta() === "1") ligarAnalytics();
 
 createRoot(document.getElementById("root")!).render(<App />);
 

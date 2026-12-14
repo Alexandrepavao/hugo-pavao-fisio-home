@@ -10,7 +10,7 @@ test.describe("@release Mapa do site", () => {
     test(`${nome}: 27 estados, 16 cidades, destaque da cidade escolhida e sem rolagem lateral`, async ({ browser }) => {
       const ctx = await browser.newContext({ viewport, timezoneId: "America/Sao_Paulo", locale: "pt-BR", isMobile: nome === "celular", hasTouch: nome === "celular" });
       const p = await ctx.newPage(); const errors = collectErrors(p);
-      await p.goto("/"); const mapa = p.getByRole("img", { name: /Mapa do Brasil com as cidades/ }); await mapa.scrollIntoViewIfNeeded(); await expect(mapa).toBeVisible();
+      await p.goto("/care"); const mapa = p.getByRole("img", { name: /Mapa do Brasil com as cidades/ }); await mapa.scrollIntoViewIfNeeded(); await expect(mapa).toBeVisible();
       expect(await mapa.locator("path").count(), "26 estados + Distrito Federal").toBe(27);
       expect(await mapa.locator("g[role=img]").count(), "cidades da rede").toBe(16);
       for (const c of ["São Paulo", "Rio de Janeiro", "Belo Horizonte", "Salvador", "Recife", "Fortaleza", "Belém", "Manaus", "Brasília", "Goiânia", "Campo Grande", "Curitiba", "Florianópolis", "Porto Alegre", "Cuiabá", "Rio Branco"])

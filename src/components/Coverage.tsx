@@ -6,12 +6,12 @@ import BrazilMap from "./BrazilMap";
 const regioes = [
   { nome: "São Paulo (capital)", tag: "Atendimento direto" },
   { nome: "Grande ABC", tag: "Atendimento direto" },
-  { nome: "Grande São Paulo", tag: "Rede parceira" },
-  { nome: "Campinas e interior de SP", tag: "Rede parceira" },
-  { nome: "Rio de Janeiro", tag: "Rede parceira" },
-  { nome: "Belo Horizonte", tag: "Rede parceira" },
-  { nome: "Curitiba e Porto Alegre", tag: "Rede parceira" },
-  { nome: "Demais estados do Brasil", tag: "Rede parceira" },
+  { nome: "Grande São Paulo", tag: "Sob consulta" },
+  { nome: "Campinas e interior de SP", tag: "Sob consulta" },
+  { nome: "Rio de Janeiro", tag: "Sob consulta" },
+  { nome: "Belo Horizonte", tag: "Sob consulta" },
+  { nome: "Curitiba e Porto Alegre", tag: "Sob consulta" },
+  { nome: "Demais estados do Brasil", tag: "Sob consulta" },
 ];
 
 const Coverage = () => {
@@ -22,20 +22,17 @@ const Coverage = () => {
       <div>
         <p className="eyebrow">Área de atendimento</p>
         <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-navy-900 mt-5">
-          Cobertura nacional,<br />cuidado local
+          Onde atendemos
         </h2>
         <Divider className="justify-start my-8 [&::before]:hidden" />
         <p className="text-navy-400">
-          O HP Fisio Group atende em <strong className="text-navy-900 font-normal">todos os
-          26 estados brasileiros e no Distrito Federal</strong>, por meio da sua rede de
-          fisioterapeutas parceiros. Cada profissional é selecionado, avaliado e
-          alinhado ao padrão clínico do grupo antes de representar a HP na sua
-          região. Onde quer que você esteja, temos um profissional qualificado
-          perto de você.
+          São Paulo capital e o Grande ABC são a praça de origem do grupo, com
+          <strong className="text-navy-900 font-normal"> atendimento direto</strong>.
         </p>
         <p className="text-navy-400 mt-5">
-          São Paulo capital e o Grande ABC são a praça de origem do grupo, onde
-          a equipe própria do HP Fisio Group realiza os atendimentos.
+          Em outras regiões do Brasil, a HP atua por uma rede de fisioterapeutas
+          parceiros, selecionados e alinhados ao padrão do grupo. A disponibilidade
+          depende da cidade: confirmamos antes de qualquer agendamento.
         </p>
 
         <BrazilMap className="mt-10" />
@@ -48,7 +45,7 @@ const Coverage = () => {
 
       <div className="border border-border bg-background p-6 sm:p-10">
         <p className="text-[12px] uppercase tracking-[0.24em] text-navy-400">
-          Regiões atendidas
+          Regiões
         </p>
         <ul className="mt-6 divide-y divide-border">
           {regioes.map((r) => (
@@ -69,8 +66,8 @@ const Coverage = () => {
         </ul>
 
         <p className="text-[13px] text-navy-400 mt-6">
-          Não encontrou a sua cidade? Fale com a gente — a rede está em expansão
-          contínua por todo o país.
+          Não encontrou a sua cidade? Informe qual é e confirmamos se há um
+          profissional disponível na região.
         </p>
       </div>
     </div>

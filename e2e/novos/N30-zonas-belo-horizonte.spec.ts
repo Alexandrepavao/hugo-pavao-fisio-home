@@ -31,11 +31,11 @@ test.describe.serial("@novos Regionais: Belo Horizonte", () => {
     await page.getByLabel("Nome completo").fill(nome); await page.getByLabel("E-mail", { exact: true }).fill(email); await page.getByLabel("WhatsApp com DDD").fill(phone);
     await page.getByRole("checkbox").click(); await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByText("Em qual cidade e estado")).toBeVisible();
-    await page.getByLabel("Cidade").fill("Contagem"); await page.getByLabel("UF").selectOption("MG"); await expect(page.getByTestId("quiz-sp-zona")).toHaveCount(0);   // não é capital
-    await page.getByLabel("Cidade").fill("São Paulo"); await page.getByLabel("UF").selectOption("SP"); await expect(page.getByLabel("Zona de São Paulo")).toBeEnabled();
-    await page.getByLabel("Cidade").fill("rio de janeiro"); await page.getByLabel("UF").selectOption("RJ"); await expect(page.locator("#q-neigh")).toHaveJSProperty("tagName", "SELECT");
+    await page.getByLabel("Cidade", { exact: true }).fill("Contagem"); await page.getByLabel("UF").selectOption("MG"); await expect(page.getByTestId("quiz-sp-zona")).toHaveCount(0);   // não é capital
+    await page.getByLabel("Cidade", { exact: true }).fill("São Paulo"); await page.getByLabel("UF").selectOption("SP"); await expect(page.getByLabel("Zona de São Paulo")).toBeEnabled();
+    await page.getByLabel("Cidade", { exact: true }).fill("rio de janeiro"); await page.getByLabel("UF").selectOption("RJ"); await expect(page.locator("#q-neigh")).toHaveJSProperty("tagName", "SELECT");
     // Belo Horizonte
-    await page.getByLabel("Cidade").fill("belo horizonte"); await page.getByLabel("UF").selectOption("MG");
+    await page.getByLabel("Cidade", { exact: true }).fill("belo horizonte"); await page.getByLabel("UF").selectOption("MG");
     await expect(page.getByTestId("quiz-sp-zona")).toBeVisible(); await expect(page.locator("#q-neigh")).toHaveJSProperty("tagName", "INPUT");
     const regional = page.getByLabel("Regional de Belo Horizonte"); await expect(regional).toBeEnabled();
     await expect(regional.locator("option")).toHaveText(["Escolha…", "Regional Barreiro", "Regional Centro-Sul", "Regional Leste", "Regional Nordeste", "Regional Noroeste", "Regional Norte", "Regional Oeste", "Regional Pampulha", "Regional Venda Nova"]);

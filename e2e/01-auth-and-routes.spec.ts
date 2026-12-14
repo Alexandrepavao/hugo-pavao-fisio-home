@@ -26,7 +26,7 @@ test.describe("autenticação e proteção de rotas", () => {
   });
 
   test("visitante sem sessão é redirecionado ao login nas rotas privadas", async ({ page }) => {
-    for (const path of ["/admin", "/admin/crm", "/admin/financeiro", "/academy", "/paciente"]) {
+    for (const path of ["/admin", "/admin/crm", "/admin/financeiro", "/aluno", "/paciente"]) {
       await page.goto(path); await expect(page).toHaveURL(/\/login$/);
     }
   });

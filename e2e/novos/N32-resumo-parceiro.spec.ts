@@ -36,7 +36,7 @@ test.describe.serial("@novos Resumo do parceiro: formulário e cards", () => {
   test("formulário: a última pergunta pede o resumo da experiência (opcional) e o que está sendo digitado já é gravado, sem clicar em Continuar", async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto("/seja-parceiro"); await expect(page.getByText(/Etapa 1 de 12/)).toBeVisible(); await contato(page, nome, emailA);
-    await page.getByLabel("Cidade").fill("Campinas"); await page.getByLabel("UF").selectOption("SP"); await next(page);
+    await page.getByLabel("Cidade", { exact: true }).fill("Campinas"); await page.getByLabel("UF").selectOption("SP"); await next(page);
     await page.getByRole("radio", { name: "Fisioterapeuta em atuação" }).click(); await next(page);
     await page.getByRole("radio", { name: "Ainda não possuo" }).click(); await next(page);
     // captura progressiva em pergunta de múltipla escolha: marcou a área e NÃO clicou em Continuar
@@ -63,7 +63,7 @@ test.describe.serial("@novos Resumo do parceiro: formulário e cards", () => {
 
   test("quem para no meio é captado com o que respondeu: marcou a experiência, digitou o CREFITO e fechou a página sem continuar", async ({ page }) => {
     await page.goto("/seja-parceiro"); await contato(page, nomeB, emailB);
-    await page.getByLabel("Cidade").fill("Santos"); await page.getByLabel("UF").selectOption("SP"); await next(page);
+    await page.getByLabel("Cidade", { exact: true }).fill("Santos"); await page.getByLabel("UF").selectOption("SP"); await next(page);
     await page.getByRole("radio", { name: "Estudante" }).click(); await next(page);
     await page.getByRole("radio", { name: "Ativo" }).click(); await next(page);
     await expect(page.getByRole("heading", { name: "Qual é o número do seu CREFITO?" })).toBeVisible();

@@ -58,8 +58,8 @@ export const Inicio = ({ status }: { status: MyStatus }) => {
       <section aria-labelledby="conteudos" className="grid grid-cols-1 gap-3">
         <h2 id="conteudos" className="text-lg">Conteúdos da Academy sobre o tema</h2>
         {courses.data && courses.data.length > 0
-          ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{courses.data.map((c) => <Link key={c.id} to={`/academy/${c.slug}`} className="hp-card p-4 hover:border-accent"><BookOpen size={18} aria-hidden className="text-accent mb-2" /><p className="font-semibold text-sm">{c.title}</p>{c.description && <p className="text-[13px] text-muted-foreground mt-1 line-clamp-2">{c.description}</p>}</Link>)}</div>
-          : <EmptyState icon={BookOpen} title="Nenhum conteúdo publicado sobre este tema ainda">Conteúdos de atendimento comercial, avaliação, proposta e acompanhamento aparecem aqui quando a Academy publicar. <Link to="/academy" className="underline">Ver todos os cursos</Link>. O acesso ao módulo não depende da conclusão de nenhum curso.</EmptyState>}
+          ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{courses.data.map((c) => <Link key={c.id} to={`/aluno/formacao/${c.slug}`} className="hp-card p-4 hover:border-accent"><BookOpen size={18} aria-hidden className="text-accent mb-2" /><p className="font-semibold text-sm">{c.title}</p>{c.description && <p className="text-[13px] text-muted-foreground mt-1 line-clamp-2">{c.description}</p>}</Link>)}</div>
+          : <EmptyState icon={BookOpen} title="Nenhum conteúdo publicado sobre este tema ainda">Conteúdos de atendimento comercial, avaliação, proposta e acompanhamento aparecem aqui quando a Academy publicar. <Link to="/aluno" className="underline">Ver todos os cursos</Link>. O acesso ao módulo não depende da conclusão de nenhum curso.</EmptyState>}
       </section>
     </div>
   );

@@ -30,10 +30,10 @@ test.describe.serial("@novos Zonas de São Paulo", () => {
     await page.getByRole("checkbox").click(); await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByText("Em qual cidade e estado")).toBeVisible();
     // fora da capital: nada de bairro/zona
-    await page.getByLabel("Cidade").fill("Campinas"); await page.getByLabel("UF").selectOption("SP");
+    await page.getByLabel("Cidade", { exact: true }).fill("Campinas"); await page.getByLabel("UF").selectOption("SP");
     await expect(page.getByTestId("quiz-sp-zona")).toHaveCount(0);
     // São Paulo (qualquer grafia): aparecem e são obrigatórios
-    await page.getByLabel("Cidade").fill("sao paulo");
+    await page.getByLabel("Cidade", { exact: true }).fill("sao paulo");
     await expect(page.getByTestId("quiz-sp-zona")).toBeVisible();
     await expect(page.getByLabel("Zona de São Paulo").locator("option")).toHaveText(["Escolha…", "Zona Sul", "Zona Norte", "Zona Leste", "Zona Oeste", "Centro"]);
     await page.getByRole("button", { name: "Continuar" }).click(); await expect(page.getByRole("alert")).toContainText("bairro");

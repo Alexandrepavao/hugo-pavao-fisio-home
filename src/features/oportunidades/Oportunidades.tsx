@@ -21,7 +21,7 @@ const Oportunidades = () => {
   return (
     <PortalShell title="HP Oportunidades" subtitle="Compre créditos e acesse contatos de pessoas que procuram fisioterapia. Parceiros e alunos da Academy habilitados.">
       <State loading={st.isLoading} error={st.error} />
-      {s && noModule && <div className="hp-card p-6 text-center grid grid-cols-1 gap-2" data-testid="mkt-off"><Handshake size={24} aria-hidden className="mx-auto text-accent" /><p className="font-semibold">O HP Oportunidades ainda não foi liberado para a sua organização.</p><p className="text-sm text-muted-foreground">Quando a HP ativar o módulo, você verá aqui como se habilitar. <Link to="/academy" className="underline">Voltar à Academy</Link></p></div>}
+      {s && noModule && <div className="hp-card p-6 text-center grid grid-cols-1 gap-2" data-testid="mkt-off"><Handshake size={24} aria-hidden className="mx-auto text-accent" /><p className="font-semibold">O HP Oportunidades ainda não foi liberado para a sua organização.</p><p className="text-sm text-muted-foreground">Quando a HP ativar o módulo, você verá aqui como se habilitar. <Link to="/aluno" className="underline">Voltar à Academy</Link></p></div>}
       {s && !noModule && <>
         <Tabs tabs={TABS.filter(([k]) => unlocked || k === "inicio")} value={aba} onChange={set} />
         {!unlocked && <p className="sr-only">Explorar, Carteira e Extrato ficam disponíveis depois da habilitação.</p>}

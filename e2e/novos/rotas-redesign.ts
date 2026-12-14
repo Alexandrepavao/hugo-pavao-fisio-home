@@ -18,7 +18,7 @@ export const ROUTES: { path: string; app: string; slug: string }[] = [
   { path: "/admin/marketing/anuncios", app: "Marketing", slug: "mkt-anuncios" }, { path: "/admin/marketing/funil", app: "Marketing", slug: "mkt-funil" }, { path: "/admin/marketing/leads", app: "Marketing", slug: "mkt-leads" },
   { path: "/admin/marketing/paineis", app: "Marketing", slug: "mkt-paineis" }, { path: "/admin/marketing/integracoes", app: "Marketing", slug: "mkt-integracoes" }, { path: "/admin/marketing/configuracoes", app: "Marketing", slug: "mkt-config" },
   { path: "/admin/agenda", app: "Operação", slug: "op-agenda" }, { path: "/admin/acompanhamento", app: "Operação", slug: "op-acompanhamento" },
-  { path: "/admin/academy", app: "Academy", slug: "academy" }, { path: "/admin/parceiros", app: "Parceiros", slug: "parceiros" },
+  { path: "/admin/academy", app: "Academy", slug: "academy" }, { path: "/admin/academy/revisao", app: "Academy", slug: "academy-revisao" }, { path: "/admin/parceiros", app: "Parceiros", slug: "parceiros" },
   { path: "/admin/meu-dia", app: "Produtividade", slug: "prod-meu-dia" }, { path: "/admin/meu-resumo", app: "Produtividade", slug: "prod-meu-resumo" },
   { path: "/admin/conta", app: "Início (Hub)", slug: "conta" },
 ];

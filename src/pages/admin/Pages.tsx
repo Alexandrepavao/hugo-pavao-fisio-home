@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { validateSlug } from "@/lib/reserved-slugs";
 import { TEMPLATES } from "@/features/pages/blocks";
 import { PageHead } from "@/lib/ui";
+import { PartnershipList } from "@/features/parcerias/PartnershipList";
 
 interface PageRow { id: string; slug: string; title: string; status: string; publish_at: string | null; unpublish_at: string | null; updated_at: string }
 interface Metric { page_id: string; visits: number; leads: number }
@@ -36,7 +37,7 @@ const Pages = () => {
   return (
     <div>
       <PageHead eyebrow="HP Pages" title="Páginas" hint="Visitas e leads dos últimos 30 dias (por data da visita e do envio)."
-        actions={<button onClick={() => setShowNew(!showNew)} className="hp-btn hp-btn-primary">{showNew ? "Fechar" : "Nova página"}</button>} />
+        actions={<div className="flex flex-wrap gap-2"><Link to="/admin/paginas/parcerias/nova" className="hp-btn">Nova parceria</Link><button onClick={() => setShowNew(!showNew)} className="hp-btn hp-btn-primary">{showNew ? "Fechar" : "Nova página"}</button></div>} />
       {showNew && <NewPage />}
       {state === "loading" && <p role="status" className="text-muted-foreground">Carregando…</p>}
       {state === "error" && <p role="alert" className="text-destructive">Sem permissão ou falha ao carregar.</p>}
@@ -61,6 +62,7 @@ const Pages = () => {
           </table>
         </div>
       )}
+      <PartnershipList />
     </div>
   );
 };

@@ -31,12 +31,12 @@ test.describe.serial("@novos Zonas e bairros: Rio de Janeiro", () => {
     await page.getByRole("checkbox").click(); await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByText("Em qual cidade e estado")).toBeVisible();
     // Niterói não é capital: nada de bairro/zona
-    await page.getByLabel("Cidade").fill("Niterói"); await page.getByLabel("UF").selectOption("RJ"); await expect(page.getByTestId("quiz-sp-zona")).toHaveCount(0);
+    await page.getByLabel("Cidade", { exact: true }).fill("Niterói"); await page.getByLabel("UF").selectOption("RJ"); await expect(page.getByTestId("quiz-sp-zona")).toHaveCount(0);
     // São Paulo: bairro digitado e zona escolhida (como sempre foi)
-    await page.getByLabel("Cidade").fill("São Paulo"); await page.getByLabel("UF").selectOption("SP"); await expect(page.getByTestId("quiz-sp-zona")).toBeVisible();
+    await page.getByLabel("Cidade", { exact: true }).fill("São Paulo"); await page.getByLabel("UF").selectOption("SP"); await expect(page.getByTestId("quiz-sp-zona")).toBeVisible();
     await expect(page.locator("#q-neigh")).toHaveJSProperty("tagName", "INPUT"); await expect(page.getByLabel("Zona de São Paulo")).toBeEnabled();
     // Rio de Janeiro: lista de bairros
-    await page.getByLabel("Cidade").fill("rio de janeiro"); await page.getByLabel("UF").selectOption("RJ");
+    await page.getByLabel("Cidade", { exact: true }).fill("rio de janeiro"); await page.getByLabel("UF").selectOption("RJ");
     const zona = page.getByTestId("quiz-sp-zona"); await expect(zona).toBeVisible(); const bairro = page.locator("#q-neigh");
     await expect(bairro).toHaveJSProperty("tagName", "SELECT"); await expect(bairro.locator("option")).not.toHaveCount(2, { timeout: 20_000 });   // lista carregada
     expect(await bairro.locator("option").count()).toBeGreaterThan(160);

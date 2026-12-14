@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import logo from "@/assets/hp-logo.png";
 import { useAuth } from "@/auth/AuthProvider";
 import { useAppTheme } from "@/components/hp/theme";
+import { useMeuAcesso } from "@/academy/data";
 import { ROLE_LABEL } from "@/components/hp/nav";
 
 /** Layout da área do aluno/paciente/parceiro: mesma identidade da gestão, navegação superior simples. */
@@ -12,6 +13,8 @@ const PortalShell = ({ title, subtitle, actions, children }: { title: string; su
   const { user, roles, hasRole, signOut } = useAuth();
   const link = ({ isActive }: { isActive: boolean }) => `px-3 h-[3.5rem] inline-flex items-center text-sm font-medium border-b-2 ${isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`;
   const isStaff = hasRole("manager", "ops_admin", "unit_manager", "sales", "finance", "physio", "teacher");
+  const acesso = useMeuAcesso();   // quem é só paciente não vê o item Academy (o conteúdo é bloqueado no servidor de qualquer forma)
+  const academy = isStaff || hasRole("partner") || (!!acesso.data && acesso.data.state !== "none");
   return (
     <div className="min-h-screen" style={{ background: "hsl(var(--background))" }}>
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-card focus:px-3 focus:py-2 focus:rounded">Ir para o conteúdo</a>
@@ -20,7 +23,7 @@ const PortalShell = ({ title, subtitle, actions, children }: { title: string; su
           <Link to="/" aria-label="Site HP Fisioterapia" className="inline-flex"><img src={logo} alt="HP Fisioterapia" style={{ height: "1.75rem", width: "auto" }} /></Link>
           <nav aria-label="Áreas" className="flex items-center overflow-x-auto">
             {hasRole("physio") && <NavLink to="/fisio" end className={link}>Portal do fisioterapeuta</NavLink>}
-            <NavLink to="/academy" end className={link}>Academy</NavLink>
+            {academy && <NavLink to="/aluno" className={link}>Academy</NavLink>}
             {hasRole("partner", "member", "physio") && <NavLink to="/academy/oportunidades" className={link}>Oportunidades</NavLink>}
             {hasRole("member") && <NavLink to="/paciente" className={link}>Meu acompanhamento</NavLink>}
             {hasRole("partner") && <NavLink to="/parceiro" className={link}>Parceiro</NavLink>}

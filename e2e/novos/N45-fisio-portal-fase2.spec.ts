@@ -27,7 +27,7 @@ test.describe.serial("@novo Portal do fisioterapeuta v2 — fase 2", () => {
     await dlg.getByLabel("Dia").fill(day); const slot = dlg.getByLabel(/Horário livre/); await expect.poll(async () => (await slot.locator("option").count()), { timeout: 30_000 }).toBeGreaterThan(1);
     await slot.selectOption({ index: 1 }); await expect(dlg.getByTestId("na-salvar")).toBeEnabled();
     await dlg.getByTestId("na-salvar").click(); await expect(page.getByText("Agendamento criado.")).toBeVisible({ timeout: 30_000 }); await expect(page.getByRole("dialog")).toHaveCount(0);
-    const card = page.getByTestId("appt-card").filter({ hasText: who }); await expect(card.first()).toBeVisible({ timeout: 30_000 });
+    const card = page.getByTestId("appt-card").filter({ hasText: who }).filter({ hasText: "Agendado" }); await expect(card.first()).toBeVisible({ timeout: 30_000 });
     // limpeza: cancela o atendimento de teste pela própria gaveta de detalhes (mesma regra de cancelamento)
     await card.first().getByRole("button", { name: "Detalhes e ações" }).click(); await page.getByRole("dialog").getByRole("button", { name: /Clínica cancelou/ }).click();
     await page.getByRole("dialog").last().getByRole("textbox").fill("N45 limpeza do teste"); await page.getByRole("dialog").last().getByRole("button", { name: "Cancelar agendamento" }).click(); await expect(page.getByText("Situação atualizada.")).toBeVisible({ timeout: 30_000 });
@@ -97,10 +97,10 @@ test.describe.serial("@novo Portal do fisioterapeuta v2 — fase 2", () => {
     await loginAs(context, QA.fisio); const errors = collectErrors(page);
     await page.goto("/fisio"); const side = page.getByRole("complementary", { name: "Menu Portal do fisioterapeuta" });
     await expect(side.getByRole("link", { name: "Oportunidades" })).toBeVisible({ timeout: 40_000 }); await expect(side.getByRole("link", { name: "Configurações" })).toBeVisible();
-    await side.getByRole("link", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/academy$/, { timeout: 30_000 });
-    await page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Portal do fisioterapeuta" }).click(); await expect(page).toHaveURL(/\/fisio$/, { timeout: 30_000 });
+    await side.getByRole("link", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/(aluno|academy)(\?sem=1)?$/, { timeout: 30_000 });
+    await page.getByRole("link", { name: /Voltar ao Portal/ }).first().click(); await expect(page).toHaveURL(/\/fisio$/, { timeout: 30_000 });
     await page.setViewportSize({ width: 390, height: 844 }); await page.reload(); await expect(page.getByTestId("physio-home")).toBeVisible({ timeout: 40_000 });
-    await page.getByTestId("portal-conta").click(); await page.getByRole("menuitem", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/academy$/, { timeout: 30_000 }); await noHScroll(page, "Academy/celular");
+    await page.getByTestId("portal-conta").click(); await page.getByRole("menuitem", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/(aluno|academy)(\?sem=1)?$/, { timeout: 30_000 }); await noHScroll(page, "Academy/celular");
     expect(errors.filter((x) => !/maplibre|tiles|net::/i.test(x)), errors.join("\n")).toEqual([]);
   });
 });

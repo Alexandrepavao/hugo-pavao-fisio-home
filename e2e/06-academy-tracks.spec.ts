@@ -34,7 +34,7 @@ test.describe("Academy — trilhas", () => {
     const s = await signIn(STUDENT); const gs = api(s);
     expect((await gs.get(`learning_tracks?select=id&id=eq.${trackId}`)).body).toHaveLength(0);
     await useSession(page.context(), s);
-    await page.goto("/academy");
+    await page.goto("/aluno");
     await expect(page.getByText(`Trilha E2E ${runId}`)).toHaveCount(0);
   });
 
@@ -53,8 +53,8 @@ test.describe("Academy — trilhas", () => {
 
   test("trilha publicada: o aluno vê o curso liberado dentro dela, mas NÃO o curso pago sem entitlement", async ({ page }) => {
     const s = await signIn(STUDENT); await useSession(page.context(), s);
-    await page.goto("/academy");
-    const trackCard = page.locator(".hp-card", { hasText: `Trilha E2E ${runId}` });
+    await page.goto("/aluno");
+    const trackCard = page.getByTestId("trilha").filter({ hasText: `Trilha E2E ${runId}` });
     await expect(trackCard).toBeVisible();
     await expect(trackCard.getByText(`Curso Trilha Livre ${runId}`)).toBeVisible();
     await expect(trackCard.getByText(`Curso Trilha Pago ${runId}`)).toHaveCount(0);   // publicar a trilha não libera o curso pago
@@ -62,7 +62,7 @@ test.describe("Academy — trilhas", () => {
     const gs = api(s);
     expect((await gs.get(`courses?select=id&id=eq.${coursePaidId}`)).body).toHaveLength(0);
     expect((await gs.get(`lessons?select=id&course_id=eq.${coursePaidId}`)).body).toHaveLength(0);
-    await page.goto(`/academy/${slugPaid}`);
+    await page.goto(`/aluno/formacao/${slugPaid}`);
     await expect(page.getByRole("heading", { name: "Acesso não disponível" })).toBeVisible();
   });
 
@@ -71,11 +71,12 @@ test.describe("Academy — trilhas", () => {
     const g = await api(m).rpc("entitlement_grant_manual", { p_person: personId, p_course: coursePaidId, p_valid_until: null, p_reason: "e2e trilha - libera curso pago" });
     expect(g.status).toBe(200);
     const s = await signIn(STUDENT); await useSession(page.context(), s);
-    await page.goto("/academy");
-    const trackCard = page.locator(".hp-card", { hasText: `Trilha E2E ${runId}` });
+    await page.goto("/aluno");
+    const trackCard = page.getByTestId("trilha").filter({ hasText: `Trilha E2E ${runId}` });
     await expect(trackCard.getByText(`Curso Trilha Pago ${runId}`)).toBeVisible();
     // matrícula/progresso dentro do curso recém-liberado
-    await page.goto(`/academy/${slugPaid}`);
+    await page.goto(`/aluno/formacao/${slugPaid}`);
+    await page.getByRole("link", { name: /^(Começar|Continuar estudando|Rever)$/ }).click();
     await expect(page.getByRole("heading", { name: "Aula única" })).toBeVisible();
     await page.getByRole("button", { name: "Marcar como concluída" }).click();
     await expect(page.getByText("Aula concluída.")).toBeVisible();
@@ -88,11 +89,11 @@ test.describe("Academy — trilhas", () => {
     await card.getByRole("button", { name: "Voltar a rascunho" }).click();
     await expect(card.locator("span.hp-badge")).toHaveText("Rascunho");
     const s = await signIn(STUDENT); await useSession(page.context(), s);
-    await page.goto("/academy");
+    await page.goto("/aluno");
     await expect(page.getByText(`Trilha E2E ${runId}`)).toHaveCount(0);
     // o curso continua acessível — despublicar a trilha (vitrine) não revoga entitlement (acesso real)
-    await page.goto(`/academy/${slugPaid}`);
-    await expect(page.getByRole("heading", { name: "Aula única" })).toBeVisible();
+    await page.goto(`/aluno/formacao/${slugPaid}`);
+    await expect(page.getByRole("link", { name: /^(Começar|Continuar estudando|Rever)$/ })).toBeVisible();   // o curso segue aberto
   });
 
   test("separação Área do paciente / Academy: dados de um portal nunca aparecem inventados no outro", async ({ page }) => {

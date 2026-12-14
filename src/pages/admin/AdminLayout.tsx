@@ -29,7 +29,7 @@ const AdminLayout = () => {
   return (
     <AppFrame appId={appId} nav={nav} footer={appId === "hub" ? <HubFoot /> : undefined}
       profileExtra={<>
-        {appId === "hub" && <DropdownMenuItem asChild><Link to="/academy">Academy (portal do aluno)</Link></DropdownMenuItem>}
+        {appId === "hub" && <DropdownMenuItem asChild><Link to="/aluno">Academy (portal do aluno)</Link></DropdownMenuItem>}
         {appId === "hub" && hasRole("physio") && <DropdownMenuItem asChild><Link to="/fisio" data-testid="menu-go-fisio">Portal do fisioterapeuta</Link></DropdownMenuItem>}
         {appId === "hub" && hasRole("member") && <DropdownMenuItem asChild><Link to="/paciente">Área do paciente</Link></DropdownMenuItem>}
       </>}>
