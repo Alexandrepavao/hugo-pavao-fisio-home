@@ -2,13 +2,14 @@
 // Dados de demonstração FICTÍCIOS e marcados (is_demo). Sempre `--workers=1`. Requer HP_QA_PASSWORD.
 import { expect, test } from "@playwright/test";
 import { collectErrors, loginAs, shot } from "./helpers-novos";
-import { Q, approveBuyer, balance, enableModule, publishDemo, recharge, rpcOk, rpcRaw, signIn } from "./helpers-oport";
+import { Q, approveBuyer, balance, enableModule, ensureStudent, publishDemo, recharge, rpcOk, rpcRaw, signIn } from "./helpers-oport";
 import { api, type Session } from "../helpers";
 
 let mgr: Session, par: Session, alu: Session, pac: Session, com: Session;
 test.beforeAll(async () => {
   [mgr, par, alu, pac, com] = await Promise.all([signIn(Q.manager), signIn(Q.parceiro), signIn(Q.aluno), signIn(Q.paciente), signIn(Q.comercial)]);
   await enableModule(mgr);
+  await ensureStudent(mgr, alu);
 });
 
 test.describe("@novo HP Oportunidades", () => {
