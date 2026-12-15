@@ -40,6 +40,7 @@ const DeckPage = lazy(() => import("./pages/deck/DeckPanels").then((m) => ({ def
 const DemoPresenter = lazy(() => import("./portal/journey/demo/DemoPresenter"));
 const Pages = lazy(() => import("./pages/admin/Pages"));
 const PageEditor = lazy(() => import("./pages/admin/PageEditor"));
+const PartnershipForm = lazy(() => import("./pages/admin/PartnershipForm"));
 const CrmDashboard = lazy(() => import("./pages/admin/crm/CrmDashboard"));
 const CrmLeads = lazy(() => import("./pages/admin/crm/Leads"));
 const CrmContacts = lazy(() => import("./pages/admin/crm/Contacts"));
@@ -234,6 +235,8 @@ const App = () => (
                 <Route path="pessoas" element={g(R.people, <People />)} />
                 <Route path="paginas" element={g(R.pages, <Pages />)} />
                 <Route path="paginas/:id" element={g(R.pages, <PageEditor />)} />
+                <Route path="paginas/parcerias/nova" element={g(R.pages, <PartnershipForm />)} />
+                <Route path="paginas/parcerias/:id" element={g(R.pages, <PartnershipForm />)} />
                 <Route path="eventos" element={g(R.pages, <EventsAdmin />)} />
                 <Route path="eventos/:id" element={g(R.pages, <EventEditor />)} />
                 <Route path="crm" element={g(R.people, <Outlet />)}>
