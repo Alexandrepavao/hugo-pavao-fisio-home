@@ -4,6 +4,7 @@ import { tooltipStyle } from "@/lib/IndicatorCharts";
 import { MKT_COLORS, PLATFORM_LABEL } from "./mktApi";
 import { InfoTip, Panel, StateLine } from "./MktDashParts";
 import { fmtValue } from "./mktMetrics";
+import { fitFont } from "@/lib/fit";
 import {
   CURVE_COLORS, DOW, DOW_FULL, MIN_VOLUME, READING, STAGES, bandGrid, bandLabel, bestSlot, biggestLoss, curveRows, dropSteps, fmtDays, fmtMinutes, fmtRate, hasCurve, lastCum, median, monthLabel, paybackOf, qualityCalc, rate, regionCalc,
   type AnalyticsResp, type QualityCalc, type StageKey,
@@ -22,7 +23,7 @@ const Toggle = ({ on, onClick, label }: { on: boolean; onClick: () => void; labe
 const ReadingTag = ({ r }: { r: QualityCalc["reading"] }) => (r === "none" ? null : (
   <span title={READING[r].hint} className="text-[11px] rounded-full border px-2 py-px whitespace-nowrap" style={r === "costly_weak" ? { borderColor: "hsl(var(--warning) / .6)", background: "hsl(var(--warning-soft))" } : r === "good" ? { borderColor: "hsl(var(--primary) / .5)" } : undefined}>{READING[r].label}</span>));
 const M = ({ label, value, title }: { label: string; value: string; title?: string }) => (
-  <div className="min-w-0"><p className="text-[10.5px] uppercase tracking-wide text-muted-foreground truncate">{label}</p><p className={`tabular text-[13px] font-semibold truncate ${value === "Sem base" ? "text-muted-foreground font-normal" : ""}`} title={title ?? value}>{value}</p></div>
+  <div className="hp-fit"><p className="text-[10.5px] uppercase tracking-wide text-muted-foreground truncate">{label}</p><p className={`tabular font-semibold whitespace-nowrap leading-5 ${value === "Sem base" ? "text-muted-foreground font-normal" : ""}`} style={fitFont(value, 0.8125)} title={title ?? value}>{value}</p></div>
 );
 export const QualityBlock = ({ data }: { data: AnalyticsResp }) => {
   const [all, setAll] = useState(false); const LIMIT = 8;
