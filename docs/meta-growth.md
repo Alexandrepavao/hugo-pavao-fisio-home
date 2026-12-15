@@ -78,7 +78,7 @@ Retentativas: espera crescente (até 6 h), no máximo 8 tentativas; depois o lea
 
 ## Publicar no Dev
 
-**Feito em 13/12/2026**: migration aplicada, `marketing-ads` (v9) e `meta-growth` (v1) publicadas, URL da retentativa no Vault e preview publicado. Faltam os Secrets (passo 4). Para republicar, na ordem branch → PR → preview de [`fluxo-de-publicacao.md`](fluxo-de-publicacao.md):
+**Feito em 13/12/2026** (migrations, funções, Vault, secrets e preview). Para republicar, na ordem branch → PR → preview de [`fluxo-de-publicacao.md`](fluxo-de-publicacao.md):
 
 > **Atenção, leads reais:** o Dev é banco de testes. Com o token real, “Sincronizar agora” importa os leads recentes da Página para o Dev, e o webhook apontado para o Dev faz o mesmo com os novos. No Dev, use “Testar conexão” e leads de teste; o webhook dos leads reais deve apontar para a produção.
 
@@ -97,13 +97,27 @@ node supabase/tools/marketing-publicar-funcao.mjs meta-growth
 4. Cadastrar os Secrets da tabela acima.
 5. Publicar o preview (`npm run preview:publicar`). Precisa do `.env.local` do Dev na pasta de onde se publica (num worktree ele não existe).
 
-## Publicar na produção
+## Produção
 
-Só depois do teste no Dev e **com autorização explícita**: as migrations 227 e 231 recriam uma restrição e um índice. A trava de `migrar-producao.mjs` procura `DROP TABLE/COLUMN/SCHEMA/FUNCTION`, `TRUNCATE` e `DELETE`; **`DROP CONSTRAINT` e `DROP INDEX` passam sem aviso**, então a confirmação precisa ser pedida por quem promove.
+**No ar desde 14/12/2026** (PR #66, commit `ccb94bf`). Migrations 227 e 231 aplicadas após backup; funções `marketing-ads` e `meta-growth`, segredos internos, Vault e secrets `META_*` cadastrados; webhook e `leadgen` apontando para a produção; app publicado.
 
-Situação conferida em 14/12/2026: só as duas migrations desta integração estavam pendentes; a produção não tinha as funções `marketing-ads` e `meta-growth`, nem secrets `META_*`/`MKT_*`, nem entradas no Vault.
+| Conferido na produção em 14/12 | Resultado |
+|---|---|
+| Testar conexão | 9 de 9 itens |
+| Primeira sincronização | 3 campanhas, gasto igual nos três níveis (R$ 1.112,42 de 06/11 a 14/12), 0 leads |
+| Sincronização horária de métricas | primeira rodada às 22:07, resposta 200 |
+| Lead chegando sozinho pelo webhook | **não testado na produção** (testado no Dev) |
 
-1. `node supabase/tools/promover.mjs --pr=66` (backup, migrations, merge e deploy do site).
+* **Leads** chegam pelo webhook. Não há busca automática agendada: o que o webhook perder só entra por “Sincronizar agora”. No primeiro anúncio com formulário, conferir se o primeiro lead apareceu no CRM.
+* O formulário `Teste Hub` é só de teste; não usar em anúncio.
+* O Dev não recebe mais o webhook. Ele ainda tem um token real: “Sincronizar agora” no Dev importaria leads reais para o banco de testes.
+* Pendência opcional: o token tem `ads_management` (o Hub só lê). Gerar outro sem essa permissão reduz o risco.
+
+### Como publicar de novo
+
+Migration que remove ou recria algo exige autorização explícita. A trava de `migrar-producao.mjs` procura `DROP TABLE/COLUMN/SCHEMA/FUNCTION`, `TRUNCATE` e `DELETE`; **`DROP CONSTRAINT` e `DROP INDEX` passam sem aviso**, então a confirmação precisa ser pedida por quem promove.
+
+1. `node supabase/tools/promover.mjs --pr=<n>` (backup, migrations, merge e deploy do site).
 2. Publicar as funções (a promoção **não** publica Edge Functions):
 
 ```powershell
@@ -122,7 +136,7 @@ node supabase/tools/marketing-configurar-dev.mjs --producao
 
 4. Cadastrar os secrets `META_*` da tabela acima no projeto de produção (quem tem acesso à Meta).
 5. No painel da Meta, trocar a URL do webhook para a de produção (`https://wfqkjrpqkaarpavjheoj.supabase.co/functions/v1/meta-growth/webhook`), verificar e manter `leadgen` assinado. A inscrição da Página já vale (é do app).
-6. App **publicado** (feito em 14/12/2026). Enquanto o webhook apontar para o Dev, leads reais caem no banco de testes.
+6. O app precisa estar **publicado** (já está).
 7. “Testar conexão”, um lead real e a conferência no CRM.
 
 ## No painel da Meta (manual; nada disto é automatizado)
