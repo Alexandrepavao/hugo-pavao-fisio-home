@@ -1,4 +1,4 @@
--- NOVO — N62: Meta Growth (migration 227). Transação sempre desfeita. Somente Dev/teste. Leads e métricas SIMULADOS (funções chamadas como a Edge Function faria).
+-- NOVO — N63: Meta Growth (migration 227). Transação sempre desfeita. Somente Dev/teste. Leads e métricas SIMULADOS (funções chamadas como a Edge Function faria).
 --  · fila idempotente; lead vai para o CRM existente com origem "Meta Ads", histórico, tarefa, tag e atribuição à campanha; repetir não duplica
 --  · contato igual + nome parecido reaproveita o cadastro; nome diferente vira cadastro novo + revisão; sem consentimento promocional
 --  · retentativas com espera, esgotamento e reenvio pelo administrador
@@ -14,17 +14,17 @@ declare
   v_today date := current_date; lead jsonb; camps jsonb; rows jsonb; v_created timestamptz := now() - interval '2 hours';
 begin
   select id into v_org from public.organizations where slug = 'hp-group';
-  if not exists (select 1 from public.units where org_id = v_org) then insert into public.units (org_id, name, slug) values (v_org, 'Unidade N62', 'n62'); end if;
-  insert into public.organizations (name, slug) values ('Outra organização N62', 'n62-outra') returning id into v_org2;
+  if not exists (select 1 from public.units where org_id = v_org) then insert into public.units (org_id, name, slug) values (v_org, 'Unidade N63', 'n62'); end if;
+  insert into public.organizations (name, slug) values ('Outra organização N63', 'n62-outra') returning id into v_org2;
   insert into auth.users (id, email) values (u_mgr, 'm@n62.local'), (u_sales, 's@n62.local'), (u_mgr2, 'm2@n62.local');
-  insert into public.user_accounts (user_id, org_id, person_id, display_name) values (u_mgr, v_org, null, 'Gestor N62'), (u_sales, v_org, null, 'Comercial N62'), (u_mgr2, v_org2, null, 'Gestor 2 N62');
+  insert into public.user_accounts (user_id, org_id, person_id, display_name) values (u_mgr, v_org, null, 'Gestor N63'), (u_sales, v_org, null, 'Comercial N63'), (u_mgr2, v_org2, null, 'Gestor 2 N63');
   insert into public.role_assignments (org_id, user_id, role, unit_id) values (v_org, u_mgr, 'manager', null), (v_org, u_sales, 'sales', null), (v_org2, u_mgr2, 'manager', null);
 
   -- ---------------- conexão com token do servidor e métricas
-  v_acc := public.meta_growth_connect(v_org, u_mgr, jsonb_build_object('external_id', 'act_900000000001', 'name', 'Conta N62', 'currency', 'BRL', 'timezone', 'America/Sao_Paulo', 'status', 'ACTIVE'), 'v26.0');
+  v_acc := public.meta_growth_connect(v_org, u_mgr, jsonb_build_object('external_id', 'act_900000000001', 'name', 'Conta N63', 'currency', 'BRL', 'timezone', 'America/Sao_Paulo', 'status', 'ACTIVE'), 'v26.0');
   rep := rep || pg_temp.chk((select status = 'active' and enabled and auth_mode = 'server' from public.mkt_connections where org_id = v_org and platform = 'meta'), 'conexão ativa em modo token do servidor');
   rep := rep || pg_temp.chk((select selected from public.mkt_ad_accounts where id = v_acc) and not exists (select 1 from public.mkt_credentials where org_id = v_org), 'conta configurada acompanhada; nenhuma credencial gravada');
-  rep := rep || pg_temp.chk(public.meta_growth_connect(v_org, u_mgr, jsonb_build_object('external_id', 'act_900000000001', 'name', 'Conta N62', 'currency', 'BRL'), 'v26.0') = v_acc and (select count(*) from public.mkt_ad_accounts where org_id = v_org and external_id = 'act_900000000001') = 1, 'repetir a conexão não duplica a conta');
+  rep := rep || pg_temp.chk(public.meta_growth_connect(v_org, u_mgr, jsonb_build_object('external_id', 'act_900000000001', 'name', 'Conta N63', 'currency', 'BRL'), 'v26.0') = v_acc and (select count(*) from public.mkt_ad_accounts where org_id = v_org and external_id = 'act_900000000001') = 1, 'repetir a conexão não duplica a conta');
 
   camps := '[{"external_id":"700001","name":"Campanha Joelho","objective":"OUTCOME_LEADS","status":"ACTIVE"}]';
   rows := jsonb_build_array(jsonb_build_object('campaign_external_id', '700001', 'day', v_today - 1, 'spend', 100, 'impressions', 1000, 'reach', 800, 'link_clicks', 20, 'clicks_all', 30, 'reported_results', 4),
@@ -66,7 +66,7 @@ begin
   select id into v_lead from public.meta_leads where leadgen_id = '1111100001';
 
   -- ---------------- lead → CRM
-  lead := jsonb_build_object('full_name', 'Joana Teste N62', 'email', 'Joana@N62.local', 'phone', '+55 (11) 98888-0001', 'city', 'Santo André', 'state', 'sp', 'form_id', '444440001', 'form_name', 'Avaliação de joelho',
+  lead := jsonb_build_object('full_name', 'Joana Teste N63', 'email', 'Joana@N63.local', 'phone', '+55 (11) 98888-0001', 'city', 'Santo André', 'state', 'sp', 'form_id', '444440001', 'form_name', 'Avaliação de joelho',
     'ad_id', '600001', 'platform', 'ig', 'is_organic', false, 'created_time', to_char(v_created at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"+0000"'),
     'answers', '[{"label":"melhor_horario","value":"manhã"}]'::jsonb, 'consents', '[{"checkbox_key":"aceito_novidades","is_checked":"0"}]'::jsonb);
   r := public.meta_lead_ingest(v_lead, lead);
@@ -87,7 +87,7 @@ begin
 
   -- mesmo contato, outro lead → mesma pessoa e mesma oportunidade aberta
   perform public.meta_lead_enqueue(v_org, '[{"leadgen_id":"1111100002","page_id":"555550001"}]', 'webhook');
-  r := public.meta_lead_ingest((select id from public.meta_leads where leadgen_id = '1111100002'), jsonb_build_object('full_name', 'Joana Teste N62', 'email', 'joana@n62.local'));
+  r := public.meta_lead_ingest((select id from public.meta_leads where leadgen_id = '1111100002'), jsonb_build_object('full_name', 'Joana Teste N63', 'email', 'joana@n62.local'));
   rep := rep || pg_temp.chk((r ->> 'person_id')::uuid = v_person and (r ->> 'outcome') = 'attached' and (select count(*) from public.opportunities where person_id = v_person) = 1 and (select count(*) from public.interactions where opportunity_id = v_opp) = 2, 'novo envio da mesma pessoa entra no histórico da oportunidade aberta');
   -- contato igual, nome diferente → cadastro separado + revisão
   perform public.meta_lead_enqueue(v_org, '[{"leadgen_id":"1111100003","page_id":"555550001"}]', 'webhook');
@@ -138,5 +138,5 @@ begin
   rep := rep || pg_temp.chk(pg_temp.err('select public.meta_growth_overview()') like '42501%' and pg_temp.err('select count(*) from public.meta_leads') like '42501%', 'visitante sem login não acessa');
   reset role;
 
-  raise exception 'RELATORIO_N62 %', rep;
+  raise exception 'RELATORIO_N63 %', rep;
 end $$;

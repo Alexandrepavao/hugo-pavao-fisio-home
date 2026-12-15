@@ -97,7 +97,33 @@ node supabase/tools/marketing-publicar-funcao.mjs meta-growth
 4. Cadastrar os Secrets da tabela acima.
 5. Publicar o preview (`npm run preview:publicar`). Precisa do `.env.local` do Dev na pasta de onde se publica (num worktree ele não existe).
 
-Produção segue o mesmo roteiro com o projeto de produção (os scripts `marketing-*` se recusam a rodar lá) e só depois do teste no Dev.
+## Publicar na produção
+
+Só depois do teste no Dev e **com autorização explícita**: as migrations 227 e 231 recriam uma restrição e um índice. A trava de `migrar-producao.mjs` procura `DROP TABLE/COLUMN/SCHEMA/FUNCTION`, `TRUNCATE` e `DELETE`; **`DROP CONSTRAINT` e `DROP INDEX` passam sem aviso**, então a confirmação precisa ser pedida por quem promove.
+
+Situação conferida em 14/12/2026: só as duas migrations desta integração estavam pendentes; a produção não tinha as funções `marketing-ads` e `meta-growth`, nem secrets `META_*`/`MKT_*`, nem entradas no Vault.
+
+1. `node supabase/tools/promover.mjs --pr=66` (backup, migrations, merge e deploy do site).
+2. Publicar as funções (a promoção **não** publica Edge Functions):
+
+```powershell
+node supabase/tools/marketing-publicar-funcao.mjs marketing-ads --producao
+```
+
+```powershell
+node supabase/tools/marketing-publicar-funcao.mjs meta-growth --producao
+```
+
+3. Segredos internos e Vault:
+
+```powershell
+node supabase/tools/marketing-configurar-dev.mjs --producao
+```
+
+4. Cadastrar os secrets `META_*` da tabela acima no projeto de produção (quem tem acesso à Meta).
+5. No painel da Meta, trocar a URL do webhook para a de produção (`https://wfqkjrpqkaarpavjheoj.supabase.co/functions/v1/meta-growth/webhook`), verificar e manter `leadgen` assinado. A inscrição da Página já vale (é do app).
+6. **Publicar o app** (política de privacidade: `https://hpfisioterapia.com.br/privacidade`). Sem isso nenhum lead chega sozinho.
+7. “Testar conexão”, um lead real e a conferência no CRM.
 
 ## No painel da Meta (manual; nada disto é automatizado)
 
@@ -111,6 +137,24 @@ Produção segue o mesmo roteiro com o projeto de produção (os scripts `market
 
 ## Roteiro de teste real
 
+Resultado no Dev em 14/12/2026:
+
+| Item | Resultado |
+|---|---|
+| Testar conexão | 9 de 9 itens em verde |
+| Campanhas e métricas | gasto igual nos três níveis (campanha, conjunto, anúncio) |
+| Lead de teste do formulário | entrou no CRM pela busca de “Sincronizar agora” |
+| Segundo lead com o mesmo contato | ligado ao mesmo cadastro e à mesma oportunidade (1 pessoa, 1 oportunidade, 1 tarefa, 2 registros no histórico) |
+| Webhook | verificação e teste enviado pelo painel da Meta aceitos (200) |
+| Lead chegando sozinho | **não testado**: o app não está publicado |
+
+Aprendizados do painel da Meta:
+
+* **App não publicado não recebe lead por webhook**, nem os da ferramenta de teste; só os testes disparados em Webhooks. Até publicar, os leads só entram por “Sincronizar agora” (não há busca automática agendada).
+* Inscrever a Página exige `leads_retrieval` no token usado. Se o Explorador da Graph API não listar a Página no menu, obtenha o token dela com `GET /{page-id}?fields=name,access_token` e use-o no `POST`.
+
+Passos:
+
 1. **Testar conexão**: todos os itens em verde, ou a tela diz o que falta.
 2. **Sincronizar agora**: campanhas aparecem em Marketing; compare um dia com o Gerenciador de Anúncios (mesmo fuso).
 3. Na ferramenta de teste de Lead Ads da Meta, envie um lead de teste para um formulário da Página: ele deve aparecer em *Leads da Meta no CRM* e no CRM, uma única vez.
@@ -119,7 +163,7 @@ Produção segue o mesmo roteiro com o projeto de produção (os scripts `market
 
 ## O que já está verificado e o que não está
 
-* **Verificado com dados fictícios**: assinatura (válida e inválida), verificação do webhook, fila sem duplicatas, mapeamento para o CRM, paginação, limites e erros, rotas administrativas, ausência de credenciais em respostas e logs, métricas sem duplicar (`supabase/tests/functions/meta-growth.novo.test.ts` e `supabase/tests/novos/N62_meta_growth.sql`).
+* **Verificado com dados fictícios**: assinatura (válida e inválida), verificação do webhook, fila sem duplicatas, mapeamento para o CRM, paginação, limites e erros, rotas administrativas, ausência de credenciais em respostas e logs, métricas sem duplicar (`supabase/tests/functions/meta-growth.novo.test.ts` e `supabase/tests/novos/N63_meta_growth.sql`).
 * **Depende das credenciais**: toda a comunicação real com a Meta.
 * **Depende da Meta**: permissões concedidas, publicação/análise do app e inscrição da Página.
 * **Não confirmado na documentação** (conferir no teste real): se `campaign_id`, `adset_id` e `platform` vêm na leitura do lead com este token (o código tenta e, se recusado, pede menos campos) e por quanto tempo a Meta guarda os leads — considere que leads antigos podem não ser recuperáveis (**confirmar; referência usual: 90 dias**).
