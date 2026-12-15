@@ -49,4 +49,10 @@ export async function publishDemo(mgr: Session, o: Partial<{ area: string; city:
   await rpcOk(mgr, "mkt_opp_set_status", { p_id: id, p_status: "published", p_note: null });
   return { id, tag };
 }
+/** Garante que a conta é aluna VIGENTE da Academy (acesso por produto, concedido pela gestão); se já existe, o banco recusa e seguimos. */
+export async function ensureStudent(mgr: Session, buyer: Session) {
+  const me = await rpcOk<{ person_id: string; enrollment_active: boolean }>(buyer, "mkt_my_status");
+  if (!me.enrollment_active) await rpcRaw(mgr, "academy_grant", { p_person: me.person_id, p_area: "clinica", p_valid_until: null, p_reason: "teste automatizado do HP Oportunidades" });
+  const after = await rpcOk<{ enrollment_active: boolean }>(buyer, "mkt_my_status"); if (!after.enrollment_active) throw new Error("aluno de teste sem matrícula vigente");
+}
 export { signIn };

@@ -84,3 +84,30 @@ Webhook (`credits-webhook`): assinatura HMAC-SHA256 com timestamp (tolerância 5
 - Apresentação dos indicadores (`src/features/oportunidades/kpi.test.ts`, Vitest, 8): período anterior de mesmo tamanho, granularidade, variação sem base, pontos percentuais, duração legível, minigráfico só com série real.
 - Webhook (`supabase/tests/functions/credits-webhook.test.ts`, Vitest, 9 verificações): assinatura válida, ausente, segredo errado, corpo adulterado, timestamp fora de 5 minutos, provedor não habilitado, tipo desconhecido.
 - E2E (`e2e/novos/N53-oportunidades.spec.ts`): fluxo completo pela interface, **concorrência real** (duas conexões disputando a última vaga; quatro cliques simultâneos com a mesma chave), isolamento, webhook não chamável pelo navegador, administração e mobile 375 px.
+
+## 7. InfinitePay (Fase 2) — estado e passo a passo
+
+> **Pagamento real TRAVADO.** `private.mkt_real_payments_open()` devolve `false`; nenhum pedido real nasce e `real_payments_enabled` não liga. A abertura está em `supabase/pendentes/20261204000181_abrir_pagamento_real.sql`, fora de `supabase/migrations` (o `promover` não a enxerga). **Nenhuma chamada real à InfinitePay foi feita.**
+
+### Contrato (documentação oficial, conferida em 02/12/2026)
+`POST https://api.checkout.infinitepay.io/links` com `handle` (**sem o `$`**), `items` (preço em centavos), `order_nsu`, `redirect_url`, `webhook_url`. O **nome do campo da URL na resposta não é documentado** (aceitamos `url`, `checkout_url`, `link`, `payment_url`, `invoice_url`, `checkout_link`, também em `data`, e gravamos os nomes vistos). Webhook **sem assinatura e sem tipo de evento**. `POST /payment_check` com `handle`, `order_nsu`, `transaction_nsu`, `slug`. **Sem sandbox, sem estorno nem cancelamento por API.** Valor mínimo R$ 1,00.
+
+### Como funciona
+- **Migration `20261204000180`** (só Dev; nasceu como `20261202000166` e foi renumerada por colidir com `payout_disputes`; é reaplicável). O Dev mantém no histórico o registro antigo e o novo.
+- **Edge Function única `credits-infinitepay`** (`/checkout`, `/return`, `/webhook/<segredo>`), `Verify JWT` desligado (os dois primeiros validam o usuário dentro). **Publicada no Dev** (versão 2), sem segredos.
+- Crédito só após `payment_check` com `success` e `paid`, `amount` igual ao pedido e `paid_amount` ≥ pedido; credita o **valor do pedido**, uma vez (por `transaction_nsu` e por pedido). Corpo do webhook e parâmetros do redirect nunca provam nada.
+- **Telas:** Carteira (aviso e botão *Pagar com InfinitePay* só quando o modo real estiver ligado; *Continuar pagamento* em pedido pendente; comprovante; volta do checkout com *confirmado/ainda não confirmado/indisponível* e endereço limpo); *Política e acessos* → **InfinitePay** (handle); *Carteiras e pagamentos* → **Registrar reembolso** (referência do reembolso feito no app) e valor pago quando difere do pedido.
+
+### Provas
+SQL N24 (41, trava aberta só dentro de transação desfeita) · Vitest do adaptador (28, HTTP simulado) · E2E N53, bloco *InfinitePay (HTTP simulado)* (6: sem botão real em teste; checkout só envia pacote e chave; retorno confirmado e pendente; recusa; handle) · fumaça no Dev: sem segredo → 503, sem login → 401, checkout com trava fechada → 403, pedido inexistente → 404, preflight → 200.
+**Não exercitado:** resposta real do `/links` (nome do campo), webhook real, `payment_check` real, formato dos parâmetros anexados ao `redirect_url` (que já leva `?aba=carteira`), tempo de resposta do webhook (a documentação pede menos de 1 s; verificamos antes de responder, de propósito).
+
+### Passo manual do dono (segredos — nunca no chat nem no Git)
+1. No painel do Supabase **Dev** → Edge Functions → Secrets, criar `CREDITS_INFINITEPAY_WEBHOOK_SECRET` (texto aleatório longo) e `PUBLIC_SITE_URL` (endereço do site daquele ambiente). Para gerar o texto e copiar sem exibir (PowerShell): `[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N') | Set-Clipboard`.
+2. Em *Política e acessos* → InfinitePay, salvar o handle.
+
+### Antes do teste real de R$ 1,00 (só por ordem expressa do dono)
+- Promover o PR (migration 180) e publicar a função em produção com os dois segredos.
+- Aplicar a pendente 181 e ligar `real_payments_enabled` **por SQL conferido** (não há botão de propósito).
+- **Falta um pacote de R$ 1,00:** o menor pacote é R$ 400 e a tela só cria novas versões de pacotes existentes. Opções: versão temporária de um pacote (1 crédito por R$ 1,00, depois voltar) ou um pacote de teste dedicado criado por SQL e desativado em seguida.
+- Fazer backup antes (produção sem backup automático) e, na 1ª chamada, registrar o nome do campo da URL (`checkout_link_keys`) e confirmar o handle sem `$`. Estorno do R$ 1,00 pelo app da InfinitePay e registro na tela.
