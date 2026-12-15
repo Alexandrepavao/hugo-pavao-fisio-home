@@ -122,7 +122,7 @@ node supabase/tools/marketing-configurar-dev.mjs --producao
 
 4. Cadastrar os secrets `META_*` da tabela acima no projeto de produção (quem tem acesso à Meta).
 5. No painel da Meta, trocar a URL do webhook para a de produção (`https://wfqkjrpqkaarpavjheoj.supabase.co/functions/v1/meta-growth/webhook`), verificar e manter `leadgen` assinado. A inscrição da Página já vale (é do app).
-6. **Publicar o app** (política de privacidade: `https://hpfisioterapia.com.br/privacidade`). Sem isso nenhum lead chega sozinho.
+6. App **publicado** (feito em 14/12/2026). Enquanto o webhook apontar para o Dev, leads reais caem no banco de testes.
 7. “Testar conexão”, um lead real e a conferência no CRM.
 
 ## No painel da Meta (manual; nada disto é automatizado)
@@ -146,11 +146,11 @@ Resultado no Dev em 14/12/2026:
 | Lead de teste do formulário | entrou no CRM pela busca de “Sincronizar agora” |
 | Segundo lead com o mesmo contato | ligado ao mesmo cadastro e à mesma oportunidade (1 pessoa, 1 oportunidade, 1 tarefa, 2 registros no histórico) |
 | Webhook | verificação e teste enviado pelo painel da Meta aceitos (200) |
-| Lead chegando sozinho | **não testado**: o app não está publicado |
+| Lead chegando sozinho | depois de publicar o app: entrou pelo webhook em cerca de 3 s, sem duplicar o cadastro |
 
 Aprendizados do painel da Meta:
 
-* **App não publicado não recebe lead por webhook**, nem os da ferramenta de teste; só os testes disparados em Webhooks. Até publicar, os leads só entram por “Sincronizar agora” (não há busca automática agendada).
+* **App não publicado não recebe lead por webhook**, nem os da ferramenta de teste; só os testes disparados em Webhooks. O HP Growth foi publicado em 14/12/2026. Não há busca automática agendada: o que o webhook perder só entra por “Sincronizar agora”.
 * Inscrever a Página exige `leads_retrieval` no token usado. Se o Explorador da Graph API não listar a Página no menu, obtenha o token dela com `GET /{page-id}?fields=name,access_token` e use-o no `POST`.
 
 Passos:

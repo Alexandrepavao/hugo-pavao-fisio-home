@@ -2,7 +2,7 @@
 
 ## Meta Growth (app “HP Growth”) — 13/12/2026, branch `feat/meta-growth-leads`
 
-Código, migration `20261213000227` e testes locais prontos ([`meta-growth.md`](meta-growth.md)). **PR #66 aberto. No Dev desde 13/12:** migrations 227 e 231, `marketing-ads` v9, `meta-growth` v1, Vault e Secrets da Meta. **Testado em 14/12 com a Meta real:** conexão 9/9; gasto igual em campanha, conjunto e anúncio; lead de teste no CRM pela busca manual; segundo lead do mesmo contato sem duplicar; webhook verificado e teste do painel aceito. **Não testado:** lead chegando sozinho (o app não está publicado). **Nada em produção** (falta autorização; roteiro em `meta-growth.md` › Publicar na produção).
+Código, migration `20261213000227` e testes locais prontos ([`meta-growth.md`](meta-growth.md)). **PR #66 aberto. No Dev desde 13/12:** migrations 227 e 231, `marketing-ads` v9, `meta-growth` v1, Vault e Secrets da Meta. **Testado em 14/12 com a Meta real:** conexão 9/9; gasto igual em campanha, conjunto e anúncio; lead de teste no CRM pela busca manual; segundo lead do mesmo contato sem duplicar; webhook verificado; app publicado e lead de teste recebido sozinho pelo webhook. Verificações de 14/12: SQL de release 1.780/0, E2E 14/14, vitest 275/275. **Produção:** autorizada em 14/12 para este PR; faltam lá os Secrets `META_*` e a troca do webhook (roteiro em `meta-growth.md` › Publicar na produção).
 
 ## ESCOPO AMPLIADO AUTORIZADO (2026-09-30) — lista de acompanhamento (preservar entre sessões)
 
