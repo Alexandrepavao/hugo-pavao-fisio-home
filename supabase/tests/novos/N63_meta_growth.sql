@@ -14,9 +14,9 @@ declare
   v_today date := current_date; lead jsonb; camps jsonb; rows jsonb; v_created timestamptz := now() - interval '2 hours';
 begin
   select id into v_org from public.organizations where slug = 'hp-group';
-  if not exists (select 1 from public.units where org_id = v_org) then insert into public.units (org_id, name, slug) values (v_org, 'Unidade N63', 'n62'); end if;
-  insert into public.organizations (name, slug) values ('Outra organização N63', 'n62-outra') returning id into v_org2;
-  insert into auth.users (id, email) values (u_mgr, 'm@n62.local'), (u_sales, 's@n62.local'), (u_mgr2, 'm2@n62.local');
+  if not exists (select 1 from public.units where org_id = v_org) then insert into public.units (org_id, name, slug) values (v_org, 'Unidade N63', 'n63'); end if;
+  insert into public.organizations (name, slug) values ('Outra organização N63', 'n63-outra') returning id into v_org2;
+  insert into auth.users (id, email) values (u_mgr, 'm@n63.local'), (u_sales, 's@n63.local'), (u_mgr2, 'm2@n63.local');
   insert into public.user_accounts (user_id, org_id, person_id, display_name) values (u_mgr, v_org, null, 'Gestor N63'), (u_sales, v_org, null, 'Comercial N63'), (u_mgr2, v_org2, null, 'Gestor 2 N63');
   insert into public.role_assignments (org_id, user_id, role, unit_id) values (v_org, u_mgr, 'manager', null), (v_org, u_sales, 'sales', null), (v_org2, u_mgr2, 'manager', null);
 
@@ -73,7 +73,7 @@ begin
   v_person := (r ->> 'person_id')::uuid; v_opp := (r ->> 'opportunity_id')::uuid;
   select id into v_pipe from public.pipelines where org_id = v_org and kind = 'patients' and active order by created_at limit 1;
   rep := rep || pg_temp.chk((r ->> 'outcome') = 'created' and (select source = 'Meta Ads' and campaign = 'Campanha Joelho' and pipeline_id = v_pipe and status = 'open' and created_at < now() - interval '1 hour' from public.opportunities where id = v_opp), 'oportunidade no funil de pacientes, origem Meta Ads, campanha descoberta pelo anúncio, data da Meta');
-  rep := rep || pg_temp.chk(exists (select 1 from public.person_contacts where person_id = v_person and type = 'email' and normalized = 'joana@n62.local') and exists (select 1 from public.person_contacts where person_id = v_person and type = 'phone' and normalized = '5511988880001') and exists (select 1 from public.person_kinds where person_id = v_person and kind = 'lead'), 'contatos normalizados e tipo lead');
+  rep := rep || pg_temp.chk(exists (select 1 from public.person_contacts where person_id = v_person and type = 'email' and normalized = 'joana@n63.local') and exists (select 1 from public.person_contacts where person_id = v_person and type = 'phone' and normalized = '5511988880001') and exists (select 1 from public.person_kinds where person_id = v_person and kind = 'lead'), 'contatos normalizados e tipo lead');
   rep := rep || pg_temp.chk((select summary like '%1111100001%' and summary like '%555550001%' and summary like '%Avaliação de joelho%' and summary like '%Campanha Joelho%' and summary like '%Conjunto SP%' and summary like '%melhor_horario: manhã%' and summary like '%aceito_novidades: não marcada%' from public.interactions where opportunity_id = v_opp), 'histórico com identificadores, origem, respostas e consentimento informado');
   rep := rep || pg_temp.chk((select count(*) from public.crm_tasks where opportunity_id = v_opp and kind = 'first_contact') = 1, 'tarefa de primeiro contato (nenhuma mensagem é enviada)');
   rep := rep || pg_temp.chk(exists (select 1 from public.person_tags pt join public.tags g on g.id = pt.tag_id where pt.person_id = v_person and g.name = 'Meta: Campanha Joelho'), 'tag da campanha');
@@ -87,11 +87,11 @@ begin
 
   -- mesmo contato, outro lead → mesma pessoa e mesma oportunidade aberta
   perform public.meta_lead_enqueue(v_org, '[{"leadgen_id":"1111100002","page_id":"555550001"}]', 'webhook');
-  r := public.meta_lead_ingest((select id from public.meta_leads where leadgen_id = '1111100002'), jsonb_build_object('full_name', 'Joana Teste N63', 'email', 'joana@n62.local'));
+  r := public.meta_lead_ingest((select id from public.meta_leads where leadgen_id = '1111100002'), jsonb_build_object('full_name', 'Joana Teste N63', 'email', 'joana@n63.local'));
   rep := rep || pg_temp.chk((r ->> 'person_id')::uuid = v_person and (r ->> 'outcome') = 'attached' and (select count(*) from public.opportunities where person_id = v_person) = 1 and (select count(*) from public.interactions where opportunity_id = v_opp) = 2, 'novo envio da mesma pessoa entra no histórico da oportunidade aberta');
   -- contato igual, nome diferente → cadastro separado + revisão
   perform public.meta_lead_enqueue(v_org, '[{"leadgen_id":"1111100003","page_id":"555550001"}]', 'webhook');
-  r := public.meta_lead_ingest((select id from public.meta_leads where leadgen_id = '1111100003'), jsonb_build_object('full_name', 'Carlos Outro', 'email', 'joana@n62.local'));
+  r := public.meta_lead_ingest((select id from public.meta_leads where leadgen_id = '1111100003'), jsonb_build_object('full_name', 'Carlos Outro', 'email', 'joana@n63.local'));
   rep := rep || pg_temp.chk((r ->> 'person_id')::uuid <> v_person and exists (select 1 from public.crm_tasks where kind = 'dedupe_review' and person_id = (r ->> 'person_id')::uuid), 'nome diferente no mesmo contato vira cadastro novo com revisão');
   -- sem nome nem contato válido
   perform public.meta_lead_enqueue(v_org, '[{"leadgen_id":"1111100004","page_id":"555550001"}]', 'webhook');
