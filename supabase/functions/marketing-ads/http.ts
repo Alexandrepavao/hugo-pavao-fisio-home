@@ -1,4 +1,6 @@
 // HTTP seguro e SOMENTE LEITURA para as plataformas: lista de endereços permitidos, repetição limitada com espera e classificação de erros.
+import { redact } from "./redact.ts";
+
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status?: number, public retryable = false) { super(message); this.name = "ApiError"; }
 }
@@ -30,7 +32,8 @@ export async function requestJson(deps: HttpDeps, url: string, init: RequestInit
     if (res && res.ok) return { json: body, retries: attempt };
     const cls = res ? opts.classify(res.status, body) : { retry: true, code: "network", message: `falha de rede: ${(netErr as Error)?.message ?? "desconhecida"}` };
     const c = cls ?? { retry: !!res && res.status >= 500, code: res ? `http_${res.status}` : "network", message: `a plataforma respondeu ${res?.status}` };
-    if (!c.retry || attempt >= deps.maxRetries) throw new ApiError(c.code, c.message, res?.status, c.retry);
+    // a mensagem de falha de rede pode trazer a URL chamada (com segredo do app na troca de token): saneada antes de sair daqui
+    if (!c.retry || attempt >= deps.maxRetries) throw new ApiError(c.code, redact(c.message), res?.status, c.retry);
     attempt++; opts.onRetry?.(attempt);
     const ra = Number(res?.headers.get("retry-after")); await deps.sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 30000) : Math.min(500 * 2 ** attempt, 8000));
   }

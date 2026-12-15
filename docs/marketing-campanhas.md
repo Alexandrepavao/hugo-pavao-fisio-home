@@ -118,8 +118,8 @@ Projeto (não implementado) do envio de conversões a Meta/Google: [`marketing-c
 ## 9. Limitações conhecidas
 
 * **APIs reais não verificadas**: nenhuma chamada real à Meta/Google foi feita (faltam credenciais do app). A lógica foi testada com respostas simuladas; a **verificação real** é a primeira tarefa depois de configurar (guia).
-* Resultados reportados da Meta: soma de ações de lead (`lead`, `onsite_conversion.lead_grouped`, `offsite_conversion.fb_pixel_lead`) — aproximação declarada, **não** igual ao “Resultados” do Gerenciador.
-* **Lead Ads / formulários nativos**: não implementado (exige fluxo, permissões e aprovação separados). Mostrado como “Não conectado”.
+* Resultados reportados da Meta: a ação `lead` (total); sem ela, `onsite_conversion.lead_grouped` + `offsite_conversion.fb_pixel_lead` — aproximação declarada, **não** igual ao “Resultados” do Gerenciador.
+* **Lead Ads / formulários nativos**: Meta implementado no código pela integração **Meta Growth** ([`meta-growth.md`](meta-growth.md)); falta publicar, cadastrar segredos e testar com a Meta. Google: não implementado.
 * Atribuição ao **anúncio/conjunto**: depende de o link do anúncio trazer `hp_adset_id`/`hp_ad_id` e de o anúncio ter sido importado pela API; sem isso o resultado fica em “Sem anúncio identificado” (a campanha continua correta). Não validado com contas reais.
 * **Assistente de IA**: precisa de `ANTHROPIC_API_KEY` (não configurada no Dev); a qualidade das respostas não foi avaliada com dados reais; resposta é apoio à decisão, não verdade.
 * **Lead scoring**: pesos iniciais são **hipóteses de priorização**, não aprendidas do histórico; a taxa por faixa só é confiável com volume.
@@ -142,6 +142,6 @@ Projeto (não implementado) do envio de conversões a Meta/Google: [`marketing-c
 | Lançamento manual + sobreposição | ✅ | ✅ N03 + N22 | ✅ | — |
 | Conector Meta/Google (Edge Function) | ✅ publicado no Dev | ✅ 32 testes **simulados**; chamadas reais só em rotas sem credencial (401, state forjado, segredo errado) | 🟡 segredos internos ok; **faltam** `META_APP_ID/SECRET`, `GOOGLE_ADS_CLIENT_ID/SECRET` | **teste real** com contas; revisão de app (Meta) e nível de acesso (Google) |
 | Sincronização horária | ✅ `pg_cron` + Vault | ✅ planejador/execução (simulado) | ✅ Vault e segredo | só roda com conexão ativa |
-| Lead Ads | ❌ | — | — | fluxo e permissões próprios |
+| Lead Ads (Meta) | ✅ código | ✅ simulado | ❌ | ver `meta-growth.md` |
 | Envio de conversões | ❌ só **projeto** ([documento](marketing-conversoes-externas.md)); desativado por decisão | — | — | decisão da direção + parecer jurídico + consentimento |
 | Produção | ❌ | — | — | promoção decidida à parte |

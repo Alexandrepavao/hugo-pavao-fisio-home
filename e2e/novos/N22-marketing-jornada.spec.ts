@@ -159,7 +159,7 @@ test.describe.serial("@novos Marketing: do anúncio ao recebimento", () => {
     await expect(page.getByTestId("redirect-meta")).toHaveText(`${SUPABASE_URL}/functions/v1/marketing-ads/callback/meta`); await expect(page.getByTestId("redirect-google")).toHaveText(`${SUPABASE_URL}/functions/v1/marketing-ads/callback/google`);
     const metaCard = page.getByTestId("mkt-platform-meta"); await expect(metaCard).toContainText("Somente leitura");
     const cfgd = await metaCard.getByText("Conexão ainda indisponível").count(); if (cfgd > 0) await expect(metaCard.getByTestId("connect-meta")).toBeDisabled();
-    await expect(page.getByTestId("mkt-leadads")).toContainText("Não conectado"); await expect(page.getByTestId("mkt-leadads")).toContainText("Não está implementado"); await expect(page.getByTestId("mkt-conversions")).toContainText("Desativado");
+    await expect(page.getByTestId("mkt-leadads")).toContainText("Meta Growth"); await expect(page.getByTestId("mkt-leadads")).toContainText("Google não estão implementados"); await expect(page.getByTestId("mkt-conversions")).toContainText("Desativado");
     await expect(page.getByTestId("mkt-manual").getByRole("row", { name: /N22 conta/ }).first()).toBeVisible(); await shot(page, "integracoes");
     expect(errors, errors.join("\n")).toEqual([]);
   });

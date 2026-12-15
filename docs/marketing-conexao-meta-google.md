@@ -26,6 +26,8 @@ A tela **Marketing › Integrações** mostra as mesmas URLs (vindas da função
 
 ## Meta Ads (Marketing API)
 
+> Há dois modos: **OAuth** (abaixo, pelo botão Conectar) ou **token do servidor** do app “HP Growth”, que também recebe os leads dos formulários — ver [`meta-growth.md`](meta-growth.md).
+
 **Versão**: a página de versões indica **v27.0** como atual (introduzida em 04/11/2026); **v26.0** (29/07/2026) e **v25.0** (até 23/02/2027) seguem ativas. O código usa **v26.0** por padrão e a versão fica registrada em cada sincronização.
 
 1. Em *Meta for Developers*, crie (ou use) um **app do tipo Business**, com o produto **Login do Facebook para Empresas** (ou Login do Facebook) e **Marketing API**.

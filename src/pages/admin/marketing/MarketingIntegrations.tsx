@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Copy, Link2, RefreshCw } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Badge, Msg, PageHead, State, Table, Td, btnGhost, btnPrimary, confirmDialog, errText, type Tone } from "@/lib/ui";
@@ -127,8 +127,8 @@ const MarketingIntegrations = () => {
       {admin && cfg.data && (<>
         {cfg.data.connections.map((c) => <PlatformCard key={c.id} c={c} accs={cfg.data!.accounts.filter((a) => a.connection_id === c.id)} units={cfg.data!.units} st={st.data} stError={st.isError} refresh={rf.data} admin={admin} reload={reload} />)}
         <section className="hp-card p-5 mb-5" aria-label="Formulários nativos das plataformas" data-testid="mkt-leadads">
-          <h3 className="text-base font-bold">Formulários nativos (Lead Ads) <Badge>Não conectado</Badge></h3>
-          <p className="text-[13px] text-muted-foreground mt-1">A API de relatórios de anúncios traz <b>métricas</b>, não os contatos dos formulários nativos da Meta ou do Google. Receber esses contatos exige um fluxo separado (webhook de leads, permissões específicas como <code>leads_retrieval</code> e páginas do Facebook, e aprovação da plataforma). <b>Não está implementado nesta fase</b>: leads chegam ao Hub pelos formulários e quizzes do site (com UTMs) e pelo CRM.</p>
+          <h3 className="text-base font-bold">Formulários nativos (Lead Ads)</h3>
+          <p className="text-[13px] text-muted-foreground mt-1">A API de relatórios de anúncios traz <b>métricas</b>, não os contatos. Os formulários da <b>Meta</b> entram no CRM pela integração <Link className="text-accent hover:underline" to="/admin/marketing/integracoes/meta-growth">Meta Growth</Link> (webhook de leads e sincronização), onde aparece o estado da conexão. Formulários do <b>Google</b> não estão implementados.</p>
         </section>
         <section className="hp-card p-5 mb-5" aria-label="Envio de conversões" data-testid="mkt-conversions"><h3 className="text-base font-bold">Envio de conversões às plataformas <Badge>Desativado</Badge></h3>
           <p className="text-[13px] text-muted-foreground mt-1">Esta fase só <b>importa relatórios e cruza dados internamente</b>. Nenhum evento, lista de pacientes ou conversão é enviado a Meta ou Google, e nenhum pixel é instalado em portais autenticados ou páginas clínicas. Uma etapa futura exigirá verificar as políticas vigentes, o consentimento e a elegibilidade dos dados (nunca diagnósticos, sintomas, evolução clínica, respostas de questionários ou nomes de protocolos que revelem condições de saúde).</p></section>

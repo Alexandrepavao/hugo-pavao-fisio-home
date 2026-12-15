@@ -1,4 +1,4 @@
-import { CalendarRange, Coins, Eye, FlaskConical, LineChart, BarChart3, Building, Building2, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, FileBarChart2, Filter, Gauge, LayoutGrid, FileSignature, FileText, GraduationCap, Handshake, HeartPulse, Image, Landmark, LayoutDashboard, ListChecks, Lock, Megaphone, MessageCircleQuestion, Package, Plug, Percent, Receipt, Repeat, ScrollText, Settings, ShieldCheck, ShoppingCart, Sunrise, Table2, Target, TrendingUp, LifeBuoy, Users, UsersRound, Wallet } from "lucide-react";
+import { CalendarRange, Coins, Eye, FlaskConical, LineChart, BarChart3, Building, Building2, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, FileBarChart2, Filter, Gauge, LayoutGrid, FileSignature, FileText, GraduationCap, Handshake, HeartPulse, Image, Landmark, LayoutDashboard, ListChecks, Lock, Megaphone, MessageCircleQuestion, Package, Plug, Percent, Receipt, Repeat, ScrollText, Settings, ShieldCheck, ShoppingCart, Sunrise, Table2, Target, TrendingUp, LifeBuoy, Users, UsersRound, Wallet, Webhook } from "lucide-react";
 import type { AppRole } from "@/auth/AuthProvider";
 import type { FrameNavSection } from "./AppFrame";
 import { APPS, appVisible, type AppId } from "./apps";
@@ -98,6 +98,7 @@ export const MARKETING_NAV: FrameNavSection[] = [
   ] },
   { label: "Administração", items: [
     { to: "/admin/marketing/integracoes", label: "Integrações", icon: Plug, keywords: "meta ads google ads conexão contas gastos manual sincronização" },
+    { to: "/admin/marketing/integracoes/meta-growth", label: "Meta Growth", icon: Webhook, roles: ADMINS, keywords: "meta growth leads formulários lead ads webhook campanhas métricas integração facebook instagram" },
     { to: "/admin/marketing/configuracoes", label: "Configurações", icon: Settings, roles: ADMINS, keywords: "janela atribuição frentes finalidades regras utm" },
   ] },
 ];
