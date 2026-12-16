@@ -5,6 +5,7 @@ import { Badge } from "@/lib/ui";
 import { InfoTip, MetricCard, Panel, Sparkline, StateLine } from "./MktDashParts";
 import { PLATFORM_LABEL, funnelName, rpcArgs, useMktRpc, type CampaignRow, type FunnelDef, type FunnelRun, type KpisResp, type MktFilters, type SeriesResp } from "./mktApi";
 import { METRICS, campaignResult, fmtValue, hasRealSeries, metricValue, pctChange, seriesOf, type MetricKey, type OverviewResp } from "./mktMetrics";
+import { fitFont } from "@/lib/fit";
 
 const ICONS: Record<MetricKey, LucideIcon> = { spend: Wallet, leads: Users, cpl: Target, sales: ShoppingCart, revenue: Banknote, roas: TrendingUp, impressions: Radio, cpm: Coins, clicks: MousePointerClick, ctr: Percent, cpc: MousePointer2, cps: Receipt };
 const deltaOf = (cur: number | null, prev: number | null) => {
@@ -94,9 +95,9 @@ const CampaignCard = ({ c, f, currency }: { c: CampaignRow; f: MktFilters; curre
         <span className="truncate" title="Situação informada pela plataforma (somente leitura; o HP não altera campanhas)">Situação: {statusLabel(c)}</span>
       </div>
       <dl className="grid grid-cols-3 gap-2">
-        <div className="min-w-0"><dt className="text-[11px] text-muted-foreground">Investimento</dt><dd className="tabular text-[15px] font-bold truncate" title={c.spend != null ? fmtValue("spend", c.spend, currency) : undefined}>{c.spend == null ? <span className="text-[12.5px] font-semibold text-muted-foreground">Sem base</span> : fmtValue("spend", c.spend, currency)}</dd></div>
+        <div className="hp-fit"><dt className="text-[11px] text-muted-foreground">Investimento</dt><dd className="tabular font-bold whitespace-nowrap leading-6" style={fitFont(c.spend == null ? "" : fmtValue("spend", c.spend, currency), 0.9375)} title={c.spend != null ? fmtValue("spend", c.spend, currency) : undefined}>{c.spend == null ? <span className="text-[12.5px] font-semibold text-muted-foreground">Sem base</span> : fmtValue("spend", c.spend, currency)}</dd></div>
         <div className="min-w-0"><dt className="text-[11px] text-muted-foreground truncate" title={`Resultado principal: ${r.def.label}`}>{r.def.short}</dt><dd className="tabular text-[15px] font-bold truncate">{r.count == null ? <span className="text-[12.5px] font-semibold text-muted-foreground">Sem base</span> : r.count.toLocaleString("pt-BR")}</dd></div>
-        <div className="min-w-0"><dt className="text-[11px] text-muted-foreground truncate">{r.def.cost === "cpm" ? "CPM" : `Custo/${r.def.unitLabel}`}</dt><dd className="tabular text-[15px] font-bold truncate" title={r.cost != null ? fmtValue("spend", r.cost, currency) : undefined}>{r.cost == null ? <span className="text-[12.5px] font-semibold text-muted-foreground">Sem base</span> : fmtValue("spend", r.cost, currency)}</dd></div>
+        <div className="hp-fit"><dt className="text-[11px] text-muted-foreground truncate">{r.def.cost === "cpm" ? "CPM" : `Custo/${r.def.unitLabel}`}</dt><dd className="tabular font-bold whitespace-nowrap leading-6" style={fitFont(r.cost == null ? "" : fmtValue("spend", r.cost, currency), 0.9375)} title={r.cost != null ? fmtValue("spend", r.cost, currency) : undefined}>{r.cost == null ? <span className="text-[12.5px] font-semibold text-muted-foreground">Sem base</span> : fmtValue("spend", r.cost, currency)}</dd></div>
       </dl>
       <div className="flex items-end justify-between gap-2 mt-auto min-h-[30px]">
         {real ? <span className="flex items-center gap-2 text-[11px] text-muted-foreground"><Sparkline values={seriesOf(metric, ser.data?.points)} width={96} height={28} />{METRICS[metric].label} por {ser.data?.granularity === "week" ? "semana" : "dia"}</span> : <span />}

@@ -399,7 +399,7 @@ html.hp-app[data-theme="dark"] .hp-banner { --banner-bg: hsl(212 44% 17%); borde
 .hp-kpi-ico { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .75rem; background: hsl(var(--kc) / .12); color: hsl(var(--kc)); }
 .hp-kpi-ico svg { width: 1.125rem; height: 1.125rem; }
 .hp-kpi-label { flex: 1; min-width: 0; font-size: .8125rem; line-height: 1.15rem; font-weight: 600; color: hsl(var(--foreground)); padding-top: .125rem; }
-.hp-kpi-period { flex-shrink: 0; font-size: .6875rem; line-height: 1.125rem; font-weight: 500; color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); border-radius: 9999px; padding: 0 .5rem; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-kpi-period { flex-shrink: 0; font-size: .6875rem; line-height: 1.125rem; font-weight: 500; color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); border-radius: .5rem; padding: 0 .5rem; max-width: 60%; text-align: right; }
 .hp-kpi-more { color: hsl(var(--muted-foreground)); opacity: .5; transition: opacity .12s, transform .12s; padding-top: .25rem; }
 .group:hover .hp-kpi-more, .group:focus-visible .hp-kpi-more { opacity: 1; transform: translateX(2px); color: hsl(var(--kc)); }
 .hp-kpi-valuerow { display: flex; align-items: flex-end; justify-content: space-between; gap: .75rem; }
@@ -620,3 +620,10 @@ html.hp-app .grid > * { min-width: 0; }
 /* na gaveta do celular o botão de fechar (canto superior direito) não cobre o seletor de aplicativo */
 .hp-sidebar-sheet .hp-sb-app { width: calc(100% - 2rem); }
 /* cartão compacto sem dado ("Indisponível"): texto menor, para não encostar no nome do indicador */
+
+/* Valor que nunca é cortado: o pai mede a largura e a fonte encolhe até caber (src/lib/fit.ts). */
+.hp-fit { container-type: inline-size; min-width: 0; }
+/* Minigráfico ocupa só o que sobrar ao lado do valor; sem espaço, some. */
+.hp-spark-slot { container-type: inline-size; flex: 1 1 0%; min-width: 0; justify-content: flex-end; }
+.hp-spark-slot > svg { max-width: 100%; height: auto; }
+@container (max-width: 2.5rem) { .hp-spark-slot > svg { display: none; } }

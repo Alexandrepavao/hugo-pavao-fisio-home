@@ -136,7 +136,7 @@ const FinanceReconciliation = () => {
                 <span className="text-sm">{fmtDate(l.txn_date + "T12:00:00Z")} — {l.description} {l.external_ref && <span className="text-muted-foreground">({l.external_ref})</span>}
                   {shares.data && <span className="block text-xs text-muted-foreground" title={originOf(l.id)}>Linha de negócio: {lineOf(l.id)}{originOf(l.id) ? ` (${originOf(l.id)})` : ""}</span>}</span>
                 <div className="flex items-center gap-2">
-                  <span className={`tabular font-medium ${l.amount_cents > 0 ? "text-[hsl(var(--success))]" : "text-destructive"}`}>{brl(l.amount_cents)}</span>
+                  <span className={`tabular font-medium whitespace-nowrap ${l.amount_cents > 0 ? "text-[hsl(var(--success))]" : "text-destructive"}`}>{brl(l.amount_cents)}</span>
                   <button className={btnGhost + " hp-btn-sm"} onClick={() => setOpenLine(openLine === l.id ? null : l.id)}>{openLine === l.id ? "Fechar" : "Conciliar"}</button>
                   {shares.data && <button className={btnGhost + " hp-btn-sm"} aria-expanded={allocLine === l.id} onClick={() => setAllocLine(allocLine === l.id ? null : l.id)}>Linha de negócio</button>}
                   <button className={btnDanger + " hp-btn-sm"} onClick={() => ignore(l.id)}>Ignorar</button>

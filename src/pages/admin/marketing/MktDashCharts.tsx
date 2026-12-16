@@ -68,7 +68,7 @@ export const ChannelCompare = ({ channels, currency, ignoresPlatform }: { channe
                   <div key={x.platform} className="grid grid-cols-[3.4rem_1fr] items-center gap-2 text-[12px]">
                     <span className="text-muted-foreground">{x.platform === "meta" ? "Meta" : "Google"}</span>
                     {x.v != null && max > 0 ? (
-                      <span className="flex items-center gap-2 min-w-0"><span className="h-3.5 rounded-sm" style={{ width: `${Math.max(3, (Math.abs(x.v) / max) * 62)}%`, background: COLOR[x.platform] }} /><span className="tabular font-semibold truncate" title={fmtFull(key, x.v, currency)}>{fmtValue(key, x.v, currency)}</span></span>
+                      <span className="flex items-center gap-2 min-w-0"><span className="h-3.5 rounded-sm min-w-0" style={{ width: `${Math.max(3, (Math.abs(x.v) / max) * 62)}%`, background: COLOR[x.platform] }} /><span className="tabular font-semibold whitespace-nowrap shrink-0" title={fmtFull(key, x.v, currency)}>{fmtValue(key, x.v, currency)}</span></span>
                     ) : <span className="text-muted-foreground">{x.has ? (x.v === 0 ? "0" : "Sem base") : "Sem campanhas"}</span>}
                   </div>))}
               </div>

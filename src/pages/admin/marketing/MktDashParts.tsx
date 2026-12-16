@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, Eye, Info, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { fmtDay, when, type Coverage, type KpisResp } from "./mktApi";
+import { fitFont } from "@/lib/fit";
 
 /** Dica de fórmula/fonte: ícone de informação que abre uma explicação curta (teclado, toque e leitor de tela). Mantém o cartão limpo. */
 export const InfoTip = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -44,13 +45,13 @@ export const MetricCard = ({ testId, label, shortLabel, icon: Icon, value, noBas
         {period && <span className="text-[10.5px] rounded bg-muted px-1.5 py-px shrink-0">{period}</span>}
         <span className="ml-auto pointer-events-auto flex items-center gap-1">{warning && <span title={warning}><AlertTriangle size={13} aria-label={`Atenção: ${warning}`} style={{ color: "hsl(var(--warning))" }} /></span>}<InfoTip title={label}>{info}</InfoTip></span>
       </div>
-      <div className="flex items-end justify-between gap-2 min-w-0">
-        <p className={`tabular tracking-tight truncate ${noBase ? "text-[17px] leading-8 font-semibold text-muted-foreground" : "text-[24px] sm:text-[28px] leading-8 font-bold"}`} title={value}>{value}</p>
-        {!noBase && spark ? <span className="hidden sm:block"><Sparkline values={spark} /></span> : null}
+      <div className="hp-fit flex items-end justify-between gap-2">
+        <p className={`tabular tracking-tight whitespace-nowrap shrink-0 leading-8 ${noBase ? "text-[17px] font-semibold text-muted-foreground" : "font-bold"}`} style={noBase ? undefined : fitFont(value, 1.75)} title={value}>{value}</p>
+        {!noBase && spark ? <span className="hp-spark-slot hidden sm:flex"><Sparkline values={spark} /></span> : null}
       </div>
-      <div className="flex items-center justify-between gap-2 min-h-[18px] text-[11.5px] text-muted-foreground">
-        <span className="truncate" title={noBase ? (reason ?? undefined) : undefined}>{noBase ? (reason ?? "Sem dado no período") : delta ? `${delta.dir === "up" ? "▲" : delta.dir === "down" ? "▼" : "■"} ${delta.text}` : (note ?? "")}</span>
-        {onOpen && <button type="button" onClick={onOpen} className="pointer-events-auto inline-flex items-center gap-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded shrink-0" aria-label={`Ver registros: ${label}`}><Eye size={12} aria-hidden />Registros</button>}
+      <div className={`flex ${noBase ? "" : "flex-wrap"} items-center justify-between gap-x-2 min-h-[18px] text-[11.5px] text-muted-foreground`}>
+        <span className={noBase ? "truncate min-w-0" : "min-w-0"} title={noBase ? (reason ?? undefined) : undefined}>{noBase ? (reason ?? "Sem dado no período") : delta ? `${delta.dir === "up" ? "▲" : delta.dir === "down" ? "▼" : "■"} ${delta.text}` : (note ?? "")}</span>
+        {onOpen && <button type="button" onClick={onOpen} className="pointer-events-auto inline-flex items-center gap-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded shrink-0 ml-auto" aria-label={`Ver registros: ${label}`}><Eye size={12} aria-hidden />Registros</button>}
       </div>
     </div>
   </div>
