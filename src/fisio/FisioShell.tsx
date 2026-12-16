@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ArrowLeftRight, CalendarCheck, CalendarDays, Download, Dumbbell, GraduationCap, Handshake, Home, LifeBuoy, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon, Sun, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -13,18 +13,19 @@ import { HelpInvite, HelpMenu, HelpProvider } from "@/components/hp/ajuda/ajuda"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { usePwaInstall } from "@/portal/usePwaInstall";
 import "@/styles/fisio.css";
+import "@/styles/fisio-editorial.css";
 
-interface Item { to: string; label: string; icon: LucideIcon; end?: boolean; tab?: boolean }
+interface Item { to: string; label: string; icon: LucideIcon; end?: boolean; tab?: boolean; /** rótulo do grupo no menu lateral (aparece antes do primeiro item do grupo) */ group?: string }
 export const FISIO_NAV: Item[] = [
-  { to: "/fisio", label: "Início", icon: Home, end: true, tab: true },
+  { group: "Atendimento", to: "/fisio", label: "Início", icon: Home, end: true, tab: true },
   { to: "/fisio/pacientes", label: "Pacientes", icon: Users, tab: true },
   { to: "/fisio/agenda", label: "Agenda", icon: CalendarDays, tab: true },
   { to: "/fisio/dia", label: "Meu dia", icon: CalendarCheck, tab: true },
-  { to: "/fisio/desempenho", label: "Desempenho", icon: TrendingUp, tab: true },
+  { group: "Acompanhamento", to: "/fisio/desempenho", label: "Desempenho", icon: TrendingUp, tab: true },
   { to: "/fisio/repasses", label: "Repasses", icon: Wallet },
   { to: "/fisio/treinos", label: "Biblioteca de exercícios", icon: Dumbbell },
   { to: "/fisio/chamados", label: "Chamados", icon: LifeBuoy },
-  { to: "/aluno", label: "Academy", icon: GraduationCap },                       // cursos do próprio profissional (a administração da Academy continua na gestão)
+  { group: "Mais", to: "/aluno", label: "Academy", icon: GraduationCap },                       // cursos do próprio profissional (a administração da Academy continua na gestão)
   { to: "/academy/oportunidades", label: "Oportunidades", icon: Handshake },   // mesmo módulo da Academy (HP Oportunidades)
   { to: "/fisio/configuracoes", label: "Configurações", icon: SettingsIcon },
 ];
@@ -46,6 +47,7 @@ const Inner = () => {
   const gestao = hasRole("manager", "ops_admin", "unit_manager");
   const active = FISIO_NAV.find((i) => (i.end ? loc.pathname === i.to : loc.pathname === i.to || loc.pathname.startsWith(i.to + "/")));
   const title = meta?.title ?? active?.label ?? "Portal do fisioterapeuta"; const desc = meta?.description;
+  const groupName = (() => { let g = ""; for (const it of FISIO_NAV) { if (it.group) g = it.group; if (it === active) return g; } return ""; })();   // grupo do item ativo (eyebrow do cabeçalho)
   const side = FISIO_NAV; const tabs = FISIO_NAV.filter((i) => i.tab);
   return (
     <div className="fx fx-root" data-testid="fisio-shell" data-collapsed={collapsed}>
@@ -55,7 +57,7 @@ const Inner = () => {
         <div className="fx-brand"><Link to="/fisio" aria-label={brand.name}><img src={brand.logoSrc} alt={brand.name} /></Link><span>Portal do<br />fisioterapeuta</span></div>
         <button type="button" className="fx-side-toggle" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"} aria-pressed={collapsed} data-testid="sidebar-toggle">
           {collapsed ? <PanelLeftOpen size={15} aria-hidden /> : <PanelLeftClose size={15} aria-hidden />}</button>
-        <nav className="fx-nav" aria-label="Seções do portal">{side.map((i) => <Tip key={i.to} label={i.label}><NavLink to={i.to} end={i.end} aria-label={collapsed ? i.label : undefined}><i.icon size={18} aria-hidden /><span className="fx-label">{i.label}</span></NavLink></Tip>)}</nav>
+        <nav className="fx-nav" aria-label="Seções do portal">{side.map((i) => <Fragment key={i.to}>{i.group && <p className="fx-nav-group" aria-hidden>{i.group}</p>}<Tip label={i.label}><NavLink to={i.to} end={i.end} aria-label={collapsed ? i.label : undefined}><i.icon size={18} aria-hidden /><span className="fx-label">{i.label}</span></NavLink></Tip></Fragment>)}</nav>
         {gestao && <div className="fx-side-foot"><Tip label="Alterar para a gestão"><Link to="/admin" data-testid="go-gestao" className="fx-btn fx-btn-ghost" aria-label="Alterar para a gestão"><ArrowLeftRight size={16} aria-hidden /><span className="fx-label">Alterar para a gestão</span></Link></Tip></div>}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -83,15 +85,11 @@ const Inner = () => {
           </div>
         </header>
         <main id="conteudo" tabIndex={-1} className="fx-main" aria-labelledby="titulo-secao">
-          <section className="hp-banner" data-variant={active?.end ? "hub" : "page"} data-testid="page-banner" aria-labelledby="titulo-secao">
-            <img src={brand.logoSrc} alt="" aria-hidden className="hp-banner-mark" data-mono="1" />
-            <div className="hp-banner-text">
-              {!active?.end && <p className="hp-banner-eyebrow">Portal do fisioterapeuta</p>}
-              <h1 id="titulo-secao" data-testid="banner-title">{title}</h1>
-              {desc && <p className="hp-banner-desc" title={desc} data-testid="banner-desc">{desc}</p>}
-            </div>
-            <img src={brand.logoSrc} alt={brand.name} className="hp-banner-logo" data-mono="1" />
-          </section>
+          <header className="fx-pagehead" data-variant={active?.end ? "hub" : "page"} data-testid="page-banner">
+            <p className="fx-pagehead-eyebrow">{active?.end ? "Portal do fisioterapeuta" : groupName || "Portal do fisioterapeuta"}</p>
+            <h1 id="titulo-secao" data-testid="banner-title">{title}</h1>
+            {desc && <p data-testid="banner-desc">{desc}</p>}
+          </header>
           <HelpInvite />
           <Outlet />
         </main>

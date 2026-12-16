@@ -48,7 +48,7 @@ const Wallet = ({ sp, setSp }: { sp: URLSearchParams; setSp: (n: URLSearchParams
         <Empty icon={Users} title="Você ainda não tem pacientes vinculados">O vínculo é criado pelo gestor da unidade ou quando uma avaliação sua é agendada. Só pacientes com vínculo ativo aparecem aqui.</Empty>
       ) : list.length === 0 ? <Empty icon={Users} title="Nenhum paciente com estes filtros" action={<button type="button" className="fx-btn fx-btn-ghost fx-btn-sm" onClick={() => setSp(new URLSearchParams(), { replace: true })}>Limpar filtros</button>}>Tente outro nome ou outra situação.</Empty> : (<>
         <p className="m-0 text-[13px] text-muted-foreground" role="status">{list.length} de {all.length} paciente(s)</p>
-        <ul className="fx-grid m-0 p-0" data-testid="patient-list">{shown.map((p) => (
+        <ul className="fx-rows" data-testid="patient-list">{shown.map((p) => (
           <PatientCard key={p.person_id} to={`/fisio/pacientes?pessoa=${p.person_id}`} name={p.name}
             sub={[p.unit, homonyms.get(normalizeSearch(p.name))! > 1 && p.birth_year ? `nasc. ${p.birth_year}` : null, homonyms.get(normalizeSearch(p.name))! > 1 && !p.birth_year ? `vínculo desde ${dateBR(p.since, { day: "2-digit", month: "2-digit", year: "2-digit" })}` : null].filter(Boolean).join(" · ")}
             status={p.enrollment === "pending" ? <StatusPill tone="lilac">Pendente</StatusPill> : p.enrollment === "active" ? <StatusPill tone="done">Ativo</StatusPill> : <StatusPill>Sem matrícula</StatusPill>}

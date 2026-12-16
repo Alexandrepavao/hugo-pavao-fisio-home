@@ -74,10 +74,11 @@ export const Meter = ({ value, max, label }: { value: number; max: number; label
 
 /** Card de paciente da carteira (nome, estado, último e próximo atendimento). Não confunde homônimos: mostra unidade e ano de nascimento quando existem. */
 export const PatientCard = ({ to, name, sub, status, rows, extra }: { to: string; name: string; sub?: string; status: ReactNode; rows: [string, ReactNode][]; extra?: ReactNode }) => (
-  <li className="list-none"><Link to={to} className="fx-pcard fx-surface fx-cardlink" data-testid="patient-card">
-    <div className="fx-pcard-head"><Avatar name={name} /><div className="min-w-0 flex-1"><b>{name}</b>{sub && <small>{sub}</small>}</div></div>
+  <li className="list-none"><Link to={to} className="fx-prow fx-cardlink" data-testid="patient-card">
+    <div className="min-w-0"><span className="fx-prow-name">{name}</span>{sub && <small>{sub}</small>}</div>
     <div>{status}</div>
-    <dl className="fx-dl">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{extra}
+    {rows.map(([k, v]) => <div key={k} className="fx-prow-col"><span>{k}</span><b>{v}</b></div>)}
+    <div className="fx-prow-col">{extra}</div>
   </Link></li>
 );
 

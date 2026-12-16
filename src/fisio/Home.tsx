@@ -42,17 +42,18 @@ const FisioHome = () => {
   const primary = next ? { to: `/fisio/pacientes?pessoa=${next.person_id}`, label: `Abrir a ficha de ${next.patient.split(" ")[0]}` } : nRec ? { to: `/fisio/pacientes?pessoa=${rec.data![0].person_id}&aba=evolucao`, label: "Registrar evolução pendente" } : { to: "/fisio/agenda", label: "Ver a agenda" };
   return (
     <div className="fx-stack-lg" data-testid="physio-home">
-      <section className="fx-hero" aria-label="Próximo atendimento" data-testid="next-appt">
+      <section className="fx-next" aria-label="Próximo atendimento" data-testid="next-appt">
         {next ? (<>
-          <p className="fx-eyebrow">Próximo atendimento · {plural(toDo.length, "atendimento ainda por realizar hoje", "atendimentos ainda por realizar hoje")}</p>
-          <h2>{timeBR(next.starts_at)} — {next.patient}</h2>
-          <p>{next.service} · {next.unit}</p>
+          <p className="fx-eyebrow">Próximo atendimento · {plural(toDo.length, "ainda por realizar hoje", "ainda por realizar hoje")}</p>
+          <p className="fx-next-time">{timeBR(next.starts_at)}</p>
+          <p className="fx-next-who">{next.patient}</p>
+          <p className="fx-next-meta">{next.service} · {next.unit}</p>
         </>) : (<>
           <p className="fx-eyebrow">Próximo atendimento</p>
-          <h2>{d.today.length === 0 ? "Nenhum atendimento hoje" : "Nada mais por realizar hoje"}</h2>
-          <p>{nRec ? `Você tem ${plural(nRec, "atendimento realizado sem registro", "atendimentos realizados sem registro")}.` : "Aproveite para revisar pacientes em atenção ou consultar a agenda da semana."}</p>
+          <p className="fx-next-who">{d.today.length === 0 ? "Nenhum atendimento hoje." : "Nada mais por realizar hoje."}</p>
+          <p className="fx-quiet">{nRec ? <>Você tem <b>{plural(nRec, "atendimento realizado sem registro", "atendimentos realizados sem registro")}</b>.</> : "Aproveite para rever os pacientes em atenção ou a agenda da semana."}</p>
         </>)}
-        <div className="flex flex-wrap gap-2"><Link to={primary.to} className="fx-btn">{primary.label}</Link><Link to="/fisio/agenda" className="fx-btn fx-btn-ghost">Agenda</Link></div>
+        <div className="fx-next-actions"><Link to={primary.to} className="fx-btn">{primary.label}</Link>{primary.to !== "/fisio/agenda" && <Link to="/fisio/agenda" className="fx-link">Abrir a agenda</Link>}</div>
       </section>
 
       <KpiRow>
@@ -66,17 +67,17 @@ const FisioHome = () => {
       <div className="fx-cols">
         <div className="fx-stack-lg">
           <Section title="Agenda do dia" hint={d.today.length ? plural(d.today.length, "atendimento", "atendimentos") + " hoje" : undefined} action={<Link to="/fisio/agenda" className="fx-link">Abrir agenda</Link>}>
-            {d.today.length === 0 ? <Empty icon={CalendarCheck} title="Nenhum atendimento hoje" action={<Link to="/fisio/agenda" className="fx-btn fx-btn-ghost fx-btn-sm">Ver a semana na agenda</Link>}>Quando houver consulta marcada para hoje, ela aparece aqui com o horário e o estado.</Empty> : (
-              <ul className="fx-stack m-0 p-0" data-testid="today-list">{d.today.map((a) => (
+            {d.today.length === 0 ? <p className="fx-quiet" style={{ padding: "1rem 0" }}>Nenhum atendimento hoje. Quando houver consulta marcada, ela aparece aqui com o horário e a situação.</p> : (
+              <ul className="m-0 p-0" data-testid="today-list">{d.today.map((a) => (
                 <AppointmentCard key={a.id} at={a.starts_at} patient={a.patient} service={a.service} unit={a.unit} status={a.status} highlight={a.id === next?.id}
                   state={a.id === next?.id ? "next" : a.status === "attended" ? "done" : ["no_show", "cancelled_by_patient", "cancelled_by_clinic", "professional_no_show"].includes(a.status) ? "bad" : undefined}
                   action={<Link to={`/fisio/pacientes?pessoa=${a.person_id}`} className="fx-link">Abrir ficha</Link>} />))}</ul>)}
           </Section>
 
           <div ref={attRef} tabIndex={-1} id="atencao" style={{ scrollMarginTop: "5rem" }}>
-            <Section title="Pacientes que precisam de atenção" hint="Um cartão por paciente, só de pacientes com vínculo ativo com você.">
-              {byPatient.length === 0 ? <Empty title="Nada pendente agora" icon={UserCheck}>Nenhum paciente seu tem alerta neste momento.</Empty> : (<>
-                <ul className="fx-stack m-0 p-0" data-testid="physio-alerts">{(allAtt ? byPatient : byPatient.slice(0, 5)).map((g) => <AttentionCard key={g.id} patient={g.patient} items={g.items} to={`/fisio/pacientes?pessoa=${g.id}`} />)}</ul>
+            <Section title="Pacientes que precisam de atenção" hint="Um paciente por linha, com os motivos juntos — só pacientes com vínculo ativo com você.">
+              {byPatient.length === 0 ? <p className="fx-quiet" style={{ padding: "1rem 0" }}>Nenhum paciente seu tem alerta neste momento.</p> : (<>
+                <ul className="m-0 p-0" data-testid="physio-alerts">{(allAtt ? byPatient : byPatient.slice(0, 5)).map((g) => <AttentionCard key={g.id} patient={g.patient} items={g.items} to={`/fisio/pacientes?pessoa=${g.id}`} />)}</ul>
                 {byPatient.length > 5 && <button type="button" className="fx-link mt-3" onClick={() => setAllAtt((v) => !v)}>{allAtt ? "Mostrar menos" : `Ver os outros ${byPatient.length - 5} pacientes`}</button>}
               </>)}
             </Section>
@@ -85,10 +86,10 @@ const FisioHome = () => {
 
         <div className="fx-stack-lg">
           <Section title="Para registrar" hint="Atendimentos realizados (14 dias) sem registro de sessão.">
-            {rec.isLoading ? <Loading rows={2} h="3.5rem" /> : rec.error ? <ErrorBox onRetry={() => void rec.refetch()} /> : !rec.data?.length ? <Empty icon={ClipboardList} title="Tudo registrado">Nenhum atendimento realizado está sem registro.</Empty> : (
-              <ul className="fx-stack m-0 p-0" data-testid="pending-records">{rec.data.slice(0, 5).map((r) => (
-                <li key={r.appointment_id} className="fx-surface fx-pad list-none flex items-center gap-3"><div className="min-w-0 flex-1"><b className="block truncate">{r.patient}</b><span className="text-[13px] text-muted-foreground">{dateBR(r.starts_at)} às {timeBR(r.starts_at)} · {r.service}</span></div><Link to={`/fisio/pacientes?pessoa=${r.person_id}&aba=evolucao`} className="fx-btn fx-btn-sm">Registrar</Link></li>))}
-                {rec.data.length > 5 && <li className="list-none text-[13px] text-muted-foreground">+ {rec.data.length - 5} outros — abra a ficha do paciente para ver todos.</li>}</ul>)}
+            {rec.isLoading ? <Loading rows={2} h="3.5rem" /> : rec.error ? <ErrorBox onRetry={() => void rec.refetch()} /> : !rec.data?.length ? <p className="fx-quiet" style={{ padding: "1rem 0" }}>Tudo registrado: nenhum atendimento realizado está sem registro.</p> : (
+              <ul className="m-0 p-0" data-testid="pending-records">{rec.data.slice(0, 5).map((r) => (
+                <li key={r.appointment_id} className="fx-row"><div className="min-w-0 flex-1"><b className="block">{r.patient}</b><span className="fx-row-meta">{dateBR(r.starts_at)} às {timeBR(r.starts_at)} · {r.service}</span></div><Link to={`/fisio/pacientes?pessoa=${r.person_id}&aba=evolucao`} className="fx-link">Registrar</Link></li>))}
+                {rec.data.length > 5 && <li className="fx-row-meta" style={{ padding: ".75rem 0", listStyle: "none" }}>+ {rec.data.length - 5} outros — abra a ficha do paciente para ver todos.</li>}</ul>)}
           </Section>
 
           <ChartCard title="Sua semana" sub={`${dateBR(ws + "T12:00:00Z")} a ${dateBR(addDays(ws, 6) + "T12:00:00Z")}`} empty={weekQ.isLoading ? false : week.total === 0} emptyText="Sem atendimentos nesta semana." base={weekQ.error ? "Não foi possível carregar a semana." : `${plural(week.total, "atendimento", "atendimentos")} (remarcados não contam)`}
@@ -99,10 +100,10 @@ const FisioHome = () => {
           </ChartCard>
 
           <Section title="Continuar de onde parou">
-            <div className="fx-grid" style={{ gridTemplateColumns: "1fr" }}>
-              <Link to="/fisio/pacientes?estado=pendentes" className="fx-surface fx-pad flex items-center gap-3 no-underline text-inherit hover:shadow-md"><Stethoscope size={20} aria-hidden className="text-primary" /><span className="flex-1"><b className="block">Continuar avaliação</b><span className="text-[13px] text-muted-foreground">{port.data ? `${plural(pendingEnr, "paciente pendente", "pacientes pendentes")} de pagamento` : "Pacientes em avaliação e apresentação"}</span></span><StatusPill tone="lilac">Pendentes</StatusPill></Link>
-              <Link to="/fisio/repasses" className="fx-surface fx-pad flex items-center gap-3 no-underline text-inherit hover:shadow-md"><Wallet size={20} aria-hidden className="text-primary" /><span className="flex-1"><b className="block">Consultar repasses</b><span className="text-[13px] text-muted-foreground">Extrato por atendimento, previsto × pago</span></span></Link>
-            </div>
+            <ul className="m-0 p-0">
+              <li className="fx-row"><div className="min-w-0 flex-1"><b className="block">Continuar avaliação</b><span className="fx-row-meta">{port.data ? `${plural(pendingEnr, "paciente pendente", "pacientes pendentes")} de pagamento` : "Pacientes em avaliação e apresentação"}</span></div><Link to="/fisio/pacientes?estado=pendentes" className="fx-link">Abrir</Link></li>
+              <li className="fx-row"><div className="min-w-0 flex-1"><b className="block">Consultar repasses</b><span className="fx-row-meta">Extrato por atendimento, previsto e pago</span></div><Link to="/fisio/repasses" className="fx-link">Abrir</Link></li>
+            </ul>
           </Section>
         </div>
       </div>

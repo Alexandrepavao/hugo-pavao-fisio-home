@@ -1,0 +1,179 @@
+/* Portal do Fisioterapeuta — camada EDITORIAL (v3). Carregada DEPOIS de fisio.css e glass.css; todo seletor leva o prefixo `html.hp-app .fx` para vencer a camada glass.
+   Princípios: papel claro; fios finos em vez de caixas; tipografia grande para o que importa (hora, nomes, números); cor só como informação (azul-marinho da marca, dourado discreto, âmbar/vermelho para estado);
+   sem ícones decorativos, sem marca-d'água, sem cartões idênticos em grade. Tipografia: Manrope (títulos e números) e Inter (texto), as oficiais do produto.
+   O tema escuro "glass" continua existindo: aqui os elementos viram texto sobre fios (sem fundo próprio) e herdam a cor do tema. */
+html.hp-app .fx {
+  --fx-rule: 30 12% 84%;
+  --fx-rule-strong: 214 22% 30%;
+  --fx-paper: 40 24% 97%;
+  --fx-gold: 38 58% 34%;
+}
+html.hp-app[data-skin="light"] .fx { --background: 40 24% 97%; --card: 0 0% 100%; --border: 30 12% 84%; --muted: 36 18% 93%; --fx-blue-soft: 212 40% 94%; background: hsl(var(--fx-paper)); }
+html.hp-app[data-skin="glass"] .fx { --fx-rule: 205 30% 100% / .16; --fx-rule-strong: 205 30% 100% / .5; --fx-gold: 38 70% 68%; }
+html.hp-app[data-skin="dark"] .fx { --fx-rule: 215 20% 100% / .14; --fx-rule-strong: 215 20% 100% / .45; --fx-gold: 38 70% 62%; }
+/* o tema "glass" (escuro com vidro) tem regras próprias para caixas: aqui elas viram texto sobre fios */
+html.hp-app[data-skin="glass"] .fx :is(.fx-kpi, .fx-pcard, .fx-appt, .fx-att, .fx-chart, .fx-empty, .fx-fichahead, .fx-day, .fx-daycol, .fx-surface, .fx-fsec, .fx-mini) { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; }
+html.hp-app[data-skin="glass"] .fx .hp-help-invite { background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---------- casca ---------- */
+html.hp-app .fx.fx-root { padding: 0; gap: 0; }
+html.hp-app .fx .fx-side { top: 0; height: 100vh; width: 15rem; border: 0; border-right: 1px solid hsl(var(--fx-rule)); border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.hp-app[data-skin="light"] .fx .fx-side { background: hsl(var(--fx-paper)); }
+html.hp-app .fx .fx-brand { padding: 1.5rem 1.5rem 1.25rem; gap: .75rem; align-items: center; }
+html.hp-app .fx .fx-brand img { height: 2.25rem; }
+html.hp-app .fx .fx-brand span { font: 600 .6875rem/1.35 Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .fx-nav { padding: .25rem 0 1rem; gap: 0; }
+html.hp-app .fx .fx-nav-group { margin: 1.25rem 1.5rem .375rem; font: 700 .625rem/1 Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .fx-nav-group:first-child { margin-top: .25rem; }
+html.hp-app .fx .fx-nav a { min-height: 2.25rem; padding: 0 1.25rem 0 1.5rem; border-radius: 0; gap: .75rem; font-size: .875rem; font-weight: 500; color: hsl(var(--foreground) / .78); background: transparent; box-shadow: none; }
+html.hp-app .fx .fx-nav a svg { width: 1rem; height: 1rem; opacity: .55; flex: none; }
+html.hp-app .fx .fx-nav a:hover { background: transparent; color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: hsl(var(--fx-rule-strong) / .4); }
+html.hp-app .fx .fx-nav a[aria-current="page"] { background: transparent; color: hsl(var(--primary)); font-weight: 700; box-shadow: none; }
+html.hp-app[data-skin="glass"] .fx .fx-nav a[aria-current="page"] { background: transparent; color: hsl(var(--gl-text)); box-shadow: none; }
+html.hp-app .fx .fx-nav a[aria-current="page"] svg { opacity: 1; }
+html.hp-app .fx .fx-nav a[aria-current="page"]::before { display: block; content: ""; position: absolute; left: 0; top: .375rem; bottom: .375rem; width: 2px; border-radius: 0; background: hsl(var(--fx-gold)); }
+html.hp-app .fx .fx-side-foot { border-top: 1px solid hsl(var(--fx-rule)); padding: 1rem 1.5rem; }
+html.hp-app .fx .fx-root[data-collapsed="true"] .fx-nav-group { display: none; }
+html.hp-app .fx .fx-top { position: sticky; top: 0; margin: 0; border: 0; border-bottom: 1px solid hsl(var(--fx-rule)); border-radius: 0; box-shadow: none; min-height: 3.25rem; padding: .375rem 2.5rem; background: hsl(var(--fx-paper) / .92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+html.hp-app[data-skin="glass"] .fx .fx-top { background: transparent; }
+html.hp-app .fx .fx-crumb { font-size: .8125rem; } html.hp-app .fx .fx-crumb strong { font: 600 .8125rem/1.25rem Inter, system-ui, sans-serif; letter-spacing: .02em; }
+html.hp-app .fx .fx-iconbtn { border-radius: .375rem; border-color: transparent; background: transparent; box-shadow: none; }
+html.hp-app .fx .fx-main { max-width: 74rem; padding: 2.25rem 2.5rem 4rem; }
+@media (max-width: 767px) { html.hp-app .fx .fx-main { padding: 1.25rem 1.25rem 6.5rem; } html.hp-app .fx .fx-top { padding: .375rem 1rem; } }
+html.hp-app .fx .fx-tabbar { border: 0; border-top: 1px solid hsl(var(--fx-rule)); border-radius: 0; margin: 0; background: hsl(var(--background)); box-shadow: none; }
+html.hp-app[data-skin="glass"] .fx .fx-tabbar { background: hsl(var(--gl-surface-2, 207 55% 17%)); }
+
+/* ---------- cabeçalho da página (substitui o banner azul) ---------- */
+html.hp-app .fx .fx-pagehead { display: grid; gap: .5rem; padding: 0 0 1.5rem; margin: 0 0 2rem; border-bottom: 1px solid hsl(var(--fx-rule-strong) / .55); }
+html.hp-app .fx .fx-pagehead-eyebrow { margin: 0; font: 700 .6875rem/1 Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--fx-gold)); }
+html.hp-app .fx .fx-pagehead h1 { margin: 0; font: 700 clamp(2rem, 3.4vw, 2.75rem)/1.06 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.035em; color: hsl(var(--foreground)); }
+html.hp-app .fx .fx-pagehead p { margin: .25rem 0 0; max-width: 42rem; font-size: 1.0625rem; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+html.hp-app[data-skin="glass"] .fx .fx-pagehead h1 { color: hsl(var(--gl-text)); }
+@media (max-width: 767px) { html.hp-app .fx .fx-pagehead { margin-bottom: 1.5rem; padding-bottom: 1rem; } html.hp-app .fx .fx-pagehead p { font-size: .9375rem; } }
+/* convite ao tutorial: uma linha discreta, não uma barra */
+html.hp-app .fx .hp-help-invite { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: -1rem 0 1.75rem; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: .8125rem; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .hp-help-invite > svg { display: none; }
+html.hp-app .fx .hp-help-invite .hp-btn { min-height: 0; height: auto; padding: 0; border: 0; background: transparent; box-shadow: none; color: hsl(var(--primary)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+html.hp-app[data-skin="glass"] .fx .hp-help-invite .hp-btn { color: hsl(var(--gl-text)); }
+
+/* ---------- superfícies: fios, não caixas ---------- */
+html.hp-app .fx .fx-surface, html.hp-app .fx :is(.fx-kpi, .fx-pcard, .fx-appt, .fx-att, .fx-chart, .fx-empty, .fx-fichahead, .fx-day, .fx-daycol, .fx-hero) { background: transparent; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.hp-app .fx .fx-surface { border: 0; position: relative; }   /* contém elementos absolutos (ex.: texto só para leitor de tela) dentro de tabelas roláveis */
+html.hp-app .fx .fx-surface.fx-pad { padding: 1rem 0; border-top: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-avatar { display: none; }
+html.hp-app .fx .fx-sec-head { align-items: baseline; padding-bottom: .5rem; margin-bottom: .25rem; border-bottom: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-sec-head h2 { font: 700 1.1875rem/1.4 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.015em; }
+html.hp-app .fx .fx-link { font-weight: 600; text-underline-offset: 3px; }
+html.hp-app .fx .fx-eyebrow { font: 700 .625rem/1 Inter, system-ui, sans-serif; letter-spacing: .14em; color: hsl(var(--fx-gold)); }
+html.hp-app .fx .fx-stack-lg { gap: 2.5rem; }
+html.hp-app .fx .fx-cols { gap: 3rem; }
+@media (min-width: 1024px) { html.hp-app .fx .fx-cols { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+
+/* ---------- números (indicadores) ---------- */
+html.hp-app .fx .fx-kpis { gap: 0; border-top: 2px solid hsl(var(--fx-rule-strong)); border-bottom: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-kpi-li { padding: 0 1.5rem; border-left: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-kpi-li:first-child { padding-left: 0; border-left: 0; }
+@media (max-width: 899px) { html.hp-app .fx .fx-kpi-li:nth-child(odd) { padding-left: 0; border-left: 0; } html.hp-app .fx .fx-kpi-li:nth-child(n+3) { border-top: 1px solid hsl(var(--fx-rule)); } }
+html.hp-app .fx .fx-kpi { min-height: 0; padding: 1.25rem 0 1.25rem; border: 0; gap: .5rem; }
+html.hp-app .fx .fx-kpi-ico { display: none; }
+html.hp-app .fx .fx-kpi-head { padding-right: 1.5rem; font: 600 .6875rem/1.3 Inter, system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .fx-kpi-value { font: 600 clamp(2.25rem, 3.6vw, 3.25rem)/1 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.045em; }
+html.hp-app .fx .fx-kpi-value.is-na { font-weight: 500; color: hsl(var(--muted-foreground) / .6); }
+html.hp-app .fx .fx-kpi[data-tone="warn"] .fx-kpi-value { color: hsl(var(--fx-amber)); } html.hp-app .fx .fx-kpi[data-tone="danger"] .fx-kpi-value { color: hsl(var(--fx-red)); }
+html.hp-app .fx .fx-kpi-sub { font-size: .8125rem; line-height: 1.4; }
+html.hp-app .fx button.fx-kpi:hover, html.hp-app .fx a.fx-kpi:hover { border-color: transparent; box-shadow: none; }
+html.hp-app .fx button.fx-kpi:hover .fx-kpi-value, html.hp-app .fx a.fx-kpi:hover .fx-kpi-value { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: hsl(var(--fx-gold)); }
+html.hp-app .fx .fx-kpi-info { top: .75rem; right: 0; width: 1.5rem; height: 1.5rem; opacity: .55; } html.hp-app .fx .fx-kpi-info:hover { opacity: 1; background: transparent; }
+
+/* ---------- linhas (agenda, atenção, pacientes) ---------- */
+html.hp-app .fx .fx-appt { grid-template-columns: 5.5rem 1fr auto; gap: .25rem 1.25rem; align-items: baseline; padding: 1.125rem 0; border: 0; border-bottom: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-appt-time { min-width: 0; font: 600 1.625rem/1 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.03em; color: hsl(var(--primary)); }
+html.hp-app[data-skin="glass"] .fx .fx-appt-time { color: hsl(var(--gl-text)); }
+html.hp-app .fx .fx-appt[data-state="next"] .fx-appt-time { color: hsl(var(--fx-gold)); }
+html.hp-app .fx .fx-appt[data-state="done"] .fx-appt-time, html.hp-app .fx .fx-appt[data-state="bad"] .fx-appt-time { opacity: .6; }
+html.hp-app .fx .fx-appt-main b { font-size: 1.0625rem; font-weight: 650; white-space: normal; }
+html.hp-app .fx .fx-appt-end { grid-column: auto; justify-content: flex-end; flex-wrap: nowrap; gap: 1rem; }
+@media (max-width: 767px) { html.hp-app .fx .fx-appt { grid-template-columns: 4rem 1fr; } html.hp-app .fx .fx-appt-end { grid-column: 2; justify-content: flex-start; flex-wrap: wrap; } html.hp-app .fx .fx-appt-time { font-size: 1.25rem; } }
+html.hp-app .fx .fx-pill { height: auto; padding: 0; border-radius: 0; background: transparent; font-weight: 600; font-size: .8125rem; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .fx-pill[data-tone="info"] { color: hsl(var(--fx-blue)); } html.hp-app .fx .fx-pill[data-tone="done"] { background: transparent; color: hsl(var(--primary)); }
+html.hp-app[data-skin="glass"] .fx .fx-pill[data-tone="done"] { color: hsl(var(--gl-text)); }
+html.hp-app .fx .fx-pill[data-tone="warn"] { color: hsl(var(--fx-amber)); } html.hp-app .fx .fx-pill[data-tone="danger"] { color: hsl(var(--fx-red)); } html.hp-app .fx .fx-pill[data-tone="lilac"] { color: hsl(var(--fx-lilac)); }
+html.hp-app .fx .fx-att { padding: 1.125rem 0; border: 0; border-bottom: 1px solid hsl(var(--fx-rule)); gap: .5rem; }
+html.hp-app .fx .fx-att ul { gap: .375rem; font-size: .9375rem; } html.hp-app .fx .fx-att li svg { display: none; }
+html.hp-app .fx .fx-att li::before { content: ""; flex: none; width: .4375rem; height: .4375rem; margin-top: .5rem; border-radius: 50%; background: hsl(var(--fx-amber)); }
+html.hp-app .fx .fx-att[data-sev="high"] li::before { background: hsl(var(--fx-red)); }
+html.hp-app .fx .fx-att > div:first-child b { font-size: 1.0625rem; font-weight: 650; }
+/* carteira de pacientes: lista em linhas */
+html.hp-app .fx .fx-rows { display: block; margin: 0; padding: 0; border-top: 2px solid hsl(var(--fx-rule-strong)); }
+html.hp-app .fx .fx-rows > li { list-style: none; }
+html.hp-app .fx .fx-prow { display: grid; grid-template-columns: minmax(0, 2.2fr) 8.5rem minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr); gap: .5rem 1.5rem; align-items: center; padding: 1.0625rem 0; border-bottom: 1px solid hsl(var(--fx-rule)); color: inherit; text-decoration: none; }
+html.hp-app .fx .fx-prow:hover .fx-prow-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: hsl(var(--fx-gold)); }
+html.hp-app .fx .fx-prow-name { font: 650 1.0625rem/1.3 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.01em; overflow-wrap: anywhere; } html.hp-app .fx .fx-prow small { display: block; margin-top: .125rem; font-size: .8125rem; color: hsl(var(--muted-foreground)); font-family: Inter, system-ui, sans-serif; font-weight: 400; }
+html.hp-app .fx .fx-prow-col { font-size: .875rem; } html.hp-app .fx .fx-prow-col span { display: block; font: 600 .625rem/1 Inter, system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: hsl(var(--muted-foreground)); margin-bottom: .25rem; } html.hp-app .fx .fx-prow-col b { font-weight: 600; }
+html.hp-app .fx .fx-prow .fx-meter { height: 2px; border-radius: 0; margin-top: .375rem; }
+@media (max-width: 899px) { html.hp-app .fx .fx-prow { grid-template-columns: 1fr auto; } html.hp-app .fx .fx-prow-col { grid-column: 1 / -1; display: flex; gap: .5rem; align-items: baseline; } html.hp-app .fx .fx-prow-col span { margin: 0; min-width: 7.5rem; } }
+
+/* ---------- próximo atendimento (destaque tipográfico, sem bloco) ---------- */
+html.hp-app .fx .fx-next { display: grid; gap: .625rem; padding: 0 0 2rem; }
+html.hp-app .fx .fx-next-time { margin: 0; font: 600 clamp(3.25rem, 7vw, 5.5rem)/.95 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.055em; color: hsl(var(--primary)); font-variant-numeric: tabular-nums; }
+html.hp-app[data-skin="glass"] .fx .fx-next-time { color: hsl(var(--gl-text)); }
+html.hp-app .fx .fx-next-who { margin: 0; font: 650 1.625rem/1.2 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.02em; }
+html.hp-app .fx .fx-next-meta { margin: 0; font-size: 1rem; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .fx-next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-top: .75rem; }
+html.hp-app .fx .fx-quiet { margin: 0; max-width: 40rem; font-size: 1.0625rem; line-height: 1.55; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .fx-quiet b { color: hsl(var(--foreground)); font-weight: 600; }
+
+/* ---------- botões, filtros, notas, vazios ---------- */
+html.hp-app .fx .fx-btn { border-radius: .375rem; min-height: 2.625rem; padding: 0 1.125rem; font-weight: 650; letter-spacing: .005em; box-shadow: none; }
+html.hp-app:not([data-skin="glass"]) .fx .fx-btn-ghost { background: transparent; border-color: hsl(var(--fx-rule-strong) / .55); color: hsl(var(--primary)); }
+html.hp-app .fx .fx-btn-sm { min-height: 2.125rem; padding: 0 .875rem; }
+html.hp-app .fx .fx-chip { border-radius: .375rem; min-height: 2.25rem; background: transparent; box-shadow: none; }
+html.hp-app:not([data-skin="glass"]) .fx .fx-chip[aria-pressed="true"] { background: hsl(var(--primary)); }
+html.hp-app .fx .fx-empty { justify-items: start; text-align: left; padding: 1.25rem 0; gap: .25rem; border: 0; font-size: 1rem; }
+html.hp-app .fx .fx-empty > svg { display: none; } html.hp-app .fx .fx-empty b { font: 650 1.0625rem/1.3 Manrope, Inter, system-ui, sans-serif; }
+html.hp-app .fx .fx-note { padding: .25rem 0 .25rem .875rem; border-radius: 0; border-left: 2px solid hsl(var(--fx-gold)); background: transparent; font-size: .875rem; color: hsl(var(--muted-foreground)); }
+html.hp-app .fx .fx-note > svg { display: none; }
+html.hp-app .fx .fx-tabs { border-bottom-color: hsl(var(--fx-rule)); } html.hp-app .fx .fx-tabs button[aria-selected="true"] { border-bottom-width: 2px; }
+html.hp-app .fx .fx-fsec { border-radius: 0; border: 0; border-top: 1px solid hsl(var(--fx-rule)); background: transparent; } html.hp-app .fx .fx-fsec:last-of-type { border-bottom: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-fsec > summary { padding-left: 0; padding-right: 0; }
+html.hp-app .fx .fx-fsec-body { padding-left: 0; padding-right: 0; }
+html.hp-app .fx .fx-fichahead { padding: 0 0 1.5rem; border: 0; border-bottom: 1px solid hsl(var(--fx-rule)); gap: 1.5rem; }
+html.hp-app .fx .fx-fichahead h2 { font: 700 1.75rem/1.15 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.03em; }
+
+/* ---------- gráficos: traço fino ---------- */
+html.hp-app .fx .fx-chart { padding: 1.25rem 0 0; border: 0; border-top: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-chart h3 { font: 700 1rem/1.3 Manrope, Inter, system-ui, sans-serif; }
+html.hp-app .fx .fx-bar-fill { max-width: 1.25rem; border-radius: 0; }
+html.hp-app .fx .fx-hbar-track { height: 4px; border-radius: 0; } html.hp-app .fx .fx-hbar-track i { border-radius: 0; }
+html.hp-app .fx .fx-meter { height: 3px; border-radius: 0; } html.hp-app .fx .fx-meter i { border-radius: 0; }
+html.hp-app .fx .fx-week { gap: 0; border-top: 1px solid hsl(var(--fx-rule)); }
+html.hp-app .fx .fx-day { border: 0; border-top: 2px solid transparent; border-radius: 0; padding: .625rem .25rem; } html.hp-app .fx .fx-day[data-today="1"] { border-top-color: hsl(var(--fx-gold)); box-shadow: none; }
+html.hp-app .fx .fx-day b { font: 600 1.375rem/1.2 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.03em; }
+html.hp-app .fx .fx-daycol { border: 0; border-top: 2px solid hsl(var(--fx-rule)); padding: .625rem 0; } html.hp-app .fx .fx-daycol[data-today="1"] { border-top-color: hsl(var(--fx-gold)); box-shadow: none; }
+html.hp-app .fx .fx-mini { border-radius: 0; border: 0; border-bottom: 1px solid hsl(var(--fx-rule)); border-left: 2px solid hsl(var(--primary)); background: transparent; }
+html.hp-app .fx .fx-month-d { border-radius: 0; background: transparent; } html.hp-app .fx .fx-month-n { border-radius: 0; }
+html.hp-app .fx .fx-tbl th { font-size: .625rem; letter-spacing: .12em; } html.hp-app .fx .fx-tbl td { padding-top: .875rem; padding-bottom: .875rem; }
+html.hp-app .fx .fx-media { border-radius: 0; }
+
+/* linhas simples (listas curtas: registros pendentes, atalhos) */
+html.hp-app .fx .fx-row { display: flex; align-items: baseline; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid hsl(var(--fx-rule)); list-style: none; }
+html.hp-app .fx .fx-row b { font-weight: 650; font-size: 1rem; } html.hp-app .fx .fx-row-meta { font-size: .8125rem; color: hsl(var(--muted-foreground)); }
+
+/* busca e campos de filtro: só o fio inferior, sem caixa arredondada */
+html.hp-app .fx .fx-search input.hp-input { border-radius: 0; border: 0; border-bottom: 1px solid hsl(var(--fx-rule-strong) / .6); background: transparent; box-shadow: none; padding-left: 2rem !important; }
+html.hp-app .fx .fx-search input.hp-input:focus-visible { outline: 0; border-bottom: 2px solid hsl(var(--fx-gold)); }
+html.hp-app .fx .fx-search svg { left: .25rem; }
+
+html.hp-app .fx .fx-kpi-value.is-na { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
+/* componentes antigos reaproveitados nas seções (formulários, ficha, agenda): também em fios */
+html.hp-app .fx :is(.hp-card, section.border.bg-card, [data-testid="presentation-entry"]) { background: transparent; border: 0; border-top: 1px solid hsl(var(--fx-rule)); border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-left: 0; padding-right: 0; }
+html.hp-app[data-skin="glass"] .fx :is(.hp-card, section.border.bg-card, [data-testid="presentation-entry"]) { background: transparent; border-color: hsl(var(--fx-rule)); box-shadow: none; }
+html.hp-app .fx .hp-badge { border-radius: .25rem; }
+
+/* tema glass: sem contorno de caixa; só os fios das linhas */
+html.hp-app[data-skin="glass"] .fx :is(.fx-kpi, .fx-pcard, .fx-empty, .fx-fichahead, .fx-day, .fx-fsec, .fx-mini, .fx-surface) { border-width: 0; }
+html.hp-app[data-skin="glass"] .fx :is(.fx-att, .fx-appt, .fx-fichahead) { border-width: 0 0 1px 0; border-style: solid; border-color: hsl(var(--fx-rule)); }
+html.hp-app[data-skin="glass"] .fx :is(.fx-chart, .fx-surface.fx-pad, .fx-fsec) { border-width: 1px 0 0 0; border-style: solid; border-color: hsl(var(--fx-rule)); }
+html.hp-app[data-skin="glass"] .fx .fx-daycol { border-width: 2px 0 0 0; border-style: solid; border-color: hsl(var(--fx-rule)); }
+html.hp-app[data-skin="glass"] .fx .fx-daycol[data-today="1"] { border-top-color: hsl(var(--fx-gold)); }
+html.hp-app[data-skin="glass"] .fx .fx-mini { border-width: 0 0 1px 2px; border-style: solid; border-color: hsl(var(--fx-rule)); border-left-color: hsl(var(--gl-text-2, 205 30% 80%)); }

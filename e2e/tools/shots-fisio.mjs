@@ -27,12 +27,13 @@ const ROUTES = [
   ["inicio", "/fisio"], ["pacientes", "/fisio/pacientes"], ...(person ? [["ficha", `/fisio/pacientes?pessoa=${person}`]] : []),
   ...(enr?.id ? [["avaliacao", `/apresentacao/avaliacao/${enr.id}`]] : []), ["agenda", "/fisio/agenda"], ["meu-dia", "/fisio/dia"], ["desempenho", "/fisio/desempenho"], ["repasses", "/fisio/repasses"], ["exercicios", "/fisio/treinos"], ["chamados", "/fisio/chamados"],
 ].filter(([n]) => !only || only.split(",").includes(n));
-const SIZES = [["desktop", 1440, 900], ["tablet", 820, 1100], ["celular", 390, 844]];
+const SIZES = [["desktop", 1440, 900], ["tablet", 820, 1100], ["celular", 390, 844]].filter(([n]) => !process.env.ONLY_SIZE || process.env.ONLY_SIZE.split(",").includes(n));
 const browser = await chromium.launch({ channel: "msedge" });
 let bad = 0;
 for (const [sn, w, h] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: "pt-BR" });
   await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [storageKey, JSON.stringify(session)]);
+  if (process.env.SKIN) await ctx.addInitScript((sk) => localStorage.setItem("hp-theme-v2", sk), process.env.SKIN);   // light | dark | glass (padrão do app: glass)
   const page = await ctx.newPage(); const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|ERR_BLOCKED|Failed to load resource/.test(m.text())) errors.push(m.text()); });

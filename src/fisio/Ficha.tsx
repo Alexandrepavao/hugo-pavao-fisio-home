@@ -29,7 +29,7 @@ const Ficha = ({ person }: { person: string }) => {
   const [sp, setSp] = useSearchParams(); const raw = sp.get("aba") as TabId | null; const tab: TabId = TABS.some((t) => t.id === raw) ? raw! : "resumo";
   const port = usePortfolio(); const p = port.data?.find((x) => x.person_id === person);
   const firstName = (p?.name ?? "").split(" ")[0];
-  useRegisterPageMeta({ title: p ? `Ficha de ${firstName}` : "Ficha do paciente", description: "Resumo do que importa agora; edite em cada seção." });
+  useRegisterPageMeta({ title: p ? p.name : "Ficha do paciente", description: "Ficha do paciente: o que importa agora no resumo e, nas seções, tudo para editar." });
   const setTab = (id: string) => { const n = new URLSearchParams(sp); if (id === "resumo") n.delete("aba"); else n.set("aba", id); setSp(n, { replace: true }); };
   const journey = useQuery({ queryKey: ["pro-journey", person], retry: false, queryFn: async () => { const { data, error } = await supabase.rpc("professional_journey", { p_person: person }); if (error) throw error; return data as { goals?: { title: string; status: string; target_date: string | null }[] }; } });
   const goal = journey.data?.goals?.find((g) => g.status === "active");
@@ -43,7 +43,7 @@ const Ficha = ({ person }: { person: string }) => {
       <Link to="/fisio/pacientes" className="fx-link"><ArrowLeft size={14} aria-hidden />Pacientes</Link>
       <header className="fx-fichahead fx-surface" data-testid="file-head">
         <Avatar name={p.name} size="lg" />
-        <div className="min-w-0"><h2>{p.name}</h2><div className="mt-1 flex flex-wrap items-center gap-2">{enr}<span className="text-[13px] text-muted-foreground">{[p.unit, p.birth_year ? `nascido(a) em ${p.birth_year}` : null].filter(Boolean).join(" · ")}</span></div></div>
+        <div className="min-w-0"><div className="flex flex-wrap items-center gap-2">{enr}<span className="text-[13px] text-muted-foreground">{[p.unit, p.birth_year ? `nascido(a) em ${p.birth_year}` : null].filter(Boolean).join(" · ")}</span></div></div>
         <dl className="fx-fichahead-facts m-0">
           <div><dt>Objetivo principal</dt><dd className="m-0"><b>{journey.isLoading ? "…" : goal ? goal.title : "Ainda não definido"}</b></dd></div>
           <div><dt>Próximo atendimento</dt><dd className="m-0"><b>{p.next_at ? fullDate(p.next_at) : "Sem retorno marcado"}</b></dd></div>
