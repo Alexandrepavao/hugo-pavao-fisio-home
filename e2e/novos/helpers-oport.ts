@@ -1,7 +1,7 @@
 // Auxiliares do módulo HP Oportunidades (somente Dev/sandbox): chamam as MESMAS funções do banco que a interface usa, com a sessão de cada conta de QA.
 import { api, signIn, type Session } from "../helpers";
 
-export const Q = { manager: "qa.manager@hp-test.dev", financeiro: "qa.financeiro@hp-test.dev", parceiro: "qa.parceiro@hp-test.dev", aluno: "qa.aluno@hp-test.dev", paciente: "qa.paciente@hp-test.dev", comercial: "qa.comercial@hp-test.dev" };
+export const Q = { manager: "qa.manager@hp-test.dev", financeiro: "qa.financeiro@hp-test.dev", parceiro: "qa.parceiro@hp-test.dev", aluno: "qa.aluno@hp-test.dev", paciente: "qa.paciente@hp-test.dev", comercial: "qa.comercial@hp-test.dev", fisio: "qa.fisio@hp-test.dev" };
 
 export async function rpcOk<T = unknown>(s: Session, fn: string, body: Record<string, unknown> = {}): Promise<T> {
   const r = await api(s).rpc(fn, body); if (r.status >= 300) throw new Error(`${fn}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`); return r.body as T;

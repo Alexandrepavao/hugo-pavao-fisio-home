@@ -107,7 +107,7 @@ const PatientEvolution = lazy(() => import("./portal/PatientPages").then((m) => 
 const PatientTraining = lazy(() => import("./portal/PatientPages").then((m) => ({ default: m.PatientTraining })));
 const PatientMore = lazy(() => import("./portal/PatientPages").then((m) => ({ default: m.PatientMore })));
 const PhysioShell = lazy(() => import("./fisio/FisioShell"));
-const PhysioHome = lazy(() => import("./fisio/Home"));
+const PhysioHome = lazy(() => import("./fisio/PartnerHome"));   // Início por papel: fisioterapeuta = painel; parceiro = atalhos
 const PhysioPatients = lazy(() => import("./fisio/Patients"));
 const PhysioAgenda = lazy(() => import("./fisio/Agenda"));
 const PhysioSettings = lazy(() => import("./fisio/Settings"));
@@ -338,7 +338,7 @@ const App = () => (
               </Route>
               {/* Portal do fisioterapeuta: reaproveita as telas de agenda, acompanhamento, Meu dia e resumo dentro da casca própria. */}
               <Route path="/fisio/apresentar" element={g(["physio"], <DemoPresenter />)} />
-              <Route path="/fisio" element={g(["physio"], <PhysioShell />)}>
+              <Route path="/fisio" element={g(["physio", "partner"], <PhysioShell />)}>
                 <Route index element={<PhysioHome />} />
                 <Route path="pacientes" element={<PhysioPatients />} />
                 <Route path="agenda" element={<PhysioAgenda />} />

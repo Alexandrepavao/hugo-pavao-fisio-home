@@ -100,7 +100,7 @@ test.describe.serial("@novo Portal do fisioterapeuta v2 — fase 2", () => {
     await side.getByRole("link", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/(aluno|academy)(\?sem=1)?$/, { timeout: 30_000 });
     await page.getByRole("link", { name: /Voltar ao Portal/ }).first().click(); await expect(page).toHaveURL(/\/fisio$/, { timeout: 30_000 });
     await page.setViewportSize({ width: 390, height: 844 }); await page.reload(); await expect(page.getByTestId("physio-home")).toBeVisible({ timeout: 40_000 });
-    await page.getByTestId("portal-conta").click(); await page.getByRole("menuitem", { name: "Academy", exact: true }).click(); await expect(page).toHaveURL(/\/(aluno|academy)(\?sem=1)?$/, { timeout: 30_000 }); await noHScroll(page, "Academy/celular");
+    await page.getByTestId("tab-mais").click(); await page.getByRole("menuitem", { name: "Academy", exact: true }).click();   // no celular o menu único fica no "Mais" da barra inferior await expect(page).toHaveURL(/\/(aluno|academy)(\?sem=1)?$/, { timeout: 30_000 }); await noHScroll(page, "Academy/celular");
     expect(errors.filter((x) => !/maplibre|tiles|net::/i.test(x)), errors.join("\n")).toEqual([]);
   });
 });

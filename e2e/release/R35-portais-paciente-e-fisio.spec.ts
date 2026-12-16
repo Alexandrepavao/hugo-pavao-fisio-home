@@ -46,12 +46,13 @@ test.describe.serial("@release Portais do paciente e do fisio", () => {
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  test("fisio no celular: barra inferior com 5 abas e sem rolagem lateral", async ({ page }) => {
+  test("fisio no celular: barra inferior com 4 abas + Mais e sem rolagem lateral", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await uiLogin(page, QA.fisio, PASS); await expect(page).toHaveURL(/\/fisio$/, { timeout: 40_000 });
     await expect(page.getByTestId("physio-home")).toBeVisible({ timeout: 30_000 });
     const bar = page.getByRole("navigation", { name: "Seções" });
-    for (const t of ["Início", "Pacientes", "Agenda", "Meu dia", "Desempenho"]) await expect(bar.getByRole("link", { name: t })).toBeVisible();
+    for (const t of ["Início", "Pacientes", "Agenda", "Oportunidades"]) await expect(bar.getByRole("link", { name: t })).toBeVisible();
+    await expect(bar.getByTestId("tab-mais")).toBeVisible();
     const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); expect(w.sw, `rolagem lateral (${w.sw} > ${w.iw})`).toBeLessThanOrEqual(w.iw + 1);
   });
 

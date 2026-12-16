@@ -6,6 +6,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { useAppTheme } from "@/components/hp/theme";
 import { useMeuAcesso } from "@/academy/data";
 import { ROLE_LABEL } from "@/components/hp/nav";
+import { FisioChrome } from "@/fisio/FisioShell";
 
 /** Layout da área do aluno/paciente/parceiro: mesma identidade da gestão, navegação superior simples. */
 const PortalShell = ({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) => {
@@ -15,6 +16,8 @@ const PortalShell = ({ title, subtitle, actions, children }: { title: string; su
   const isStaff = hasRole("manager", "ops_admin", "unit_manager", "sales", "finance", "physio", "teacher");
   const acesso = useMeuAcesso();   // quem é só paciente não vê o item Academy (o conteúdo é bloqueado no servidor de qualquer forma)
   const academy = isStaff || hasRole("partner") || (!!acesso.data && acesso.data.state !== "none");
+  // fisioterapeuta e parceiro são a mesma pessoa: veem estas telas DENTRO do Portal do Fisioterapeuta (menu único); os demais perfis mantêm a casca simples
+  if (hasRole("physio", "partner")) return <FisioChrome title={title} description={subtitle} actions={actions}>{children}</FisioChrome>;
   return (
     <div className="min-h-screen" style={{ background: "hsl(var(--background))" }}>
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-card focus:px-3 focus:py-2 focus:rounded">Ir para o conteúdo</a>
