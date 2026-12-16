@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Users } from "lucide-react";
 import { useRegisterPageMeta } from "@/components/hp/pageMeta";
 import { normalizeSearch } from "./search";
+import { useAuth } from "@/auth/AuthProvider";
 import { usePortfolio, type Portfolio } from "./data";
 import Ficha from "./Ficha";
 import { ChipGroup, Empty, ErrorBox, Loading, Meter, Note, PatientCard, SearchBox, StatusPill, dateBR, timeBR } from "./ui";
@@ -26,7 +27,7 @@ const Patients = () => {
 
 const Wallet = ({ sp, setSp }: { sp: URLSearchParams; setSp: (n: URLSearchParams, o?: { replace?: boolean }) => void }) => {
   useRegisterPageMeta({ title: "Pacientes", description: "Sua carteira: quem atender, quem acompanhar e quem precisa de retorno." });
-  const q = usePortfolio();
+  const q = usePortfolio(); const { hasRole } = useAuth();
   const text = sp.get("q") ?? ""; const estado = FILTERS.some((f) => f.id === sp.get("estado")) ? sp.get("estado")! : "todos"; const unit = sp.get("unidade") ?? ""; const page = Math.max(1, Number(sp.get("pagina")) || 1);
   const set = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v && !(k === "estado" && v === "todos")) n.set(k, v); else n.delete(k); if (k !== "pagina") n.delete("pagina"); setSp(n, { replace: true }); };
   const all = useMemo(() => q.data ?? [], [q.data]);
@@ -44,7 +45,7 @@ const Wallet = ({ sp, setSp }: { sp: URLSearchParams; setSp: (n: URLSearchParams
         </div>
         <ChipGroup label="Filtrar por situação" value={estado} onChange={(v) => set("estado", v)} options={FILTERS.map((f) => ({ id: f.id, label: f.label, count: q.data ? base.filter(f.test).length : undefined }))} />
       </div>
-      {q.isLoading ? <Loading rows={4} h="7rem" /> : q.error ? <ErrorBox onRetry={() => void q.refetch()} /> : all.length === 0 ? (
+      {q.isLoading ? <Loading rows={4} h="7rem" /> : q.error ? (hasRole("physio") ? <ErrorBox onRetry={() => void q.refetch()} /> : <Empty title="Ainda não há pacientes vinculados a você">Quem entra como parceiro não tem carteira de atendimento. Seus pacientes aparecem aqui quando houver vínculo com você.</Empty>) : all.length === 0 ? (
         <Empty icon={Users} title="Você ainda não tem pacientes vinculados">O vínculo é criado pelo gestor da unidade ou quando uma avaliação sua é agendada. Só pacientes com vínculo ativo aparecem aqui.</Empty>
       ) : list.length === 0 ? <Empty icon={Users} title="Nenhum paciente com estes filtros" action={<button type="button" className="fx-btn fx-btn-ghost fx-btn-sm" onClick={() => setSp(new URLSearchParams(), { replace: true })}>Limpar filtros</button>}>Tente outro nome ou outra situação.</Empty> : (<>
         <p className="m-0 text-[13px] text-muted-foreground" role="status">{list.length} de {all.length} paciente(s)</p>

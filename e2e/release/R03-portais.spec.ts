@@ -63,7 +63,7 @@ test.describe.serial("@release Portais (paciente e parceiro)", () => {
     }
     S.partnerPerson = person;
     await page.goto("/parceiro");
-    await expect(page.getByRole("heading", { name: "Portal do parceiro" }).or(page.getByText("Portal do parceiro")).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Indicações" }).or(page.getByText("Indicações")).first()).toBeVisible();
     await page.getByLabel("Especialidade").fill(`Ortopedia ${runId}`); await page.getByRole("button", { name: "Salvar perfil" }).click();
     await expect(page.getByText("Perfil atualizado.")).toBeVisible();
     expect((await api(parceiro).get("partner_profiles?select=specialty")).body[0].specialty).toBe(`Ortopedia ${runId}`);

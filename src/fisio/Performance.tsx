@@ -5,7 +5,8 @@ import { useRegisterPageMeta } from "@/components/hp/pageMeta";
 import MySummary from "@/pages/admin/MySummary";
 import { addDays, brl, dayOf, dayStartIso, periodBounds, pct, plural, useHome, useKpis, useKpisExtra, useMyAppointments, useOccupancyWeekly, usePortfolio, weekStart, ymd } from "./data";
 import { PERIODS, periodLabel, rangeOf } from "./period";
-import { Bars, ChartCard, ChipGroup, ErrorBox, HBars, Kpi, KpiRow, Loading, Meter, Note, Section, Tabs, dateBR } from "./ui";
+import { useAuth } from "@/auth/AuthProvider";
+import { Bars, ChartCard, ChipGroup, Empty, ErrorBox, HBars, Kpi, KpiRow, Loading, Meter, Note, Section, Tabs, dateBR } from "./ui";
 
 const num = (v: number | null | undefined) => (v == null ? null : String(v).replace(".", ","));
 
@@ -24,7 +25,7 @@ const Performance = () => {
 };
 
 const Indicators = ({ from, to, per, onPer }: { from: string; to: string; per: string; onPer: (v: string) => void }) => {
-  const k = useKpis(from, to); const x = useKpisExtra(from, to); const occ = useOccupancyWeekly(8); const port = usePortfolio(); const home = useHome();
+  const physio = useAuth().hasRole("physio"); const k = useKpis(from, to); const x = useKpisExtra(from, to); const occ = useOccupancyWeekly(8); const port = usePortfolio(); const home = useHome();
   const today = ymd(new Date()); const w0 = addDays(weekStart(today), -49);   // 8 semanas (a atual + 7 anteriores)
   const appts = useMyAppointments(home.data?.professional.id, dayStartIso(w0), dayStartIso(addDays(weekStart(today), 7)));
   const weeks = useMemo(() => {
@@ -33,6 +34,7 @@ const Indicators = ({ from, to, per, onPer }: { from: string; to: string; per: s
     return { data: starts.map((s) => ({ label: dateBR(`${s}T12:00:00Z`), value: c.get(s) ?? 0, tone: s === weekStart(today) ? ("info" as const) : ("primary" as const) })), n };
   }, [appts.data, w0, today]);
   if (k.isLoading) return <Loading rows={3} h="7rem" />;
+  if ((k.error || !k.data) && !physio) return <Empty title="Sem indicadores de atendimento">Os indicadores aparecem para quem atende pacientes na HP.</Empty>;
   if (k.error || !k.data) return <ErrorBox onRetry={() => void k.refetch()} />;
   const d = k.data; const A = d.agenda; const scope = `somente os seus atendimentos · ${periodLabel(per).toLowerCase()} (${dateBR(from + "T12:00:00Z", { day: "2-digit", month: "2-digit", year: "2-digit" })} a ${dateBR(to + "T12:00:00Z", { day: "2-digit", month: "2-digit", year: "2-digit" })})`;
   const P = { period: periodLabel(per) + ", fuso de Brasília", scope: "somente os seus atendimentos" };

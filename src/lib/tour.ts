@@ -13,6 +13,6 @@ export const homeFor = (hasRole: (...r: AppRole[]) => boolean): string => {
   // fisioterapeuta SEM papel de gestão cai direto no portal dele; quem também gere a clínica segue para o painel
   if (hasRole("physio") && !hasRole("manager", "ops_admin", "unit_manager", "sales", "finance", "teacher")) return "/fisio";
   if (hasRole(...STAFF)) return "/admin";
-  if (hasRole("partner")) return "/parceiro";
+  if (hasRole("partner")) return "/fisio";   // parceiro é fisioterapeuta parceiro: entra no mesmo portal
   return "/paciente";
 };

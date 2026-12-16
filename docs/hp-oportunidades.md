@@ -111,3 +111,12 @@ SQL N24 (41, trava aberta só dentro de transação desfeita) · Vitest do adapt
 - Aplicar a pendente 181 e ligar `real_payments_enabled` **por SQL conferido** (não há botão de propósito).
 - **Falta um pacote de R$ 1,00:** o menor pacote é R$ 400 e a tela só cria novas versões de pacotes existentes. Opções: versão temporária de um pacote (1 crédito por R$ 1,00, depois voltar) ou um pacote de teste dedicado criado por SQL e desativado em seguida.
 - Fazer backup antes (produção sem backup automático) e, na 1ª chamada, registrar o nome do campo da URL (`checkout_link_keys`) e confirmar o handle sem `$`. Estorno do R$ 1,00 pelo app da InfinitePay e registro na tela.
+
+## 8. Portal único do fisioterapeuta e parceiro (16/12/2026)
+
+- **Parceiro = fisioterapeuta parceiro da HP.** O parceiro (papel `partner`) passa a entrar em `/fisio`; o login e "Voltar ao Portal" levam para lá. A rota `/parceiro` continua, agora com o nome **Indicações** e dentro da mesma casca.
+- **Menu único em três grupos:** Atendimento (Início, Pacientes, Agenda, Meu dia, Desempenho, Repasses, Biblioteca, Chamados, Configurações) · Crescer (Oportunidades, Indicações) · Aprender (Academy, Pesquisas, Tutorial). No celular: Início, Pacientes, Agenda, Oportunidades e **Mais**.
+- Oportunidades, Indicações, Pesquisas e Tutorial usam a casca do portal (`FisioChrome`) quando a pessoa é fisioterapeuta ou parceiro; paciente e aluno mantêm a casca simples.
+- **Parceiro sem papel de fisioterapeuta:** Início próprio com atalhos; Pacientes e Desempenho mostram aviso claro (sem carteira de atendimento) em vez de erro; Desempenho some do menu. A autorização real continua no RLS e nas funções do banco.
+- **Elegibilidade (migration 20261216000250):** o papel de fisioterapeuta ativo vale como parceria. A **habilitação com registro no conselho continua obrigatória**; módulo desligado, papel revogado ou habilitação pendente continuam bloqueando. Teste SQL N26; E2E N64.
+- Não liga o módulo, o sandbox nem o pagamento real em produção.

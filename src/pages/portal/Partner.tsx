@@ -18,7 +18,7 @@ const Partner = () => {
   const link = code.data ? `${window.location.origin}/?ref=${code.data}` : "";
   const OB: Record<string, string> = { contrato: "Contrato", formacao: "Formação", integracao: "Integração" };
   return (
-    <PortalShell title="Portal do parceiro">
+    <PortalShell title="Indicações" subtitle="Seu perfil de parceiro, o programa de indicação e o que já foi autorizado a receber.">
       <Msg m={msg} />
       <OportunidadesEntrada />
       <State loading={profile.isLoading} error={profile.error} empty={!p} emptyText="Seu cadastro de parceiro ainda não foi aprovado." />

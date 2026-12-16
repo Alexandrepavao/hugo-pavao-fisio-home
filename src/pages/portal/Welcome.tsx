@@ -25,7 +25,7 @@ const GROUPS: Group[] = [
     { icon: GraduationCap, title: "Academy", text: "Se você tem cursos ou conteúdos liberados, eles aparecem no menu Academy.", to: "/aluno", cta: "Abrir a Academy" },
   ] },
   { role: "partner", heading: "Para você, parceiro(a)", intro: "Acompanhe as suas indicações e os repasses.", tips: [
-    { icon: Handshake, title: "Portal do parceiro", text: "Suas indicações, o andamento de cada uma e os repasses ficam no seu portal.", to: "/parceiro", cta: "Abrir o portal" },
+    { icon: Handshake, title: "Indicações", text: "Suas indicações, o andamento de cada uma e os repasses ficam no seu portal.", to: "/parceiro", cta: "Abrir o portal" },
   ] },
   { role: "sales", heading: "Para você, do comercial", intro: "Leads, funil e metas.", tips: [
     { icon: Users, title: "CRM", text: "Os seus leads e oportunidades em funis separados por tipo (paciente, fisioterapeuta, Academy e empresa), com tarefas e metas.", to: "/admin/crm", cta: "Abrir o CRM" },

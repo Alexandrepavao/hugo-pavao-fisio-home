@@ -51,7 +51,7 @@ export const useEquipe = () => useAuth().hasRole("manager", "ops_admin", "teache
 /** Para onde "voltar ao Portal HP" leva, conforme o papel. */
 export const usePortal = () => {
   const { hasRole } = useAuth();
-  return hasRole("physio") ? "/fisio" : hasRole("partner") ? "/parceiro" : hasRole("manager", "ops_admin", "unit_manager", "sales", "finance", "teacher") ? "/admin" : "/paciente";
+  return hasRole("physio", "partner") ? "/fisio" : hasRole("manager", "ops_admin", "unit_manager", "sales", "finance", "teacher") ? "/admin" : "/paciente";
 };
 
 // ------------------------------------------------------------------ conteúdo do aluno
