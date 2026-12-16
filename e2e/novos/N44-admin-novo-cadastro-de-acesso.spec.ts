@@ -32,9 +32,9 @@ test.describe.serial("@novo HP — novo cadastro de acesso (gestão)", () => {
   test("1. o gestor cadastra uma pessoa da equipe e o convite fica ligado ao cadastro", async ({ browser }) => {
     const c = await browser.newContext(); await loginAs(c, QA.manager); const p = await c.newPage();
     await p.goto("/admin/equipe"); await expect(p.getByTestId("team-register")).toBeVisible({ timeout: 30_000 });
-    const papeis = await p.locator("#ir option").allTextContents(); expect(papeis).not.toContain("Paciente/aluno"); expect(papeis).not.toContain("Parceiro");   // pacientes e parceiros entram por Pessoas
+    await expect(p.getByTestId("area-member")).toHaveCount(0); await expect(p.getByTestId("area-partner")).toHaveCount(0);   // pacientes e parceiros entram por Pessoas
     await p.locator("#in").fill(NOME_COM); await p.locator("#ie").fill(EMAIL("com")); await p.locator("#ip").fill(FONE);
-    await p.locator("#ir").selectOption("sales"); await p.locator("#iu").selectOption({ value: S.unit });
+    await p.getByTestId("area-sales").check(); await p.locator("#iu").selectOption({ value: S.unit });
     await p.getByTestId("team-register-btn").click();
     await expect(p.getByText(new RegExp(`Cadastro de ${NOME_COM} criado`))).toBeVisible({ timeout: 30_000 });
     const d = await q1<{ pessoas: number; staff: number; email: number; fone: number; convite: number; ligado: number }>(`select
@@ -52,7 +52,7 @@ test.describe.serial("@novo HP — novo cadastro de acesso (gestão)", () => {
   test("2. cadastro parecido pede confirmação e cancelar não cria nada", async ({ browser }) => {
     const c = await browser.newContext(); await loginAs(c, QA.manager); const p = await c.newPage();
     await p.goto("/admin/equipe"); await expect(p.getByTestId("team-register")).toBeVisible({ timeout: 30_000 });
-    await p.locator("#in").fill(NOME_COM); await p.locator("#ie").fill(EMAIL("com")); await p.locator("#ir").selectOption("sales"); await p.locator("#iu").selectOption({ value: S.unit });
+    await p.locator("#in").fill(NOME_COM); await p.locator("#ie").fill(EMAIL("com")); await p.getByTestId("area-sales").check(); await p.locator("#iu").selectOption({ value: S.unit });
     await p.getByTestId("team-register-btn").click();
     const dlg = p.getByRole("dialog"); await expect(dlg).toContainText("Já existe um cadastro parecido", { timeout: 30_000 }); await dlg.getByRole("button", { name: /cancelar/i }).click();
     await expect(p.getByText("Nada foi criado.")).toBeVisible();
@@ -77,7 +77,7 @@ test.describe.serial("@novo HP — novo cadastro de acesso (gestão)", () => {
   test("4. fisioterapeuta nasce com cadastro de profissional e o portal abre", async ({ browser }) => {
     const c = await browser.newContext(); await loginAs(c, QA.manager); const p = await c.newPage();
     await p.goto("/admin/equipe"); await expect(p.getByTestId("team-register")).toBeVisible({ timeout: 30_000 });
-    await p.locator("#in").fill(NOME_FIS); await p.locator("#ie").fill(EMAIL("fis")); await p.locator("#ir").selectOption("physio"); await p.locator("#iu").selectOption({ value: S.unit });
+    await p.locator("#in").fill(NOME_FIS); await p.locator("#ie").fill(EMAIL("fis")); await p.getByTestId("area-physio").check(); await p.locator("#iu").selectOption({ value: S.unit });
     await p.getByTestId("team-register-btn").click(); await expect(p.getByText(new RegExp(`Cadastro de ${NOME_FIS} criado`))).toBeVisible({ timeout: 30_000 });
     const pr = await q1<{ n: number; un: number; conv: number }>(`select (select count(*)::int from public.professionals pr join public.people pe on pe.id = pr.person_id where pr.display_name = '${NOME_FIS}' and pe.full_name = '${NOME_FIS}') n,
       (select count(*)::int from public.professional_units pu join public.professionals pr on pr.id = pu.professional_id where pr.display_name = '${NOME_FIS}' and pu.unit_id = '${S.unit}') un,
@@ -98,7 +98,7 @@ test.describe.serial("@novo HP — novo cadastro de acesso (gestão)", () => {
       insert into public.role_assignments (org_id, user_id, role, unit_id, valid_from) values ('${S.org}', '${S.uOps}', 'ops_admin', null, now() - interval '5 minutes') on conflict do nothing   -- vigência no passado: o relógio do navegador pode estar alguns instantes atrás do banco`);
     const c = await browser.newContext(); await loginAs(c, EMAIL("ops")); const p = await c.newPage();
     await p.goto("/admin/equipe"); await expect(p.getByTestId("team-register")).toBeVisible({ timeout: 45_000 });
-    const papeis = await p.locator("#ir option").allTextContents(); expect(papeis).not.toContain("Gestor"); expect(papeis).not.toContain("Administrador operacional"); expect(papeis).toContain("Comercial");
+    await expect(p.getByTestId("area-manager")).toHaveCount(0); await expect(p.getByTestId("area-ops_admin")).toHaveCount(0); await expect(p.getByTestId("area-sales")).toHaveCount(1);
     await c.close();
   });
 });
