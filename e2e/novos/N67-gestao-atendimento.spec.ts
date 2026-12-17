@@ -9,12 +9,13 @@ test.use({ timezoneId: "America/Sao_Paulo", locale: "pt-BR", viewport: { width: 
 test.describe.serial("@novos Gestão de atendimento (Sprint 02.2)", () => {
   test.setTimeout(180_000);
   const nameA = `Ana Atend ${runId}`; const nameB = `Bia Atend ${runId}`; const nameC = `Caio Atend ${runId}`;
-  let convA = ""; let convB = ""; let convC = ""; let comId = ""; let mgrId = ""; let gesId = "";
+  let acctPh = ""; let convA = ""; let convB = ""; let convC = ""; let comId = ""; let mgrId = ""; let gesId = "";
   const ids = () => `select id from public.people where full_name in ('${nameA}', '${nameB}', '${nameC}')`;
   const clean = async () => {
     await devSql(`set session_replication_role = replica; delete from public.crm_messages where conversation_id in (select id from public.crm_conversations where person_id in (${ids()}))`).catch(() => null);
     await devSql(`delete from public.crm_tasks where person_id in (${ids()})`);
     await devSql(`delete from public.crm_conversations where person_id in (${ids()})`);
+    if (acctPh) await devSql(`delete from public.chat_accounts where phone_number_id = '${acctPh}'`).catch(() => null);
     await devSql(`delete from public.opportunities where person_id in (${ids()})`);
     await devSql(`delete from public.person_contacts where person_id in (${ids()})`).catch(() => null);
     await devSql(`delete from public.person_kinds where person_id in (${ids()})`).catch(() => null);
@@ -123,5 +124,42 @@ test.describe.serial("@novos Gestão de atendimento (Sprint 02.2)", () => {
     await page.getByTestId("conv-item").filter({ hasText: nameC }).click(); await page.getByTestId("conv-team").click();
     await expect(page.getByRole("dialog").getByTestId("conv-history-item").filter({ hasText: "Devolveu à fila" }).first()).toBeVisible({ timeout: 20_000 });
     expect(errors, errors.join("\n")).toEqual([]);
+  });
+
+  test("Duas respostas simultâneas pelo HP Chat: só uma é preparada para a Meta; a outra é recusada antes de qualquer envio", async () => {
+    const com = await signIn(QA.comercial); const ges = await signIn(QA.gestorUnidade);
+    const ph = acctPh = `7${String(Date.now()).slice(-14)}`;                       // número de teste (só existe no Dev), removido no fim
+    await devSql(`insert into public.chat_accounts (org_id, unit_id, phone_number_id, waba_id, rollout) select org_id, unit_id, '${ph}', '8${ph.slice(1)}', 'team' from public.crm_conversations where id = '${convB}'`);
+    await devSql(`delete from public.crm_conversation_participants where conversation_id = '${convB}'`);
+    await devSql(`update public.crm_conversations set last_customer_message_at = now(), last_inbound_at = now() where id = '${convB}'`);
+    const before = ((await devSql(`select count(*)::int n from public.crm_messages where conversation_id = '${convB}' and direction = 'outbound' and delivery = 'whatsapp_cloud'`)) as { n: number }[])[0].n;
+    const prep = (s: typeof com, t: string) => api(s).rpc("chat_send_prepare", { p_conversation: convB, p_request: crypto.randomUUID(), p_kind: "text", p_text: t, p_template: null, p_vars: [] });
+    const [a, b] = await Promise.all([prep(com, `simultânea comercial ${runId}`), prep(ges, `simultânea gestor ${runId}`)]);
+    const okOnes = [a, b].filter((r) => r.status < 300 && r.body?.ok === true); const refused = [a, b].filter((r) => !(r.status < 300 && r.body?.ok === true));
+    expect(okOnes, JSON.stringify([a.body, b.body])).toHaveLength(1); expect(refused).toHaveLength(1);
+    expect(JSON.stringify(refused[0].body)).toContain("assuma a conversa");
+    const after = ((await devSql(`select count(*)::int n from public.crm_messages where conversation_id = '${convB}' and direction = 'outbound' and delivery = 'whatsapp_cloud'`)) as { n: number }[])[0].n;
+    expect(after - before).toBe(1);                                                // só 1 mensagem entra na fila de envio (a função hp-chat só chama a Meta para o que foi preparado)
+    expect([comId, gesId]).toContain(await owner(convB));
+    expect((await events(convB)).filter((k) => k === "auto_assumed").length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("Contato escreve em conversa encerrada: reabre, volta para a fila e o histórico fica", async () => {
+    const mgr = await signIn(QA.manager);
+    await devSql(`update public.crm_conversations set last_customer_message_at = now() where id = '${convB}'`);
+    const msgsBefore = ((await devSql(`select count(*)::int n from public.crm_messages where conversation_id = '${convB}' and direction <> 'system'`)) as { n: number }[])[0].n;
+    const prevOwner = await owner(convB); expect(prevOwner).not.toBeNull();
+    const who = prevOwner === comId ? await signIn(QA.comercial) : await signIn(QA.gestorUnidade);
+    expect((await api(who).rpc("crm_conversation_set_status", { p_conversation: convB, p_status: "resolved" })).status).toBeLessThan(300);
+    expect(((await devSql(`select status from public.crm_conversations where id = '${convB}'`)) as { status: string }[])[0].status).toBe("resolved");
+    // o contato escreve (mesmo caminho do webhook: INSERT da mensagem e depois a atualização da conversa)
+    await devSql(`insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider, provider_message_id, status, message_type) select org_id, unit_id, id, 'inbound', 'voltei ${runId}', 'whatsapp_cloud', 'whatsapp_cloud', 'wamid.N67E2E.${runId}', 'received', 'text' from public.crm_conversations where id = '${convB}'`);
+    await devSql(`update public.crm_conversations set last_inbound_at = clock_timestamp(), status = case when status = 'resolved' then 'open' else status end where id = '${convB}'`);
+    expect(((await devSql(`select status from public.crm_conversations where id = '${convB}'`)) as { status: string }[])[0].status).toBe("open");
+    expect(await owner(convB)).toBeNull();
+    const msgsAfter = ((await devSql(`select count(*)::int n from public.crm_messages where conversation_id = '${convB}' and direction <> 'system'`)) as { n: number }[])[0].n;
+    expect(msgsAfter).toBe(msgsBefore + 1);
+    const ev = await events(convB); expect(ev).toEqual(expect.arrayContaining(["auto_assumed", "closed", "reopened", "released"]));
+    const q = await api(mgr).rpc("crm_conversations_inbox_v2", { p_scope: "queue" }); expect(JSON.stringify(q.body)).toContain(convB);
   });
 });

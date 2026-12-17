@@ -136,6 +136,9 @@ begin
   rep := rep || pg_temp.chk(jsonb_array_length(public.crm_conversations_inbox('all', null, 'ana pac')) = 1 and jsonb_array_length(public.crm_conversations_inbox('all', null, 'inexistente')) = 0, 'busca por nome');
   perform public.crm_conversation_post(c_ana, 'inbound', 'Voltei, ainda tem vaga?');
   select status into t from public.crm_conversations where id = c_ana; rep := rep || pg_temp.chk(t = 'open', 'nova mensagem reabre uma conversa resolvida');
+  -- Sprint 02.2 (decisão do responsável): a conversa reaberta pela mensagem do contato VOLTA PARA A FILA; o atendente entra de novo para seguir
+  select count(*) into n from public.crm_conversation_participants where conversation_id = c_ana; rep := rep || pg_temp.chk(n = 0, 'e volta para a fila (sem responsável)');
+  perform public.crm_conversation_join(c_ana);
   rep := rep || pg_temp.chk(pg_temp.err(format('select public.crm_conversation_set_status(%L, ''arquivada'')', c_ana)) like '%estado inválido%', 'estado inválido é recusado');
 
   -- ============ 7) mensagens agendadas: lembrete + registro, nada enviado sozinho

@@ -74,6 +74,30 @@ begin
     where s.task_id = t.id and s.conversation_id = c.id and s.status = 'scheduled' and t.done_at is null and p_from is not null;
 end $$;
 
+-- ---------- mensagem do CONTATO em conversa encerrada: reabre, volta para a fila e preserva o histórico
+-- Vale para qualquer caminho de entrada (webhook do HP Chat e registro manual). O gatilho roda no INSERT da mensagem, antes de o chamador atualizar a conversa.
+-- Só remove a participação (quem atendia); mensagens, eventos, ficha, oportunidade e lembretes ficam como estão. Quem atendia consta no histórico (de → fila).
+create or replace function private.crm_messages_inbound_reopen() returns trigger language plpgsql security definer set search_path = '' as $$
+declare c public.crm_conversations; v_owner uuid; v_name text;
+begin
+  select * into c from public.crm_conversations where id = new.conversation_id for update;
+  if c.id is null or c.status <> 'resolved' then return new; end if;
+  select user_id into v_owner from public.crm_conversation_participants where conversation_id = c.id and role = 'owner';
+  update public.crm_conversations set status = 'open' where id = c.id;
+  perform private.conv_log(c.id, 'reopened', null, null, 'nova mensagem do contato');
+  if exists (select 1 from public.crm_conversation_participants where conversation_id = c.id) then
+    delete from public.crm_conversation_participants where conversation_id = c.id;
+    perform private.conv_log(c.id, 'released', v_owner, null, 'voltou para a fila: nova mensagem do contato');
+    v_name := case when v_owner is null then null else private.user_label(v_owner) end;
+  end if;
+  insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery)
+  values (c.org_id, c.unit_id, c.id, 'system', 'Nova mensagem do contato: a conversa foi reaberta e voltou para a fila' || coalesce(' (antes com ' || v_name || ')', '') || '.', 'registered');
+  return new;
+end $$;
+drop trigger if exists crm_messages_inbound_reopen on public.crm_messages;
+create trigger crm_messages_inbound_reopen after insert on public.crm_messages for each row when (new.direction = 'inbound') execute function private.crm_messages_inbound_reopen();
+revoke all on function private.crm_messages_inbound_reopen() from public, anon, authenticated;
+
 -- ---------- funções existentes, redefinidas (mesmas assinaturas)
 create or replace function private.conv_add_message(p_conv uuid, p_direction text, p_body text, p_delivery text, p_author uuid, p_sched uuid default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
@@ -87,7 +111,8 @@ begin
     last_inbound_at = case when p_direction = 'inbound' then clock_timestamp() else last_inbound_at end,
     status = case when p_direction in ('inbound','outbound') and status = 'resolved' then 'open' else status end
   where id = c.id;
-  if c.status = 'resolved' and p_direction in ('inbound','outbound') then perform private.conv_log(c.id, 'reopened', null, null, case p_direction when 'inbound' then 'nova mensagem do contato' else 'resposta enviada' end); end if;
+  -- mensagem do contato em conversa encerrada é tratada pelo gatilho crm_messages_inbound_reopen (reabre, volta para a fila e registra); aqui só a resposta enviada
+  if c.status = 'resolved' and p_direction = 'outbound' then perform private.conv_log(c.id, 'reopened', null, null, 'resposta enviada'); end if;
   -- mensagem enviada (e só ela) entra no histórico do lead: atualiza último contato e primeira resposta da oportunidade
   if p_direction = 'outbound' then
     insert into public.interactions (org_id, person_id, unit_id, opportunity_id, channel, summary, created_by)

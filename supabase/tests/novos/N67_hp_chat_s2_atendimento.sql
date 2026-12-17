@@ -149,6 +149,31 @@ begin
   rep := rep || pg_temp.chk(not exists (select 1 from public.crm_conversation_participants where conversation_id = c4), 'responsável sem colaborador sai: a conversa volta para a fila');
   rep := rep || pg_temp.chk(exists (select 1 from public.crm_conversation_events where conversation_id = c4 and kind = 'left' and note = 'conversa voltou para a fila'), 'saída que devolve à fila fica anotada');
 
+  -- ============ 6b) mensagem do contato em conversa ENCERRADA: reabre, volta para a fila e preserva o histórico (qualquer caminho de entrada)
+  select count(*) into n from public.crm_messages where conversation_id = c2 and direction <> 'system';
+  update public.crm_conversations set status = 'resolved' where id = c2;
+  insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider, provider_message_id, status, message_type)
+    values (v_org, ua, c2, 'inbound', 'voltei!', 'whatsapp_cloud', 'whatsapp_cloud', 'wamid.N67.reabre', 'received', 'text');
+  update public.crm_conversations set last_inbound_at = clock_timestamp(), status = case when status = 'resolved' then 'open' else status end where id = c2;   -- o que o webhook faz depois do INSERT
+  rep := rep || pg_temp.chk((select status from public.crm_conversations where id = c2) = 'open', 'contato escreveu: conversa encerrada reabriu');
+  rep := rep || pg_temp.chk(not exists (select 1 from public.crm_conversation_participants where conversation_id = c2), 'contato escreveu: a conversa voltou para a fila (sem responsável)');
+  rep := rep || pg_temp.chk((select count(*) from public.crm_messages where conversation_id = c2 and direction <> 'system') = n + 1, 'contato escreveu: nenhuma mensagem anterior foi apagada (as de antes + a nova)');
+  rep := rep || pg_temp.chk(exists (select 1 from public.crm_conversation_events where conversation_id = c2 and kind = 'reopened' and note = 'nova mensagem do contato') and exists (select 1 from public.crm_conversation_events where conversation_id = c2 and kind = 'released' and from_user = u_s2), 'contato escreveu: reabertura e devolução registradas, com quem atendia');
+  rep := rep || pg_temp.chk(exists (select 1 from public.crm_conversation_events where conversation_id = c2 and kind = 'auto_assumed' and to_user = u_s2), 'contato escreveu: o histórico anterior de responsáveis continua lá');
+  rep := rep || pg_temp.chk(exists (select 1 from public.crm_messages where conversation_id = c2 and direction = 'system' and body like 'Nova mensagem do contato: a conversa foi reaberta e voltou para a fila (antes com %'), 'contato escreveu: aviso de sistema na conversa');
+  rep := rep || pg_temp.chk((select count(*) from public.crm_conversation_events where conversation_id = c2 and kind = 'reopened') = 1, 'contato escreveu: reabertura registrada uma vez só');
+  select count(*) into n from public.crm_conversation_events where conversation_id = c2;
+  insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider, provider_message_id, status, message_type)
+    values (v_org, ua, c2, 'inbound', 'segunda mensagem', 'whatsapp_cloud', 'whatsapp_cloud', 'wamid.N67.reabre2', 'received', 'text');
+  rep := rep || pg_temp.chk((select count(*) from public.crm_conversation_events where conversation_id = c2) = n, 'conversa já aberta: nova mensagem do contato não gera reabertura nem devolução');
+  -- registro manual de "resposta recebida" por um atendente em conversa encerrada: mesmo comportamento
+  update public.crm_conversations set status = 'resolved' where id = c1;
+  set local role authenticated; perform pg_temp.as_user(u_s1);
+  perform public.crm_conversation_post(c1, 'inbound', 'o contato respondeu por fora', false);
+  reset role;
+  rep := rep || pg_temp.chk((select status from public.crm_conversations where id = c1) = 'open' and not exists (select 1 from public.crm_conversation_participants where conversation_id = c1), 'resposta recebida registrada em conversa encerrada: reabre e volta para a fila');
+  rep := rep || pg_temp.chk(exists (select 1 from public.crm_messages where conversation_id = c1 and body = 'o contato respondeu por fora'), 'resposta recebida registrada: a mensagem foi gravada');
+
   -- ============ 7) histórico é só leitura e restrito ao CRM
   set local role authenticated; perform pg_temp.as_user(u_s1);
   select count(*) into n from public.crm_conversation_events where conversation_id = c1;
