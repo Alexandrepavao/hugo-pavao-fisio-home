@@ -42,6 +42,9 @@ begin
   set local role authenticated; perform pg_temp.as_user(u_mgr);
   r := public.chat_conversation_state(c1);
   rep := rep || pg_temp.chk((r ->> 'enabled')::boolean and r ->> 'rollout' = 'admins', 'administrador: estado habilitado e mostra a liberação atual');
+  -- Sprint 02.2: gestor/administrador não responde conversa de outro atendente sem assumir
+  rep := rep || pg_temp.chk(pg_temp.err(format('select public.chat_send_prepare(%L, gen_random_uuid(), ''text'', ''x'')', c1)) like '42501%assuma a conversa%', 'administrador: precisa assumir a conversa do atendente antes de enviar');
+  perform public.crm_conversation_assume(c1, u_s1);
   r := public.chat_send_prepare(c1, gen_random_uuid(), 'text', 'oi do administrador');
   rep := rep || pg_temp.chk((r ->> 'ok')::boolean and r ->> 'phone_number_id' = PA and r ->> 'to' = '5511999990064', 'administrador: envio é preparado para o número da conta e o telefone do contato');
   r := public.chat_overview();

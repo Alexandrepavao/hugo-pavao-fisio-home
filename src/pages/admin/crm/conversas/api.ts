@@ -33,6 +33,8 @@ export const CHAT_STATUS_LABEL: Record<string, string> = {
 export const fetchChatState = async (conversationId: string): Promise<ChatState> => {
   const { data, error } = await supabase.rpc("chat_conversation_state", { p_conversation: conversationId }); if (error || !data) return { enabled: false }; return data as ChatState;
 };
+/** Linha do histórico de responsáveis (crm_conversation_events). */
+export interface ConvEvent { id: string; kind: string; from_user: string | null; to_user: string | null; actor_user: string | null; note: string | null; created_at: string }
 export const CHAT_OPT_IN_SOURCES: [string, string][] = [["pedido_do_contato", "O contato pediu"], ["formulario", "Formulário"], ["presencial", "Presencial"], ["telefone", "Telefone"], ["cadastro", "Cadastro"], ["outro", "Outro"]];
 export interface ScheduledRow {
   id: string; conversation_id: string; person_id: string; body: string; scheduled_for: string; status: "scheduled" | "sent" | "cancelled"; assignee_user_id: string | null;
@@ -64,7 +66,7 @@ export const refreshConversations = (qc: QueryClient, id?: string | null) => {
   void qc.invalidateQueries({ queryKey: ["crm-unread"] });
   void qc.invalidateQueries({ queryKey: ["crm-counts"] });
   void qc.invalidateQueries({ queryKey: ["crm-scheduled"] });
-  if (id) { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-sched", id] }); }
+  if (id) { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-events", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-sched", id] }); }
   void qc.invalidateQueries({ queryKey: ["opp-hist"] }); void qc.invalidateQueries({ queryKey: ["opp-tasks"] }); void qc.invalidateQueries({ queryKey: ["crm-tasks-page"] });
 };
 

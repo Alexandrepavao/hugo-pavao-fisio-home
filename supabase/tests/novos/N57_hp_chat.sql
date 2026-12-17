@@ -223,7 +223,9 @@ begin
   rep := rep || pg_temp.chk(pg_temp.err(format('select public.chat_send_prepare(%L, gen_random_uuid(), ''text'', ''x'')', c1)) like '42501%', 'fisioterapeuta não envia pelo CRM');
   rep := rep || pg_temp.chk(pg_temp.err(format('select public.chat_conversation_state(%L)', c1)) like '42501%', 'fisioterapeuta não vê estado da conversa do CRM');
   perform pg_temp.as_user(u_mgr);
-  r := public.chat_send_prepare(c1, gen_random_uuid(), 'text', 'resposta do gestor'); rep := rep || pg_temp.chk((r ->> 'ok')::boolean, 'gestor envia em conversa da unidade');
+  rep := rep || pg_temp.chk(pg_temp.err(format('select public.chat_send_prepare(%L, gen_random_uuid(), ''text'', ''x'')', c1)) like '42501%assuma a conversa%', 'gestor não envia em conversa de atendente sem assumir (Sprint 02.2)');
+  perform public.crm_conversation_assume(c1, (select user_id from public.crm_conversation_participants where conversation_id = c1 and role = 'owner'));
+  r := public.chat_send_prepare(c1, gen_random_uuid(), 'text', 'resposta do gestor'); rep := rep || pg_temp.chk((r ->> 'ok')::boolean, 'gestor envia em conversa da unidade depois de assumir');
   perform pg_temp.as_user(u_s1);
   j := public.chat_conversation_state(c1);
   rep := rep || pg_temp.chk((j ->> 'enabled')::boolean and (j ->> 'window_open')::boolean is not null and jsonb_array_length(j -> 'templates') = 2 and (j -> 'templates') @> '[{"name":"confirmacao"}]'::jsonb and not ((j -> 'templates') @> '[{"name":"promocao"}]'::jsonb),
