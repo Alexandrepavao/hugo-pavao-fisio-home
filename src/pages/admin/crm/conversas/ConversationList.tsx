@@ -1,85 +1,92 @@
-import { Search } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { AlertCircle, Check, CheckCheck, Clock, Lock, Mic, Search } from "lucide-react";
 import { initials } from "../types";
-import { nicheOf, STATUS_LABEL } from "../niches";
-import type { InboxItem } from "./api";
+import { STATUS_LABEL } from "../niches";
+import type { InboxCounts, InboxItem } from "./api";
+import { previewOf, shortTime, TICK_LABEL, type Tick } from "./lib";
 
 export type Scope = "mine" | "queue" | "all";
 const SCOPES: [Scope, string][] = [["mine", "Minhas"], ["queue", "Fila"], ["all", "Todas"]];
-const TZ = "America/Sao_Paulo";
 
-/** Horário da última interação: hora no dia de hoje, “Ontem”, ou a data. */
-const shortTime = (iso: string | null) => {
-  if (!iso) return ""; const d = new Date(iso); const day = (x: Date) => x.toLocaleDateString("sv-SE", { timeZone: TZ });
-  const today = new Date(); const yest = new Date(Date.now() - 864e5);
-  if (day(d) === day(today)) return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
-  if (day(d) === day(yest)) return "Ontem";
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: TZ });
-};
-const previewOf = (c: InboxItem) => {
-  if (!c.last_message_preview) return "Sem mensagens ainda";
-  const p = c.last_message_direction === "outbound" ? "WhatsApp aberto: " : c.last_message_direction === "note" ? "Nota: " : "";
-  return p + c.last_message_preview;
+export const TickIcon = ({ tick, size = 16 }: { tick: Exclude<Tick, null>; size?: number }) => {
+  const p = { size, "aria-label": TICK_LABEL[tick], role: "img" } as const;
+  switch (tick) {
+    case "queued": return <Clock {...p} />;
+    case "sent": return <Check {...p} />;
+    case "delivered": return <CheckCheck {...p} />;
+    case "read": return <CheckCheck {...p} style={{ color: "var(--cv-read)" }} />;
+    case "failed": return <AlertCircle {...p} style={{ color: "var(--cv-bad)" }} />;
+  }
 };
 
-/** Coluna da esquerda (padrão “Chats” do shadcn Admin): título, busca, escopo e a lista — avatar, nome, última interação e horário. */
-const ConversationList = ({ items, loading, error, scope, onScope, status, onStatus, q, onQ, selected, onSelect, counts }: {
-  items: InboxItem[]; loading: boolean; error: boolean; scope: Scope; onScope: (s: Scope) => void; status: string; onStatus: (s: string) => void; q: string; onQ: (s: string) => void;
-  selected: string | null; onSelect: (id: string) => void; counts: { unread: number };
-}) => (
-  <section aria-label="Lista de conversas" className="flex flex-col min-h-0 h-full border-r border-border bg-card">
-    <div className="px-4 pt-4 pb-3 grid gap-3">
-      <h2 className="text-lg font-semibold leading-6 flex items-center gap-2">Conversas{counts.unread > 0 && <span className="inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-primary text-primary-foreground text-[11px] font-medium" aria-label={`${counts.unread} não lidas`}>{counts.unread}</span>}</h2>
-      <div className="flex gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <label htmlFor="conv-q" className="sr-only">Buscar conversa</label>
-          <input id="conv-q" type="search" placeholder="Buscar conversa" value={q} onChange={(e) => onQ(e.target.value)} style={{ paddingLeft: "2rem" }} />
+/** Coluna da esquerda: busca, abas (Minhas · Fila · Todas), filtros e a lista com carregamento progressivo.
+ *  Cada linha mostra só o essencial: foto/iniciais, nome, horário, prévia real da última mensagem (com o estado de entrega) e o contador de não lidas. */
+const ConversationList = ({ items, loading, error, scope, onScope, unreadOnly, onUnreadOnly, closed, onClosed, q, onQ, selected, onSelect, counts, hasMore, loadingMore, onMore }: {
+  items: InboxItem[]; loading: boolean; error: boolean; scope: Scope; onScope: (s: Scope) => void; unreadOnly: boolean; onUnreadOnly: (v: boolean) => void; closed: boolean; onClosed: (v: boolean) => void;
+  q: string; onQ: (s: string) => void; selected: string | null; onSelect: (id: string) => void; counts: InboxCounts | undefined; hasMore: boolean; loadingMore: boolean; onMore: () => void;
+}) => {
+  const sentinel = useRef<HTMLLIElement>(null);
+  // carregamento progressivo: ao chegar perto do fim da lista, busca a página seguinte
+  useEffect(() => {
+    const el = sentinel.current; if (!el || !hasMore || loadingMore || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) onMore(); }, { rootMargin: "120px" }); io.observe(el); return () => io.disconnect();
+  }, [hasMore, loadingMore, onMore, items.length]);
+  const count = (s: Scope) => (s === "mine" ? counts?.mine : s === "queue" ? counts?.queue : undefined);
+
+  return (
+    <section aria-label="Lista de conversas" className="cv-list">
+      <div className="cv-list-head">
+        <h2>Conversas</h2>
+        <div className="cv-search">
+          <Search size={17} aria-hidden />
+          <label htmlFor="conv-q" className="cv-sr">Buscar por nome ou telefone</label>
+          <input id="conv-q" type="search" placeholder="Buscar por nome ou telefone" value={q} onChange={(e) => onQ(e.target.value)} autoComplete="off" data-testid="conv-search" />
         </div>
-        <div className="shrink-0"><label htmlFor="conv-status" className="sr-only">Estado</label>
-          <select id="conv-status" value={status} onChange={(e) => onStatus(e.target.value)} className="!w-[6.75rem]">
-            <option value="">Estado</option>{Object.entries(STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select></div>
+        <div role="tablist" aria-label="Escopo das conversas" className="cv-seg">
+          {SCOPES.map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={scope === k} data-testid={`conv-scope-${k}`} onClick={() => onScope(k)}>{l}{!!count(k) && <i>{count(k)}</i>}</button>
+          ))}
+        </div>
+        <div className="cv-chips">
+          <button aria-pressed={unreadOnly} onClick={() => onUnreadOnly(!unreadOnly)} data-testid="conv-filter-unread">Não lidas{counts?.unread ? ` · ${counts.unread}` : ""}</button>
+          <button aria-pressed={closed} onClick={() => onClosed(!closed)} data-testid="conv-filter-closed">Encerradas</button>
+        </div>
       </div>
-      <div role="tablist" aria-label="Escopo das conversas" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
-        {SCOPES.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={scope === k} data-testid={`conv-scope-${k}`} onClick={() => onScope(k)}
-            className={`h-7 rounded-md text-[13px] font-medium transition-colors ${scope === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
-        ))}
-      </div>
-    </div>
-    <ul className="flex-1 overflow-y-auto border-t border-border" data-testid="conv-list">
-      {loading && <li className="p-4 text-sm text-muted-foreground">Carregando conversas…</li>}
-      {error && <li className="p-4 text-sm text-destructive" role="alert">Não foi possível carregar as conversas.</li>}
-      {!loading && !error && items.length === 0 && (
-        <li className="p-6 text-sm text-muted-foreground text-center">
-          {scope === "mine" ? "Você não está em nenhuma conversa." : scope === "queue" ? "Nenhuma conversa aguardando atendente." : "Nenhuma conversa encontrada."}
-          <span className="block pt-2">Abra uma conversa a partir de uma oportunidade no Pipeline ou na Gestão de leads.</span>
-        </li>
-      )}
-      {items.map((c) => {
-        const n = nicheOf(c.niche); const owner = c.participants.find((p) => p.role === "owner");
-        const meta = [n?.short, c.stage, scope !== "mine" ? (owner ? owner.name : "Sem atendente") : null, c.status !== "open" ? STATUS_LABEL[c.status] : null].filter(Boolean).join(" · ");
-        return (
-          <li key={c.id}>
-            <button onClick={() => onSelect(c.id)} aria-current={selected === c.id ? "true" : undefined} data-testid="conv-item" data-unread={c.unread ? "1" : "0"}
-              className={`w-full text-left flex gap-3 px-4 py-3 border-b border-border/60 transition-colors hover:bg-muted/60 ${selected === c.id ? "bg-muted" : ""}`}>
-              <span aria-hidden className="shrink-0 size-11 rounded-full bg-primary/10 text-primary grid place-items-center text-sm font-semibold">{initials(c.full_name)}</span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className={`truncate text-sm ${c.unread ? "font-semibold" : "font-medium"}`}>{c.full_name}</span>
-                  <span className={`shrink-0 text-[11px] ${c.unread ? "text-primary font-medium" : "text-muted-foreground"}`}>{shortTime(c.last_message_at)}</span>
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className={`block truncate text-[13px] flex-1 ${c.unread ? "text-foreground" : "text-muted-foreground"}`}>{previewOf(c)}</span>
-                  {c.unread && <span className="shrink-0 size-2.5 rounded-full bg-primary" role="img" aria-label="Não lida" />}
-                </span>
-                {meta && <span className="block truncate text-[11px] text-muted-foreground/80 pt-0.5">{meta}</span>}
-              </span>
-            </button>
+      <ul className="cv-items" data-testid="conv-list">
+        {loading && <li className="cv-empty">Carregando conversas…</li>}
+        {error && <li className="cv-empty" role="alert" style={{ color: "var(--cv-bad)" }}>Não foi possível carregar as conversas.</li>}
+        {!loading && !error && items.length === 0 && (
+          <li className="cv-empty">
+            {q ? "Nenhuma conversa encontrada para essa busca." : closed ? "Nenhuma conversa encerrada." : unreadOnly ? "Nenhuma conversa não lida." : scope === "mine" ? "Você não está em nenhuma conversa." : scope === "queue" ? "Nenhuma conversa aguardando atendente." : "Nenhuma conversa ainda."}
           </li>
-        );
-      })}
-    </ul>
-  </section>
-);
+        )}
+        {items.map((c, i) => {
+          const owner = c.participants.find((p) => p.role === "owner"); const pv = previewOf(c); const n = c.unread_count ?? 0;
+          const sub = scope === "mine" && !q ? "" : [owner ? owner.name : "Sem atendente", c.status !== "open" ? STATUS_LABEL[c.status] : ""].filter(Boolean).join(" · ");
+          return (
+            <li key={c.id} ref={i === items.length - 4 ? sentinel : undefined}>
+              <button className="cv-item" onClick={() => onSelect(c.id)} aria-current={selected === c.id ? "true" : undefined} data-testid="conv-item" data-unread={c.unread ? "1" : "0"}>
+                <span aria-hidden className="cv-av">{initials(c.full_name)}</span>
+                <span className="min-w-0">
+                  <span className="cv-l1"><b>{c.full_name}</b><time dateTime={c.last_message_at ?? undefined}>{shortTime(c.last_message_at)}</time></span>
+                  <span className="cv-l2">
+                    <span className="cv-pv">
+                      {pv.tick && <TickIcon tick={pv.tick} />}
+                      {pv.media === "audio" && <Mic aria-hidden />}
+                      {c.last_message_direction === "note" && <Lock aria-hidden />}
+                      <span>{pv.prefix}{pv.text}</span>
+                    </span>
+                    {c.unread && (n > 0 ? <span className="cv-cnt" aria-label={`${n} não lida${n > 1 ? "s" : ""}`}>{n > 99 ? "99+" : n}</span> : <span className="cv-cnt" aria-label="Não lida" style={{ minWidth: ".625rem", height: ".625rem", padding: 0 }} />)}
+                  </span>
+                  {sub && <span className="cv-sub block">{sub}</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {hasMore && !loading && <li className="cv-more"><button onClick={onMore} disabled={loadingMore} data-testid="conv-more">{loadingMore ? "Carregando conversas anteriores…" : "Carregar conversas anteriores"}</button></li>}
+      </ul>
+    </section>
+  );
+};
 export default ConversationList;

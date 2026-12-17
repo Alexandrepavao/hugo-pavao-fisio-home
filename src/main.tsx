@@ -3,6 +3,7 @@ import App from './App.tsx'
 import './index.css'
 import './styles/app.css'
 import './styles/glass.css'
+import './styles/conversas.css'
 import { ligarAnalytics, resposta } from './lib/consent'
 
 // Google Analytics só para quem já aceitou os cookies (o aviso fica em components/CookieNotice).

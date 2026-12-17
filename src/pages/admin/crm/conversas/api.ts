@@ -10,7 +10,10 @@ export interface InboxItem {
   status: "open" | "pending" | "resolved"; channel: "whatsapp" | "phone" | "email"; unit_id: string;
   last_message_at: string | null; last_message_preview: string | null; last_message_direction: "inbound" | "outbound" | "note" | "system" | null;
   unread: boolean; phone: string | null; participants: Participant[]; scheduled_pending: number;
+  /** vindos de crm_conversations_inbox_v2 (migration 254) */
+  sort_at?: string; unread_count?: number; last_message_delivery?: "registered" | "whatsapp_opened" | "whatsapp_cloud" | null; last_message_status?: ChatStatus | null; last_message_type?: string | null;
 }
+export interface InboxCounts { mine: number; queue: number; unread: number }
 export type ChatStatus = "queued" | "sending" | "accepted" | "sent" | "delivered" | "read" | "failed" | "received";
 export interface ConvMessage {
   id: string; direction: "inbound" | "outbound" | "note" | "system"; body: string; delivery: "registered" | "whatsapp_opened" | "whatsapp_cloud"; author_user_id: string | null; created_at: string;
@@ -25,6 +28,10 @@ export interface ChatState {
 /** Texto honesto de cada estado de uma mensagem enviada pelo HP Chat (nunca "enviada" antes da Meta confirmar). */
 export const CHAT_STATUS_LABEL: Record<string, string> = {
   queued: "Na fila de envio", sending: "Enviando…", accepted: "Aceita pelo WhatsApp · aguardando confirmação", sent: "Enviada", delivered: "Entregue", read: "Lida", failed: "Não enviada",
+};
+/** Estado do HP Chat da conversa (conta ativa, janela de 24 h, autorização, modelos). Qualquer falha = fluxo manual de sempre. Compartilhado pela conversa e pela ficha (mesma chave de cache). */
+export const fetchChatState = async (conversationId: string): Promise<ChatState> => {
+  const { data, error } = await supabase.rpc("chat_conversation_state", { p_conversation: conversationId }); if (error || !data) return { enabled: false }; return data as ChatState;
 };
 export const CHAT_OPT_IN_SOURCES: [string, string][] = [["pedido_do_contato", "O contato pediu"], ["formulario", "Formulário"], ["presencial", "Presencial"], ["telefone", "Telefone"], ["cadastro", "Cadastro"], ["outro", "Outro"]];
 export interface ScheduledRow {
@@ -55,6 +62,7 @@ export const useMediaQuery = (q: string) => {
 export const refreshConversations = (qc: QueryClient, id?: string | null) => {
   void qc.invalidateQueries({ queryKey: ["crm-inbox"] });
   void qc.invalidateQueries({ queryKey: ["crm-unread"] });
+  void qc.invalidateQueries({ queryKey: ["crm-counts"] });
   void qc.invalidateQueries({ queryKey: ["crm-scheduled"] });
   if (id) { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-sched", id] }); }
   void qc.invalidateQueries({ queryKey: ["opp-hist"] }); void qc.invalidateQueries({ queryKey: ["opp-tasks"] }); void qc.invalidateQueries({ queryKey: ["crm-tasks-page"] });

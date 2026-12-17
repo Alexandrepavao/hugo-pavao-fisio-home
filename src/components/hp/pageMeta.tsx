@@ -6,8 +6,8 @@ export interface PageMeta {
   title: string;
   /** descrição curta e útil (opcional) */
   description?: string;
-  /** "hub": saudação ampliada da página inicial; "page" (padrão): banner compacto das demais telas */
-  variant?: "hub" | "page";
+  /** "hub": saudação ampliada da página inicial; "page" (padrão): banner compacto das demais telas; "immersive": tela de trabalho que usa a área toda (sem banner, convite de ajuda nem rolagem da página) e abre com o menu lateral recolhido — hoje, a Central de Conversas */
+  variant?: "hub" | "page" | "immersive";
 }
 
 interface Ctx { meta: PageMeta | null; set: (m: PageMeta | null) => void }

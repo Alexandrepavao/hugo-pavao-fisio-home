@@ -79,22 +79,20 @@ test.describe.serial("@novos HP Chat", () => {
       return json(r, { ok: true, message_id: "22222222-2222-4222-8222-222222222222", status: "accepted" });
     });
     await open(page);
-    const panel = page.getByTestId("chat-panel"); await expect(panel).toBeVisible();
-    await expect(panel).toContainText("janela de 24 h aberta"); await expect(panel).toContainText("liberado só para administradores");
+    await expect(page.getByTestId("conv-window")).toContainText("Janela", { timeout: 30_000 }); await expect(page.getByTestId("chat-panel")).toHaveCount(0);   // janela aberta: compositor normal, sem painel de modelos
+    await expect(page.getByTestId("conv-hint")).toContainText("liberado só para administradores");
     await expect(page.getByTestId("chat-send-text")).toBeDisabled();                                              // sem texto, sem envio
     const text = `Oi, tudo bem? ${runId}`; await page.getByTestId("conv-text").fill(text);
     await page.getByTestId("chat-send-text").click();
     await expect(page.getByText("Não foi possível confirmar se a mensagem saiu")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("conv-text")).toHaveValue(text);                                                // o texto não some na falha
     await page.getByTestId("chat-send-text").click();
-    await expect(page.getByText("Mensagem entregue ao WhatsApp")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("conv-text")).toHaveValue("");
+    await expect(page.getByTestId("conv-text")).toHaveValue("", { timeout: 15_000 });                               // enviado: o texto sai do campo (sem banner de sucesso)
     expect(sent).toHaveLength(2); expect(sent[0].request_id).toMatch(/^[0-9a-f-]{36}$/); expect(sent[1].request_id).toBe(sent[0].request_id);
     expect(sent[1]).toMatchObject({ conversation_id: convId, kind: "text", text });
     await page.getByTestId("conv-text").fill(`Outro texto ${runId}`); await page.getByTestId("chat-send-text").click();
-    await expect(page.getByText("Mensagem entregue ao WhatsApp").first()).toBeVisible();
     await expect.poll(() => sent.length).toBe(3); expect(sent[2].request_id).not.toBe(sent[0].request_id);        // conteúdo novo = tentativa nova
-    await expect(page.getByTestId("conv-send")).toHaveText("Abrir WhatsApp");                                     // o manual segue disponível
+    await expect(page.getByTestId("conv-send")).toHaveCount(0); await page.getByTestId("conv-menu").click(); await expect(page.getByTestId("menu-wa-open")).toBeVisible(); await page.keyboard.press("Escape");   // o manual segue disponível, no menu “⋯”
     await page.getByTestId("conv-text").fill("Rascunho para a imagem"); await page.screenshot({ path: `${SHOTS}/compositor-janela-aberta.png` });
     await expectNoFatal(page); expect(errors.filter((e) => !/hp-chat\/send|net::ERR_FAILED/.test(e)), errors.join("\n")).toEqual([]);
   });
@@ -103,7 +101,7 @@ test.describe.serial("@novos HP Chat", () => {
     await loginAs(context, QA.manager);
     const base = { enabled: true, rollout: "team", label: "HP Chat", is_test: false, window_open: false, window_expires_at: null, templates: [TPL] };
     state = { ...base, opt_in_at: null }; await mockState(page); await open(page);
-    await expect(page.getByTestId("chat-panel")).toContainText("janela de 24 h fechada");
+    await expect(page.getByTestId("chat-panel")).toContainText("Janela de 24 h encerrada");
     await expect(page.getByTestId("chat-optin-form")).toBeVisible(); await expect(page.getByTestId("chat-template-form")).toHaveCount(0);   // sem autorização, sem modelo
     await expect(page.getByTestId("chat-send-text")).toHaveCount(0);                                                                      // texto livre não existe aqui
 
@@ -132,12 +130,13 @@ test.describe.serial("@novos HP Chat", () => {
       row(5, "outbound", "read msg", "read"), row(6, "outbound", "failed msg", "failed", { error_message: "Fora da janela de 24 horas" }), row(7, "outbound", "tpl msg", "sent", { template_name: "lembrete_consulta", message_type: "template" })];
     await page.route(/\/rest\/v1\/crm_messages\?.*conversation_id/, (r) => (r.request().method() === "GET" ? json(r, rows) : r.continue()));
     await open(page);
-    const li = (t: string) => page.getByTestId("conv-messages").locator("li", { hasText: t });
-    await expect(li("Oi, quero marcar")).toContainText("Recebida pelo WhatsApp", { timeout: 20_000 });
-    await expect(li("queued msg")).toContainText("Na fila de envio");
-    await expect(li("accepted msg")).toContainText("Aceita pelo WhatsApp · aguardando confirmação"); await expect(li("accepted msg")).not.toContainText(/entregue|lida/i);
-    await expect(li("delivered msg")).toContainText("Entregue"); await expect(li("read msg")).toContainText("Lida");
-    await expect(li("failed msg")).toContainText("Não enviada — Fora da janela de 24 horas"); await expect(li("tpl msg")).toContainText("modelo lembrete_consulta");
+    const bub = (t: string) => page.getByTestId("conv-messages").locator('[data-testid^="msg-"]', { hasText: t });             // balão (o estado vem no ícone e em data-status)
+    const tick = (t: string, label: string) => bub(t).getByRole("img", { name: label, exact: true });
+    await expect(bub("Oi, quero marcar")).toHaveAttribute("data-status", "received", { timeout: 20_000 }); await expect(bub("Oi, quero marcar").getByRole("img")).toHaveCount(0);   // recebida: sem tique de envio
+    await expect(tick("queued msg", "Na fila de envio")).toBeVisible();
+    await expect(tick("accepted msg", "Enviada (aceita pelo WhatsApp)")).toBeVisible(); await expect(bub("accepted msg").getByRole("img", { name: /entregue|lida/i })).toHaveCount(0);   // aceita ≠ entregue
+    await expect(tick("delivered msg", "Entregue")).toBeVisible(); await expect(tick("read msg", "Lida")).toBeVisible();
+    await expect(bub("failed msg")).toContainText("Não enviada: Fora da janela de 24 horas"); await expect(bub("tpl msg")).toContainText("Modelo lembrete_consulta");
     await page.screenshot({ path: `${SHOTS}/mensagens-estados.png` });
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400); await page.screenshot({ path: `${SHOTS}/mensagens-estados-celular.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
