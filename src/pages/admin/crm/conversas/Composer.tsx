@@ -11,8 +11,10 @@ const PLACEHOLDER: Record<DraftMode, string> = { outbound: "Escreva uma mensagem
 
 /** Compositor fixo no rodapé da conversa. Principal = enviar pelo HP Chat (quando a conta oficial está ativa e a janela de 24 h aberta); o WhatsApp manual, o registro de resposta e o lembrete de envio ficam no menu “⋯”.
  *  Enter envia, Shift+Enter quebra a linha (no celular, Enter quebra a linha). O rascunho de cada conversa e de cada tipo de registro é guardado enquanto a sessão estiver aberta. */
-const Composer = ({ conversationId, personId, name, chat, canAct, onPost, onSchedule, onJoin, onSent, onChanged, onMsg }: {
+const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerName, assumable, onAssume, onPost, onSchedule, onJoin, onSent, onChanged, onMsg }: {
   conversationId: string; personId: string; name: string; chat: ChatState | undefined; canAct: boolean;
+  /** ok = sou participante · auto = conversa na fila (quem responde assume) · blocked = está com outra pessoa: é preciso assumir antes de responder (nota interna segue liberada ao gestor) */
+  reply: "ok" | "auto" | "blocked"; ownerName: string; assumable: boolean; onAssume: () => void;
   /** registro manual (WhatsApp aberto, resposta recebida ou nota): devolve true quando gravou */
   onPost: (mode: DraftMode, body: string) => Promise<boolean>; onSchedule: (text: string) => void; onJoin: () => void; onSent: () => void; onChanged: () => void; onMsg: Notify;
 }) => {
@@ -21,8 +23,9 @@ const Composer = ({ conversationId, personId, name, chat, canAct, onPost, onSche
   const sender = useChatSender({ conversationId, onSent: () => { setText(""); setDraft(conversationId, "outbound", ""); onSent(); }, onChanged, onMsg });
 
   const chatOn = !!chat?.enabled; const windowOpen = chatOn && !!chat?.window_open && !chat?.opted_out_at;
-  const closedPanel = chatOn && mode === "outbound" && !windowOpen && !manual;
-  const viaChat = chatOn && mode === "outbound" && windowOpen;
+  const blocked = reply === "blocked" && mode !== "note";
+  const closedPanel = !blocked && chatOn && mode === "outbound" && !windowOpen && !manual;
+  const viaChat = !blocked && chatOn && mode === "outbound" && windowOpen;
   const trimmed = text.trim(); const working = busy || sender.busy;
 
   const change = (v: string) => { setText(v); setDraft(conversationId, mode, v); };
@@ -51,8 +54,8 @@ const Composer = ({ conversationId, personId, name, chat, canAct, onPost, onSche
     return (
       <div className="cv-comp" data-testid="conv-composer"><div className="cv-comp-in">
         <div className="flex flex-wrap items-center justify-between gap-2" style={{ fontSize: ".9375rem" }}>
-          <span style={{ color: "var(--cv-fg2)" }}>Você pode ler esta conversa. Entre nela para responder, registrar ou criar lembretes.</span>
-          <button className="cv-btn" onClick={onJoin}>Entrar na conversa</button>
+          <span style={{ color: "var(--cv-fg2)" }}>{assumable ? "Esta conversa está na fila. Assuma para responder, registrar ou criar lembretes." : "Você pode ler esta conversa. Entre nela para responder, registrar ou criar lembretes."}</span>
+          {assumable ? <button className="cv-btn" onClick={onAssume} data-testid="conv-assume-bar-btn">Assumir conversa</button> : <button className="cv-btn" onClick={onJoin}>Entrar na conversa</button>}
         </div>
       </div></div>
     );
@@ -67,10 +70,19 @@ const Composer = ({ conversationId, personId, name, chat, canAct, onPost, onSche
             <button type="button" role="tab" data-m="note" aria-selected={note} data-testid="mode-note" onClick={() => switchMode("note")}><Lock aria-hidden />Nota interna</button>
             {mode === "inbound" && <button type="button" role="tab" data-m="inbound" aria-selected data-testid="mode-inbound-active" onClick={() => switchMode("outbound")}><Reply aria-hidden />Resposta recebida<X aria-label="Voltar para mensagem" /></button>}
           </div>
-          <span className="cv-hint" data-testid="conv-hint">{note ? "Visível só para a equipe" : mode === "inbound" ? "Registro manual do que o contato respondeu" : `Enter envia · Shift+Enter nova linha${viaChat && chat?.rollout === "admins" ? " · HP Chat liberado só para administradores" : ""}`}</span>
+          <span className="cv-hint" data-testid="conv-hint">{note ? "Visível só para a equipe" : mode === "inbound" ? "Registro manual do que o contato respondeu" : `Enter envia · Shift+Enter nova linha${reply === "auto" ? " · ao responder, você assume a conversa" : ""}${viaChat && chat?.rollout === "admins" ? " · HP Chat liberado só para administradores" : ""}`}</span>
         </div>
 
-        {closedPanel ? (
+        {blocked ? (
+          <div className="cv-closed" data-testid="conv-assume-bar">
+            <h3><Lock size={17} aria-hidden />Esta conversa está com {ownerName}</h3>
+            <p>{assumable ? "Para responder, assuma o atendimento. O responsável anterior continua na conversa como colaborador e tudo fica registrado no histórico." : "Peça ao responsável para transferir ou adicionar você."} Você ainda pode escrever uma nota interna.</p>
+            <div className="flex flex-wrap gap-2">
+              {assumable && <button type="button" className="cv-btn" onClick={onAssume} data-testid="conv-assume-bar-btn">Assumir de {ownerName}</button>}
+              <button type="button" className="cv-btn ghost" onClick={() => switchMode("note")}>Escrever nota interna</button>
+            </div>
+          </div>
+        ) : closedPanel ? (
           <ClosedWindowPanel personId={personId} name={name} chat={chat!} sender={sender} onMsg={onMsg} onChanged={onChanged} onManual={() => setManual(true)} />
         ) : (
           <div className="cv-box">

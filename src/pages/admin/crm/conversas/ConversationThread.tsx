@@ -8,7 +8,7 @@ import { Badge, errText } from "@/lib/ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { initials } from "../types";
 import { STATUS_LABEL } from "../niches";
-import { fetchChatState, fmtPhone, phoneOf, refreshConversations, useScheduledActions, useStaff, waLink, type ConvMessage, type ScheduledRow } from "./api";
+import { fetchChatState, fmtPhone, phoneOf, refreshConversations, useScheduledActions, useStaff, waLink, type ConvEvent, type ConvMessage, type ScheduledRow } from "./api";
 import { getDraft, type DraftMode } from "./drafts";
 import { windowInfo } from "./lib";
 import Composer from "./Composer";
@@ -48,10 +48,17 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
     if (error) throw error; return data as unknown as ScheduledRow[];
   } });
 
+  const events = useQuery({ queryKey: ["crm-conv-events", id], retry: false, queryFn: async () => {
+    const { data, error } = await supabase.from("crm_conversation_events").select("id, kind, from_user, to_user, actor_user, note, created_at").eq("conversation_id", id).order("created_at", { ascending: false }).limit(60);
+    if (error) throw error; return data as unknown as ConvEvent[];
+  } });
   const c = conv.data; const name = c?.person?.full_name ?? "—"; const phone = phoneOf(c?.person?.person_contacts);
   const nameOf = (uid: string | null) => (uid === myId ? "Você" : staff.data?.find((u) => u.user_id === uid)?.name ?? "Equipe");
   const mine = !!c?.participants.some((p) => p.user_id === myId);
   const canAct = mine || isManager;
+  const unassigned = (c?.participants.length ?? 0) === 0;
+  const reply: "ok" | "auto" | "blocked" = mine ? "ok" : unassigned ? "auto" : "blocked";
+  const assumable = isManager || unassigned;   // gestor assume de quem estiver; atendente comum só assume conversa da fila
   const owner = c?.participants.find((p) => p.role === "owner"); const ownerName = owner ? nameOf(owner.user_id) : "Sem atendente";
   const list = msgs.data ?? []; const lastId = list[list.length - 1]?.id;
   const win = chat.data?.enabled ? windowInfo(chat.data.window_open, chat.data.window_expires_at, now) : null;
@@ -61,6 +68,15 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
 
   const call = async (fn: string, args: Record<string, unknown>, ok?: string) => {
     const { error } = await supabase.rpc(fn, args); if (error) { onMsg.err(errText(error)); return false; } if (ok) onMsg.ok(ok); refreshConversations(qc, id); return true;
+  };
+  /** Assumir a conversa. O banco confere se o responsável ainda é o que a tela mostrava: se mudou, nada é alterado e a tela é avisada. */
+  const assume = async () => {
+    const { data, error } = await supabase.rpc("crm_conversation_assume", { p_conversation: id, p_expected_owner: owner?.user_id ?? null });
+    if (error) { onMsg.err(errText(error)); return; }
+    const r = data as { ok: boolean; reason?: string; owner_name?: string | null };
+    refreshConversations(qc, id);
+    if (!r.ok) onMsg.err(r.owner_name ? `A conversa mudou: agora está com ${r.owner_name}. Atualizei a tela; assuma de novo se ainda for necessário.` : "A conversa mudou enquanto você olhava. Atualizei a tela.");
+    else onMsg.ok("Você assumiu a conversa.");
   };
   /** Registro manual: WhatsApp aberto (wa.me, sem confirmação), resposta recebida ou nota interna. Devolve true quando gravou. */
   const post = async (mode: DraftMode, body: string) => {
@@ -91,7 +107,8 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
           <p><MessageCircle size={15} aria-hidden />{fmtPhone(phone)}</p>
         </div>
         {win && <span className="cv-win" data-s={win.state} title={win.title} data-testid="conv-window"><i />{win.label}</span>}
-        {!mine && <button className="cv-btn" data-testid="conv-join" onClick={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}><UserPlus size={16} aria-hidden />Entrar</button>}
+        {!mine && assumable && <button className="cv-btn" data-testid="conv-assume" onClick={() => void assume()}><UserPlus size={16} aria-hidden />Assumir</button>}
+        {!mine && !assumable && <button className="cv-btn" data-testid="conv-join" onClick={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}><UserPlus size={16} aria-hidden />Entrar</button>}
         <button className="cv-resp" onClick={() => setTeam(true)} data-testid="conv-team" aria-label={`Atendimento da conversa: ${ownerName}${(c?.participants.length ?? 0) > 1 ? `, com mais ${c!.participants.length - 1} atendente(s)` : ""}. Abrir atendentes e estado`} title="Atendimento: atendentes, transferência e estado">
           <span className="cv-av" aria-hidden>{owner ? initials(ownerName) : "—"}</span><span className="n">{ownerName}</span>{(c?.participants.length ?? 0) > 1 && <span className="more" title="Atendentes na conversa" data-testid="conv-team-count">+{c!.participants.length - 1}</span>}<ChevronDown size={15} aria-hidden />
         </button>
@@ -125,19 +142,19 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
 
       <MessageList conversationId={id} messages={list} loading={msgs.isLoading} hasOlder={list.length >= limit} loadingOlder={msgs.isFetching && msgs.isPlaceholderData} onOlder={() => setLimit((n) => n + PAGE)} nameOf={nameOf} myId={myId} />
 
-      <Composer key={id} conversationId={id} personId={c.person_id} name={name} chat={chat.data} canAct={canAct} onPost={post} onSchedule={(t) => { setScheduleText(t); setScheduleOpen(true); }}
+      <Composer key={id} conversationId={id} personId={c.person_id} name={name} chat={chat.data} canAct={canAct || unassigned} reply={reply} ownerName={ownerName} assumable={assumable} onAssume={() => void assume()} onPost={post} onSchedule={(t) => { setScheduleText(t); setScheduleOpen(true); }}
         onJoin={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}
         onSent={() => refreshConversations(qc, id)} onChanged={() => { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); }} onMsg={onMsg} />
 
       <ScheduleDialog open={scheduleOpen} onOpenChange={setScheduleOpen} conversationId={id} personName={name} initialBody={scheduleText || getDraft(id, "outbound")} myId={myId} onDone={(t) => { onMsg.ok(t); }} />
-      <TeamDialog open={team} onOpenChange={setTeam} conv={c} myId={myId} mine={mine} canAct={canAct} isManager={isManager} nameOf={nameOf} call={call} staff={staff.data ?? []} />
+      <TeamDialog open={team} onOpenChange={setTeam} events={events.data ?? []} conv={c} myId={myId} mine={mine} canAct={canAct} isManager={isManager} nameOf={nameOf} call={call} staff={staff.data ?? []} />
     </section>
   );
 };
 
 /** Multiatendimento: quem atende, adicionar atendente e transferir (responsável ou gestor). */
-const TeamDialog = ({ open, onOpenChange, conv, myId, mine, canAct, isManager, nameOf, call, staff }: {
-  open: boolean; onOpenChange: (o: boolean) => void; conv: ConvRow; myId: string | null; mine: boolean; canAct: boolean; isManager: boolean; nameOf: (id: string | null) => string;
+const TeamDialog = ({ open, onOpenChange, events, conv, myId, mine, canAct, isManager, nameOf, call, staff }: {
+  open: boolean; onOpenChange: (o: boolean) => void; events: ConvEvent[]; conv: ConvRow; myId: string | null; mine: boolean; canAct: boolean; isManager: boolean; nameOf: (id: string | null) => string;
   call: (fn: string, args: Record<string, unknown>, ok?: string) => Promise<boolean>; staff: { user_id: string; name: string }[];
 }) => {
   const [add, setAdd] = useState(""); const [to, setTo] = useState(""); const [keep, setKeep] = useState(true);
@@ -152,6 +169,7 @@ const TeamDialog = ({ open, onOpenChange, conv, myId, mine, canAct, isManager, n
           {conv.participants.length === 0 && <li className="text-sm text-muted-foreground">Ninguém atende esta conversa (ela está na fila).</li>}
           {conv.participants.map((p) => <li key={p.user_id} className="flex items-center justify-between text-sm"><span>{nameOf(p.user_id)}</span><Badge tone={p.role === "owner" ? "gold" : "neutral"}>{p.role === "owner" ? "Responsável" : "Colaborador"}</Badge></li>)}
         </ul>
+        {(isOwner || isManager) && conv.participants.length > 0 && <button className="hp-btn hp-btn-outline hp-btn-sm w-fit" data-testid="conv-release" onClick={() => void call("crm_conversation_release", { p_conversation: conv.id }, "Conversa devolvida para a fila.").then((ok) => { if (ok) onOpenChange(false); })}>Devolver para a fila</button>}
         {mine && <button className="hp-btn hp-btn-outline hp-btn-sm w-fit" data-testid="conv-leave" onClick={() => void call("crm_conversation_leave", { p_conversation: conv.id }, "Você saiu da conversa.").then((ok) => { if (ok) onOpenChange(false); })}>Sair da conversa</button>}
         {canAct && (
           <div className="grid gap-3 pt-2 border-t border-border">
@@ -169,9 +187,25 @@ const TeamDialog = ({ open, onOpenChange, conv, myId, mine, canAct, isManager, n
             )}
           </div>
         )}
+        <div className="grid gap-1.5 pt-2 border-t border-border">
+          <h3 className="text-sm font-semibold m-0">Histórico de responsáveis</h3>
+          {events.length === 0 ? <p className="text-xs text-muted-foreground m-0">Nenhuma mudança registrada ainda.</p> : (
+            <ol className="grid gap-1 m-0 p-0 list-none max-h-48 overflow-y-auto" data-testid="conv-history">
+              {events.map((ev) => <li key={ev.id} className="text-xs" data-testid="conv-history-item" data-kind={ev.kind}><b className="font-semibold">{EVENT_LABEL[ev.kind] ?? ev.kind}</b>{eventWho(ev, nameOf)} <span className="text-muted-foreground">· {fmtDateTime(ev.created_at)}{ev.note ? ` · ${ev.note}` : ""}</span></li>)}
+            </ol>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
+};
+
+const EVENT_LABEL: Record<string, string> = { opened: "Conversa aberta", assumed: "Assumiu", auto_assumed: "Assumiu ao responder", joined: "Entrou", left: "Saiu", added: "Adicionou", transferred: "Transferiu", released: "Devolveu à fila", closed: "Encerrou", reopened: "Reabriu", status: "Mudou o estado" };
+/** “Fulano → Beltrano” com quem agiu; nomes vêm da equipe já carregada (quem não está mais lá aparece como “Equipe”). */
+const eventWho = (ev: ConvEvent, nameOf: (id: string | null) => string) => {
+  const actor = ev.actor_user ? nameOf(ev.actor_user) : "Sistema";
+  const move = ev.from_user && ev.to_user ? `: ${nameOf(ev.from_user)} → ${nameOf(ev.to_user)}` : ev.to_user && ev.kind !== "opened" ? `: ${nameOf(ev.to_user)}` : ev.from_user && ev.kind !== "closed" ? `: ${nameOf(ev.from_user)}` : "";
+  return ` por ${actor}${move}`;
 };
 
 export default ConversationThread;

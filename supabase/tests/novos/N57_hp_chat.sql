@@ -223,7 +223,9 @@ begin
   rep := rep || pg_temp.chk(pg_temp.err(format('select public.chat_send_prepare(%L, gen_random_uuid(), ''text'', ''x'')', c1)) like '42501%', 'fisioterapeuta não envia pelo CRM');
   rep := rep || pg_temp.chk(pg_temp.err(format('select public.chat_conversation_state(%L)', c1)) like '42501%', 'fisioterapeuta não vê estado da conversa do CRM');
   perform pg_temp.as_user(u_mgr);
-  r := public.chat_send_prepare(c1, gen_random_uuid(), 'text', 'resposta do gestor'); rep := rep || pg_temp.chk((r ->> 'ok')::boolean, 'gestor envia em conversa da unidade');
+  rep := rep || pg_temp.chk(pg_temp.err(format('select public.chat_send_prepare(%L, gen_random_uuid(), ''text'', ''x'')', c1)) like '42501%assuma a conversa%', 'gestor não envia em conversa de atendente sem assumir (Sprint 02.2)');
+  perform public.crm_conversation_assume(c1, (select user_id from public.crm_conversation_participants where conversation_id = c1 and role = 'owner'));
+  r := public.chat_send_prepare(c1, gen_random_uuid(), 'text', 'resposta do gestor'); rep := rep || pg_temp.chk((r ->> 'ok')::boolean, 'gestor envia em conversa da unidade depois de assumir');
   perform pg_temp.as_user(u_s1);
   j := public.chat_conversation_state(c1);
   rep := rep || pg_temp.chk((j ->> 'enabled')::boolean and (j ->> 'window_open')::boolean is not null and jsonb_array_length(j -> 'templates') = 2 and (j -> 'templates') @> '[{"name":"confirmacao"}]'::jsonb and not ((j -> 'templates') @> '[{"name":"promocao"}]'::jsonb),
@@ -257,7 +259,7 @@ begin
   perform public.chat_events_drain(100);
   rep := rep || pg_temp.chk((select status from public.crm_conversations where id = c1) = 'open', 'mensagem nova reabre conversa resolvida');
   set local role authenticated; perform pg_temp.as_user(u_s1);
-  rep := rep || pg_temp.chk(public.crm_conversations_unread() >= 1 and exists (select 1 from jsonb_array_elements(public.crm_conversations_inbox('mine')) e where (e ->> 'id')::uuid = c1 and (e ->> 'unread')::boolean), 'mensagem recebida conta como não lida para quem está na conversa');
+  rep := rep || pg_temp.chk(exists (select 1 from jsonb_array_elements(public.crm_conversations_inbox('queue')) e where (e ->> 'id')::uuid = c1 and (e ->> 'unread')::boolean), 'mensagem recebida conta como não lida e a conversa reaberta volta para a FILA (Sprint 02.2)');
   reset role;
   rep := rep || pg_temp.chk((select count(*) from public.crm_messages where conversation_id = c1 and delivery in ('registered','whatsapp_opened') and direction = 'system') >= 1, 'a trilha de sistema da conversa existente foi preservada');
 
