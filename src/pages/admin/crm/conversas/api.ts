@@ -11,7 +11,22 @@ export interface InboxItem {
   last_message_at: string | null; last_message_preview: string | null; last_message_direction: "inbound" | "outbound" | "note" | "system" | null;
   unread: boolean; phone: string | null; participants: Participant[]; scheduled_pending: number;
 }
-export interface ConvMessage { id: string; direction: "inbound" | "outbound" | "note" | "system"; body: string; delivery: "registered" | "whatsapp_opened"; author_user_id: string | null; created_at: string }
+export type ChatStatus = "queued" | "sending" | "accepted" | "sent" | "delivered" | "read" | "failed" | "received";
+export interface ConvMessage {
+  id: string; direction: "inbound" | "outbound" | "note" | "system"; body: string; delivery: "registered" | "whatsapp_opened" | "whatsapp_cloud"; author_user_id: string | null; created_at: string;
+  status: ChatStatus | null; error_message: string | null; message_type: string | null; template_name: string | null;
+}
+/** Resposta do banco para a conversa: o compositor do HP Chat só aparece quando `enabled` (conta ativa na unidade e liberada para quem está olhando). */
+export interface ChatTemplate { id: string; name: string; language: string; body_text: string; variable_count: number }
+export interface ChatState {
+  enabled: boolean; restricted?: boolean; rollout?: "admins" | "team"; label?: string | null; is_test?: boolean; window_open?: boolean; window_expires_at?: string | null;
+  opt_in_at?: string | null; opt_in_source?: string | null; opted_out_at?: string | null; opted_out_reason?: string | null; templates?: ChatTemplate[];
+}
+/** Texto honesto de cada estado de uma mensagem enviada pelo HP Chat (nunca "enviada" antes da Meta confirmar). */
+export const CHAT_STATUS_LABEL: Record<string, string> = {
+  queued: "Na fila de envio", sending: "Enviando…", accepted: "Aceita pelo WhatsApp · aguardando confirmação", sent: "Enviada", delivered: "Entregue", read: "Lida", failed: "Não enviada",
+};
+export const CHAT_OPT_IN_SOURCES: [string, string][] = [["pedido_do_contato", "O contato pediu"], ["formulario", "Formulário"], ["presencial", "Presencial"], ["telefone", "Telefone"], ["cadastro", "Cadastro"], ["outro", "Outro"]];
 export interface ScheduledRow {
   id: string; conversation_id: string; person_id: string; body: string; scheduled_for: string; status: "scheduled" | "sent" | "cancelled"; assignee_user_id: string | null;
   sent_at: string | null; cancelled_at: string | null; person: { full_name: string; person_contacts: { type: string; normalized: string }[] } | null;
@@ -41,7 +56,7 @@ export const refreshConversations = (qc: QueryClient, id?: string | null) => {
   void qc.invalidateQueries({ queryKey: ["crm-inbox"] });
   void qc.invalidateQueries({ queryKey: ["crm-unread"] });
   void qc.invalidateQueries({ queryKey: ["crm-scheduled"] });
-  if (id) { void qc.invalidateQueries({ queryKey: ["crm-conv", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-sched", id] }); }
+  if (id) { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-sched", id] }); }
   void qc.invalidateQueries({ queryKey: ["opp-hist"] }); void qc.invalidateQueries({ queryKey: ["opp-tasks"] }); void qc.invalidateQueries({ queryKey: ["crm-tasks-page"] });
 };
 

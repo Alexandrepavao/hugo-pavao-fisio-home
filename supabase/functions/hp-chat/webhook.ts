@@ -1,0 +1,69 @@
+// Protocolo do webhook do WhatsApp Cloud API (developers.facebook.com/docs/whatsapp/cloud-api/webhooks): verificação por GET e assinatura
+// X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(corpo recebido, App Secret do app) nas notificações por POST.
+import { sameSecret } from "../marketing-ads/crypto.ts";
+
+export const MAX_BODY_BYTES = 1_000_000;
+
+export function verifyHandshake(url: URL, verifyToken: string): { ok: boolean; challenge: string } {
+  const p = url.searchParams; const challenge = p.get("hub.challenge") ?? "";
+  const ok = !!verifyToken && p.get("hub.mode") === "subscribe" && sameSecret(p.get("hub.verify_token") ?? "", verifyToken) && /^[A-Za-z0-9_-]{1,200}$/.test(challenge);
+  return { ok, challenge: ok ? challenge : "" };
+}
+
+export async function signBody(raw: Uint8Array, appSecret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, raw as unknown as ArrayBuffer);
+  return `sha256=${[...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+/** Confere a assinatura sobre os BYTES recebidos (antes de qualquer interpretação do JSON). Sem segredo configurado, recusa tudo. */
+export async function verifySignature(raw: Uint8Array, header: string | null, appSecret: string): Promise<boolean> {
+  if (!appSecret || !header || !header.startsWith("sha256=")) return false;
+  return sameSecret(header.toLowerCase(), await signBody(raw, appSecret));
+}
+
+export interface ChatEvent { key: string; kind: "message" | "status"; phone_number_id: string; payload: Record<string, unknown> }
+
+const WAMID = /^[A-Za-z0-9._=+/-]{5,200}$/;
+// remove caracteres de controle de propósito (texto vindo de fora)
+// eslint-disable-next-line no-control-regex
+const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, max) : null);
+const digitsOf = (v: unknown) => { const d = String(v ?? "").replace(/\D/g, ""); return d.length >= 8 && d.length <= 15 ? d : null; };
+const epoch = (v: unknown) => (/^\d{9,11}$/.test(String(v ?? "")) ? String(v) : null);
+const KNOWN = ["image", "audio", "video", "document", "sticker", "location", "contacts", "reaction"];
+
+/** Tipo e texto que interessam. Conteúdo de mídia NÃO é guardado (nem legenda): só o tipo. */
+function messageBody(m: any): { type: string; text: string | null } {
+  if (m?.type === "text") return { type: "text", text: clean(m.text?.body, 4000) };
+  if (m?.type === "button") return { type: "interactive", text: clean(m.button?.text, 200) };
+  if (m?.type === "interactive") return { type: "interactive", text: clean(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title, 200) };
+  if (KNOWN.includes(m?.type)) return { type: m.type, text: null };
+  return { type: "unsupported", text: null };
+}
+
+/** Extrai só o necessário (mensagens e status do campo `messages`). Conteúdo bruto do payload nunca é gravado. */
+export function parseEvents(payload: any): { events: ChatEvent[]; ignored: number } {
+  const events: ChatEvent[] = []; let ignored = 0;
+  if (payload?.object !== "whatsapp_business_account" || !Array.isArray(payload.entry)) return { events, ignored: 1 };
+  for (const entry of payload.entry) {
+    for (const ch of Array.isArray(entry?.changes) ? entry.changes : []) {
+      const v = ch?.value ?? {}; const pn = String(v?.metadata?.phone_number_id ?? "");
+      if (ch?.field !== "messages" || !/^\d{5,30}$/.test(pn)) { ignored++; continue; }
+      const names = new Map<string, string>();
+      for (const c of Array.isArray(v.contacts) ? v.contacts : []) { const d = digitsOf(c?.wa_id); const n = clean(c?.profile?.name, 120); if (d && n) names.set(d, n); }
+      for (const m of Array.isArray(v.messages) ? v.messages : []) {
+        const from = digitsOf(m?.from); const id = String(m?.id ?? "");
+        if (!from || !WAMID.test(id)) { ignored++; continue; }
+        const b = messageBody(m);
+        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null } });
+      }
+      for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
+        const id = String(s?.id ?? ""); const st = String(s?.status ?? "");
+        if (!WAMID.test(id) || !["sent", "delivered", "read", "failed"].includes(st)) { ignored++; continue; }
+        const e = Array.isArray(s?.errors) ? s.errors[0] : null; const ts = epoch(s?.timestamp);
+        events.push({ key: `s:${id}:${st}:${ts ?? "0"}`, kind: "status", phone_number_id: pn,
+          payload: { wamid: id, status: st, ts, error_code: e?.code != null ? clean(String(e.code), 20) : null, error_title: clean(e?.title ?? e?.message, 300) } });
+      }
+    }
+  }
+  return { events, ignored };
+}

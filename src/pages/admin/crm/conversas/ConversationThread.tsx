@@ -8,8 +8,9 @@ import { Badge, errText } from "@/lib/ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { initials } from "../types";
 import { CHANNEL_LABEL, STATUS_LABEL } from "../niches";
-import { fmtPhone, phoneOf, refreshConversations, useScheduledActions, useStaff, waLink, type ConvMessage, type ScheduledRow } from "./api";
+import { CHAT_STATUS_LABEL, fmtPhone, phoneOf, refreshConversations, useScheduledActions, useStaff, waLink, type ChatState, type ConvMessage, type ScheduledRow } from "./api";
 import ScheduleDialog from "./ScheduleDialog";
+import WhatsAppSend from "./WhatsAppSend";
 
 type Mode = "outbound" | "inbound" | "note";
 const MODES: [Mode, string][] = [["outbound", "Mensagem"], ["inbound", "Resposta recebida"], ["note", "Nota interna"]];
@@ -36,15 +37,23 @@ const dayLabel = (iso: string) => {
 
 const DateSep = ({ iso }: { iso: string }) => <li className="flex justify-center py-1" data-testid="msg-date"><span className="rounded-full bg-muted px-3 py-0.5 text-[11px] font-medium text-muted-foreground">{dayLabel(iso)}</span></li>;
 
+/** Rodapé honesto de cada mensagem: manual (wa.me), pelo HP Chat (estado real informado pela Meta) ou recebida. */
+const footerOf = (m: ConvMessage, name: string): string => {
+  if (m.direction === "note") return `Nota interna · ${name}`;
+  if (m.direction === "inbound") return m.delivery === "whatsapp_cloud" ? "Recebida pelo WhatsApp" : "Resposta registrada manualmente";
+  if (m.delivery === "whatsapp_cloud") return `${name} · ${CHAT_STATUS_LABEL[m.status ?? "queued"] ?? m.status}${m.template_name ? ` · modelo ${m.template_name}` : ""}${m.status === "failed" && m.error_message ? ` — ${m.error_message}` : ""}`;
+  return `${name} · ${m.delivery === "whatsapp_opened" ? "WhatsApp aberto · sem confirmação de entrega" : "registrada"}`;
+};
+
 const Bubble = ({ m, name }: { m: ConvMessage; name: string }) => {
   if (m.direction === "system") return <li className="text-center text-xs text-muted-foreground py-0.5" data-testid="msg-system">{m.body} <span className="opacity-70">· {hhmm(m.created_at)}</span></li>;
   const out = m.direction === "outbound"; const note = m.direction === "note";
   return (
-    <li className={`flex ${out || note ? "justify-end" : "justify-start"}`} data-testid={`msg-${m.direction}`}>
+    <li className={`flex ${out || note ? "justify-end" : "justify-start"}`} data-testid={`msg-${m.direction}`} data-status={m.status ?? undefined}>
       <div className={`max-w-[85%] sm:max-w-[68%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${note ? "bg-[hsl(var(--accent)/.12)] border border-[hsl(var(--accent)/.35)] rounded-br-sm" : out ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-muted rounded-bl-sm"}`}>
         <p className="whitespace-pre-wrap break-words">{m.body}</p>
         <p className={`pt-1 text-[11px] text-right ${out ? "text-primary-foreground/75" : "text-muted-foreground"}`}>
-          {note ? `Nota interna · ${name}` : out ? `${name} · ${m.delivery === "whatsapp_opened" ? "WhatsApp aberto · sem confirmação de entrega" : "registrada"}` : "Resposta registrada manualmente"} · {hhmm(m.created_at)}
+          {footerOf(m, name)} · {hhmm(m.created_at)}
         </p>
       </div>
     </li>
@@ -65,8 +74,12 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
     if (error) throw error; return data as unknown as ConvRow;
   } });
   const msgs = useQuery({ queryKey: ["crm-msgs", id], refetchInterval: 8000, queryFn: async () => {
-    const { data, error } = await supabase.from("crm_messages").select("id, direction, body, delivery, author_user_id, created_at").eq("conversation_id", id).order("created_at").order("id").limit(500);
+    const { data, error } = await supabase.from("crm_messages").select("id, direction, body, delivery, author_user_id, created_at, status, error_message, message_type, template_name").eq("conversation_id", id).order("created_at").order("id").limit(500);
     if (error) throw error; return data as ConvMessage[];
+  } });
+  // HP Chat: o banco diz se esta conversa tem conta de WhatsApp oficial ativa e se ela já está liberada para quem está olhando; qualquer falha = fluxo manual de sempre
+  const chat = useQuery({ queryKey: ["crm-chat-state", id], refetchInterval: 30000, retry: false, queryFn: async (): Promise<ChatState> => {
+    const { data, error } = await supabase.rpc("chat_conversation_state", { p_conversation: id }); if (error || !data) return { enabled: false }; return data as ChatState;
   } });
   const pending = useQuery({ queryKey: ["crm-conv-sched", id], refetchInterval: 30000, queryFn: async () => {
     const { data, error } = await supabase.from("crm_scheduled_messages").select("id, conversation_id, person_id, body, scheduled_for, status, assignee_user_id, sent_at, cancelled_at").eq("conversation_id", id).eq("status", "scheduled").order("scheduled_for");
@@ -165,6 +178,10 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
             <div role="tablist" aria-label="Tipo de registro" className="flex flex-wrap gap-1.5">
               {MODES.map(([k, l]) => <button type="button" key={k} role="tab" aria-selected={mode === k} data-testid={`mode-${k}`} className="hp-pill !h-7 !px-2.5 !text-xs" data-active={mode === k} onClick={() => setMode(k)}>{l}</button>)}
             </div>
+            {mode === "outbound" && chat.data?.enabled && (
+              <WhatsAppSend conversationId={id} personId={c.person_id} name={name} chat={chat.data} text={text} onMsg={onMsg}
+                onSent={() => { setText(""); refreshConversations(qc, id); }} onChanged={() => { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); }} />
+            )}
             <label htmlFor="conv-text" className="sr-only">Texto</label>
             <textarea id="conv-text" rows={2} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} data-testid="conv-text"
               placeholder={mode === "outbound" ? `Escreva o texto para ${name.split(" ")[0]}…` : mode === "inbound" ? "O que o contato respondeu…" : "Anotação para a equipe…"} />
