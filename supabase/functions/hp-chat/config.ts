@@ -1,11 +1,13 @@
 // Configuração do app HP Chat (WhatsApp Cloud API) lida SOMENTE das variáveis do ambiente de execução (Supabase → Edge Functions → Secrets).
 // Nomes próprios (WHATSAPP_*): o HP Growth usa META_* e é outro app — os dois nunca compartilham credencial.
-import { DEFAULT_META_VERSION, type Env } from "../marketing-ads/server-token.ts";
+import type { Env } from "../marketing-ads/server-token.ts";
 
 export interface ChatConfig { appId: string; appSecret: string; accessToken: string; wabaId: string; phoneNumberId: string; version: string; verifyToken: string; secrets: string[] }
 
 const digits = (raw: string) => (/^\d{5,30}$/.test(raw.trim()) ? raw.trim() : "");
-export const chatVersion = (env: Env) => { const raw = env("WHATSAPP_GRAPH_API_VERSION"); return /^v?\d+\.\d+$/.test(raw) ? `v${raw.replace(/^v/, "")}` : DEFAULT_META_VERSION; };
+/** Versão validada com envio real pelo responsável (app HP Chat). O HP Growth tem a própria (META_GRAPH_API_VERSION). */
+export const DEFAULT_CHAT_VERSION = "v25.0";
+export const chatVersion = (env: Env) => { const raw = env("WHATSAPP_GRAPH_API_VERSION"); return /^v?\d+\.\d+$/.test(raw) ? `v${raw.replace(/^v/, "")}` : DEFAULT_CHAT_VERSION; };
 
 export function readChatConfig(env: Env): ChatConfig {
   const secrets = ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN", "SUPABASE_SERVICE_ROLE_KEY"].map(env).filter(Boolean);

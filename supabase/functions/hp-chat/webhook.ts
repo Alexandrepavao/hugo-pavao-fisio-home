@@ -23,7 +23,9 @@ export async function verifySignature(raw: Uint8Array, header: string | null, ap
 
 export interface ChatEvent { key: string; kind: "message" | "status"; phone_number_id: string; payload: Record<string, unknown> }
 
-const WAMID = /^[A-Za-z0-9._=+\/-]{5,200}$/;
+const WAMID = /^[A-Za-z0-9._=+/-]{5,200}$/;
+// remove caracteres de controle de propósito (texto vindo de fora)
+// eslint-disable-next-line no-control-regex
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, max) : null);
 const digitsOf = (v: unknown) => { const d = String(v ?? "").replace(/\D/g, ""); return d.length >= 8 && d.length <= 15 ? d : null; };
 const epoch = (v: unknown) => (/^\d{9,11}$/.test(String(v ?? "")) ? String(v) : null);

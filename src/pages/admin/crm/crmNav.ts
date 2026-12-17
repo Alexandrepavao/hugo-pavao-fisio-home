@@ -1,8 +1,8 @@
-import { BarChart3, CalendarClock, Contact, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, Send, Settings, Target, Timer, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, Contact, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, MessageSquareShare, Send, Settings, Target, Timer, Users, type LucideIcon } from "lucide-react";
 import type { AppRole } from "@/auth/AuthProvider";
 
 import type { FeatureKey } from "@/lib/release";
-export interface CrmNavItem { to: string; label: string; icon: LucideIcon; end?: boolean; managerOnly?: boolean; feature?: FeatureKey }
+export interface CrmNavItem { to: string; label: string; icon: LucideIcon; end?: boolean; managerOnly?: boolean; roles?: AppRole[]; feature?: FeatureKey }
 export interface CrmNavSection { label: string; items: CrmNavItem[] }
 
 // O CRM é uma área própria dentro do Hub — sidebar exclusiva (ver CrmShell), navegação nunca mistura com
@@ -34,6 +34,7 @@ export const CRM_NAV: CrmNavSection[] = [
   ] },
   { label: "Administração", items: [
     { to: "/admin/crm/configuracoes", label: "Configurações do CRM", icon: Settings, managerOnly: true },
+    { to: "/admin/crm/hp-chat", label: "HP Chat (WhatsApp)", icon: MessageSquareShare, roles: ["manager", "ops_admin"] },
   ] },
 ];
 

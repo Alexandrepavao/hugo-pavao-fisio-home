@@ -1,4 +1,4 @@
--- NOVO — N57: HP Chat (migration 251) — WhatsApp Cloud API na central de Conversas. Transação sempre desfeita. Somente Dev/teste.
+-- NOVO — N57: HP Chat (migration 252; a liberação gradual da 253 tem o teste N64 — aqui as contas de teste já nascem liberadas para a equipe) — WhatsApp Cloud API na central de Conversas. Transação sempre desfeita. Somente Dev/teste.
 --  · isolamento: contato procurado SÓ na organização e na unidade da conta (inclui variação do nono dígito)
 --  · eventos: persistidos com chave única, sem duplicidade, conteúdo bruto some ao terminar, retentativa até "dead", retenção de 14 dias
 --  · status fora de ordem não regride; aceite da Meta = "accepted" (nunca "enviada"); evento de status que chega antes da mensagem é aplicado depois
@@ -31,9 +31,9 @@ begin
   insert into public.role_assignments (org_id, user_id, role, unit_id) values (v_org, u_mgr, 'manager', null),(v_org, u_s1, 'sales', ua),(v_org, u_s2, 'sales', ua),(v_org, u_s3, 'sales', ub),(v_org, u_phy, 'physio', ua);
   insert into public.pipelines (org_id, name, kind) values (v_org, 'Pacientes N57', 'patients') returning id into pipe;
   insert into public.pipeline_stages (org_id, pipeline_id, name, position, kind) values (v_org, pipe, 'Novo contato', 1, 'open') returning id into stg;
-  insert into public.chat_accounts (org_id, unit_id, pipeline_id, phone_number_id, waba_id, display_phone) values (v_org, ua, pipe, PA, '800000000000001', '+1 555 000 0001') returning id into accA;
-  insert into public.chat_accounts (org_id, unit_id, pipeline_id, phone_number_id, waba_id) values (v_org, ub, pipe, PB, '800000000000001') returning id into accB;
-  insert into public.chat_accounts (org_id, unit_id, phone_number_id, waba_id) values (v_org2, uo, PO, '800000000000009') returning id into accO;
+  insert into public.chat_accounts (org_id, unit_id, pipeline_id, phone_number_id, waba_id, display_phone, rollout) values (v_org, ua, pipe, PA, '800000000000001', '+1 555 000 0001', 'team') returning id into accA;
+  insert into public.chat_accounts (org_id, unit_id, pipeline_id, phone_number_id, waba_id, rollout) values (v_org, ub, pipe, PB, '800000000000001', 'team') returning id into accB;
+  insert into public.chat_accounts (org_id, unit_id, phone_number_id, waba_id, rollout) values (v_org2, uo, PO, '800000000000009', 'team') returning id into accO;
 
   -- o MESMO número cadastrado em unidade A, unidade B e outra organização; e um cadastro com 9º dígito (o WhatsApp entrega sem ele)
   insert into public.people (org_id, unit_id, full_name) values (v_org, ua, 'Ana da Unidade A') returning id into p_a;

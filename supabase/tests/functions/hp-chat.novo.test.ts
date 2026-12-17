@@ -54,7 +54,7 @@ describe("configuração: segredos nunca saem", () => {
     const j = JSON.stringify(publicChatConfig(env()));
     for (const s of SECRETS) expect(j).not.toContain(s);
     expect(publicChatConfig(env()).filter((v) => v.secret).every((v) => v.value === null)).toBe(true);
-    expect(readChatConfig(env()).version).toBe("v26.0");
+    expect(readChatConfig(env()).version).toBe("v25.0");   // versão validada com envio real; WHATSAPP_GRAPH_API_VERSION pode trocar
     expect(readChatConfig(env({ WHATSAPP_GRAPH_API_VERSION: "27.1" })).version).toBe("v27.1");
   });
 });

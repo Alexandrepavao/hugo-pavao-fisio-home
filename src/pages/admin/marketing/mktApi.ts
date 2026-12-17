@@ -79,7 +79,7 @@ export function useMktInvalidate() { const qc = useQueryClient(); return () => q
 
 /** Chama a Edge Function marketing-ads com o JWT do usuário. */
 export const callMarketingFn = <T = Record<string, unknown>>(route: string, method: "GET" | "POST", body?: unknown) => callFn<T>("marketing-ads", route, method, body);
-export async function callFn<T = Record<string, unknown>>(fn: "marketing-ads" | "meta-growth", route: string, method: "GET" | "POST", body?: unknown): Promise<{ ok: boolean; status: number; data: T }> {
+export async function callFn<T = Record<string, unknown>>(fn: "marketing-ads" | "meta-growth" | "hp-chat", route: string, method: "GET" | "POST", body?: unknown): Promise<{ ok: boolean; status: number; data: T }> {
   const { data: s } = await supabase.auth.getSession();
   const base = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${fn}/${route}`;
   const r = await fetch(base, { method, headers: { Authorization: `Bearer ${s.session?.access_token ?? ""}`, apikey: String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY ?? ""), "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
