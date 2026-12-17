@@ -204,7 +204,10 @@ const EVENT_LABEL: Record<string, string> = { opened: "Conversa aberta", assumed
 /** “Fulano → Beltrano” com quem agiu; nomes vêm da equipe já carregada (quem não está mais lá aparece como “Equipe”). */
 const eventWho = (ev: ConvEvent, nameOf: (id: string | null) => string) => {
   const actor = ev.actor_user ? nameOf(ev.actor_user) : "Sistema";
-  const move = ev.from_user && ev.to_user ? `: ${nameOf(ev.from_user)} → ${nameOf(ev.to_user)}` : ev.to_user && ev.kind !== "opened" ? `: ${nameOf(ev.to_user)}` : ev.from_user && ev.kind !== "closed" ? `: ${nameOf(ev.from_user)}` : "";
+  // só mostra "quem → quem" quando agrega algo além de quem agiu ("por Você: Você" seria repetição)
+  const move = ev.from_user && ev.to_user ? `: ${nameOf(ev.from_user)} → ${nameOf(ev.to_user)}`
+    : ev.to_user && ev.kind !== "opened" && ev.to_user !== ev.actor_user ? `: ${nameOf(ev.to_user)}`
+    : ev.from_user && ev.kind !== "closed" && ev.from_user !== ev.actor_user ? `: ${nameOf(ev.from_user)}` : "";
   return ` por ${actor}${move}`;
 };
 

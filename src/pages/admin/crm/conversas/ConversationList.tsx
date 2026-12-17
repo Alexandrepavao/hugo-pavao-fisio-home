@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { AlertCircle, Check, CheckCheck, Clock, Lock, Mic, Search } from "lucide-react";
 import { initials } from "../types";
 import { STATUS_LABEL } from "../niches";
@@ -21,8 +21,8 @@ export const TickIcon = ({ tick, size = 16 }: { tick: Exclude<Tick, null>; size?
 
 /** Coluna da esquerda: busca, abas (Minhas · Fila · Todas), filtros e a lista com carregamento progressivo.
  *  Cada linha mostra só o essencial: foto/iniciais, nome, horário, prévia real da última mensagem (com o estado de entrega) e o contador de não lidas. */
-const ConversationList = ({ items, loading, error, scope, onScope, unreadOnly, onUnreadOnly, closed, onClosed, q, onQ, selected, onSelect, counts, hasMore, loadingMore, onMore }: {
-  items: InboxItem[]; loading: boolean; error: boolean; scope: Scope; onScope: (s: Scope) => void; unreadOnly: boolean; onUnreadOnly: (v: boolean) => void; closed: boolean; onClosed: (v: boolean) => void;
+const ConversationList = ({ items, loading, error, scope, onScope, unreadOnly, onUnreadOnly, closed, onClosed, q, onQ, selected, onSelect, counts, hasMore, loadingMore, onMore, headExtra }: {
+  headExtra?: ReactNode; items: InboxItem[]; loading: boolean; error: boolean; scope: Scope; onScope: (s: Scope) => void; unreadOnly: boolean; onUnreadOnly: (v: boolean) => void; closed: boolean; onClosed: (v: boolean) => void;
   q: string; onQ: (s: string) => void; selected: string | null; onSelect: (id: string) => void; counts: InboxCounts | undefined; hasMore: boolean; loadingMore: boolean; onMore: () => void;
 }) => {
   const sentinel = useRef<HTMLLIElement>(null);
@@ -36,7 +36,7 @@ const ConversationList = ({ items, loading, error, scope, onScope, unreadOnly, o
   return (
     <section aria-label="Lista de conversas" className="cv-list">
       <div className="cv-list-head">
-        <h2>Conversas</h2>
+        <div className="cv-lh-top"><h2>Conversas</h2>{headExtra}</div>
         <div className="cv-search">
           <Search size={17} aria-hidden />
           <label htmlFor="conv-q" className="cv-sr">Buscar por nome ou telefone</label>
