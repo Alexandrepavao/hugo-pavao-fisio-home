@@ -33,12 +33,18 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
   const location = useLocation();
   const storageKey = `hp-sb-collapsed-${appId}`;
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(storageKey) === "1"; } catch { return false; } });
+  // Telas "imersivas" (Conversas): menu recolhido na primeira vez; a escolha de cada pessoa é guardada à parte e não altera o comportamento normal do Hub.
+  const { user } = useAuth();
+  const immKey = `hp-sb-collapsed-imersivo-${user?.id ?? "anon"}`;
+  const [immCollapsed, setImmCollapsed] = useState(() => { try { return localStorage.getItem(immKey) !== "0"; } catch { return true; } });
+  useEffect(() => { try { setImmCollapsed(localStorage.getItem(immKey) !== "0"); } catch { /* sem storage */ } }, [immKey]);
   const [drawer, setDrawer] = useState(false);
   const [cmd, setCmd] = useState(false);
   const isManagerLike = hasRole(...managerRoles);
   const pfAccess = usePfAccess().data === true;
 
   useEffect(() => { try { localStorage.setItem(storageKey, collapsed ? "1" : "0"); } catch { /* sem storage */ } }, [collapsed, storageKey]);
+  const setImm = (v: boolean | ((x: boolean) => boolean)) => setImmCollapsed((prev) => { const next = typeof v === "function" ? v(prev) : v; try { localStorage.setItem(immKey, next ? "1" : "0"); } catch { /* sem storage */ } return next; });
   useEffect(() => { setDrawer(false); }, [location.pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmd((v) => !v); } };
@@ -70,6 +76,9 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
   const isHub = appId === "hub";
   // Banner único da página: o título declarado pela própria página (PageHead/useRegisterPageMeta) ou, sem declaração, o nome do item ativo do menu do aplicativo.
   const declared = usePageMetaContext()?.meta ?? null;
+  const immersive = declared?.variant === "immersive" && !onAccount;
+  const isCollapsed = immersive ? immCollapsed : collapsed;
+  const toggleCollapsed = () => (immersive ? setImm((v) => !v) : setCollapsed((v) => !v));
   // Item de menu que se distingue por parâmetro de URL (Vendas × Contas a receber, Contratos, Empresas, Unidades…): o banner leva o NOME DO ITEM aberto, mantendo a descrição declarada pela página.
   const byParam = !onAccount && activeItem?.to.includes("?") ? activeItem.label : null;
   const bannerMeta: PageMeta = declared ? { ...declared, title: byParam ?? declared.title } : { title: onAccount ? "Configurações" : activeItem?.label ?? app.label, variant: isHub && !onAccount && !activeItem ? "hub" : "page" };
@@ -97,8 +106,8 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
   const SidebarBody = ({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) => (<>
     {!onNavigate && <>
       <Link to={flatItems[0]?.to ?? "/admin"} className="hp-sb-logo" aria-label="HP Group — início do aplicativo"><img src={logo} alt="" /></Link>
-      <button type="button" className="hp-sb-toggle" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"} aria-pressed={collapsed} data-testid="sidebar-toggle">
-        {collapsed ? <PanelLeftOpen size={15} aria-hidden /> : <PanelLeftClose size={15} aria-hidden />}</button>
+      <button type="button" className="hp-sb-toggle" onClick={toggleCollapsed} aria-label={isCollapsed ? "Expandir menu lateral" : "Recolher menu lateral"} aria-pressed={isCollapsed} data-testid="sidebar-toggle">
+        {isCollapsed ? <PanelLeftOpen size={15} aria-hidden /> : <PanelLeftClose size={15} aria-hidden />}</button>
     </>}
     <Switcher compact={compact} onNavigate={onNavigate} />
     {isManagerLike && hasRole("physio") && (   /* gestão que também atende como fisioterapeuta: atalho sempre visível, em qualquer aplicativo */
@@ -133,14 +142,14 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
   </>);
 
   return (
-    <div className="hp-shell" data-collapsed={collapsed} data-app={app.id} style={{ ["--app-accent" as string]: app.accent }}>
+    <div className="hp-shell" data-collapsed={isCollapsed} data-immersive={immersive ? "1" : undefined} data-app={app.id} style={{ ["--app-accent" as string]: app.accent }}>
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-card focus:px-3 focus:py-2 focus:rounded">Ir para o conteúdo</a>
-      <HeaderBar app={app} section={onAccount ? "Configurações" : activeItem?.label ?? ""} apps={apps} collapsed={collapsed} onToggleCollapsed={() => setCollapsed((v) => !v)} drawerOpen={drawer}
+      <HeaderBar app={app} section={onAccount ? "Configurações" : activeItem?.label ?? ""} apps={apps} collapsed={isCollapsed} onToggleCollapsed={toggleCollapsed} drawerOpen={drawer}
         onOpenDrawer={() => setDrawer(true)} onSearch={() => setCmd(true)} homeTo={flatItems[0]?.to ?? "/admin"}
         profileExtra={<>{!isHub && <DropdownMenuItem asChild><Link to="/admin">Voltar ao Hub</Link></DropdownMenuItem>}{profileExtra}</>} />
 
-      <aside className="hp-sidebar hp-sidebar-desktop" data-collapsed={collapsed} aria-label={isHub ? "Barra lateral" : `Barra lateral do ${app.label}`}>
-        <SidebarBody compact={collapsed} />
+      <aside className="hp-sidebar hp-sidebar-desktop" data-collapsed={isCollapsed} aria-label={isHub ? "Barra lateral" : `Barra lateral do ${app.label}`}>
+        <SidebarBody compact={isCollapsed} />
       </aside>
 
       <Sheet open={drawer} onOpenChange={setDrawer}>
@@ -151,7 +160,9 @@ const AppFrameInner = ({ appId, nav, managerRoles = ["manager", "ops_admin", "un
       </Sheet>
 
       <div className="hp-main">
-        <main id="conteudo" className="hp-content" tabIndex={-1} aria-labelledby="titulo-secao"><PageBanner app={app} meta={bannerMeta} /><ReturnLink /><HelpInvite />{children}</main>
+        <main id="conteudo" className="hp-content" data-immersive={immersive ? "1" : undefined} tabIndex={-1} aria-labelledby="titulo-secao">
+          {immersive ? <h1 id="titulo-secao" className="sr-only" data-testid="banner-title">{bannerMeta.title}</h1> : <><PageBanner app={app} meta={bannerMeta} /><ReturnLink /><HelpInvite /></>}
+          {children}</main>
       </div>
       <CommandMenu open={cmd} onOpenChange={setCmd} />
     </div>

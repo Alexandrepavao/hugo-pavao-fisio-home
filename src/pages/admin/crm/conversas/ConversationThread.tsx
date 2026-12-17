@@ -1,86 +1,48 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BellRing, ChevronRight, Clock, MessageCircle, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, BellRing, ChevronDown, Clock, MessageCircle, PanelRight, UserPlus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { fmtDateTime } from "@/lib/format";
 
 import { Badge, errText } from "@/lib/ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { initials } from "../types";
-import { CHANNEL_LABEL, STATUS_LABEL } from "../niches";
-import { CHAT_STATUS_LABEL, fmtPhone, phoneOf, refreshConversations, useScheduledActions, useStaff, waLink, type ChatState, type ConvMessage, type ScheduledRow } from "./api";
+import { STATUS_LABEL } from "../niches";
+import { fetchChatState, fmtPhone, phoneOf, refreshConversations, useScheduledActions, useStaff, waLink, type ConvMessage, type ScheduledRow } from "./api";
+import { getDraft, type DraftMode } from "./drafts";
+import { windowInfo } from "./lib";
+import Composer from "./Composer";
+import MessageList from "./MessageList";
 import ScheduleDialog from "./ScheduleDialog";
-import WhatsAppSend from "./WhatsAppSend";
-
-type Mode = "outbound" | "inbound" | "note";
-const MODES: [Mode, string][] = [["outbound", "Mensagem"], ["inbound", "Resposta recebida"], ["note", "Nota interna"]];
-const MODE_HELP: Record<Mode, string> = {
-  outbound: "“Abrir WhatsApp” só abre o wa.me com o texto e registra aqui. O HP não confirma envio, entrega nem leitura.",
-  inbound: "Registro manual do que o contato respondeu.",
-  note: "Só a equipe do CRM vê. Não vai para o contato.",
-};
 
 interface ConvRow {
   id: string; person_id: string; opportunity_id: string | null; unit_id: string; channel: "whatsapp" | "phone" | "email"; status: "open" | "pending" | "resolved";
   person: { full_name: string; person_contacts: { type: string; normalized: string; is_primary: boolean }[] } | null;
   participants: { user_id: string; role: "owner" | "collaborator"; added_at: string }[];
 }
+const PAGE = 60;
 
-const TZ = "America/Sao_Paulo";
-const dayKey = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: TZ });
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
-const dayLabel = (iso: string) => {
-  const k = dayKey(iso); if (k === dayKey(new Date().toISOString())) return "Hoje"; if (k === dayKey(new Date(Date.now() - 864e5).toISOString())) return "Ontem";
-  const d = new Date(iso); const sameYear = d.toLocaleDateString("sv-SE", { timeZone: TZ, year: "numeric" }) === new Date().toLocaleDateString("sv-SE", { timeZone: TZ, year: "numeric" });
-  return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }), timeZone: TZ });
-};
-
-const DateSep = ({ iso }: { iso: string }) => <li className="flex justify-center py-1" data-testid="msg-date"><span className="rounded-full bg-muted px-3 py-0.5 text-[11px] font-medium text-muted-foreground">{dayLabel(iso)}</span></li>;
-
-/** Rodapé honesto de cada mensagem: manual (wa.me), pelo HP Chat (estado real informado pela Meta) ou recebida. */
-const footerOf = (m: ConvMessage, name: string): string => {
-  if (m.direction === "note") return `Nota interna · ${name}`;
-  if (m.direction === "inbound") return m.delivery === "whatsapp_cloud" ? "Recebida pelo WhatsApp" : "Resposta registrada manualmente";
-  if (m.delivery === "whatsapp_cloud") return `${name} · ${CHAT_STATUS_LABEL[m.status ?? "queued"] ?? m.status}${m.template_name ? ` · modelo ${m.template_name}` : ""}${m.status === "failed" && m.error_message ? ` — ${m.error_message}` : ""}`;
-  return `${name} · ${m.delivery === "whatsapp_opened" ? "WhatsApp aberto · sem confirmação de entrega" : "registrada"}`;
-};
-
-const Bubble = ({ m, name }: { m: ConvMessage; name: string }) => {
-  if (m.direction === "system") return <li className="text-center text-xs text-muted-foreground py-0.5" data-testid="msg-system">{m.body} <span className="opacity-70">· {hhmm(m.created_at)}</span></li>;
-  const out = m.direction === "outbound"; const note = m.direction === "note";
-  return (
-    <li className={`flex ${out || note ? "justify-end" : "justify-start"}`} data-testid={`msg-${m.direction}`} data-status={m.status ?? undefined}>
-      <div className={`max-w-[85%] sm:max-w-[68%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${note ? "bg-[hsl(var(--accent)/.12)] border border-[hsl(var(--accent)/.35)] rounded-br-sm" : out ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-muted rounded-bl-sm"}`}>
-        <p className="whitespace-pre-wrap break-words">{m.body}</p>
-        <p className={`pt-1 text-[11px] text-right ${out ? "text-primary-foreground/75" : "text-muted-foreground"}`}>
-          {footerOf(m, name)} · {hhmm(m.created_at)}
-        </p>
-      </div>
-    </li>
-  );
-};
-
-/** Coluna central: cabeçalho com atendentes/estado, mensagens e compositor. */
+/** Coluna central: cabeçalho compacto (contato, janela de 24 h, responsável), histórico, lembretes de envio e compositor. */
 const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePanel, onMsg }: {
   id: string; myId: string | null; isManager: boolean; onBack: () => void; panelOpen: boolean; onTogglePanel: () => void; onMsg: { ok: (t: string) => void; err: (t: string) => void };
 }) => {
   const qc = useQueryClient(); const staff = useStaff(); const sched = useScheduledActions(onMsg);
-  const [mode, setMode] = useState<Mode>("outbound"); const [text, setText] = useState(""); const [busy, setBusy] = useState(false);
-  const [team, setTeam] = useState(false); const [scheduleOpen, setScheduleOpen] = useState(false); const endRef = useRef<HTMLLIElement>(null);
-  const [reschedId, setReschedId] = useState<string | null>(null); const [reschedAt, setReschedAt] = useState("");
+  const [team, setTeam] = useState(false); const [scheduleOpen, setScheduleOpen] = useState(false); const [scheduleText, setScheduleText] = useState("");
+  const [reschedId, setReschedId] = useState<string | null>(null); const [reschedAt, setReschedAt] = useState(""); const [limit, setLimit] = useState(PAGE);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   const conv = useQuery({ queryKey: ["crm-conv", id], queryFn: async () => {
     const { data, error } = await supabase.from("crm_conversations").select("id, person_id, opportunity_id, unit_id, channel, status, person:people(full_name, person_contacts(type, normalized, is_primary)), participants:crm_conversation_participants(user_id, role, added_at)").eq("id", id).single();
     if (error) throw error; return data as unknown as ConvRow;
   } });
-  const msgs = useQuery({ queryKey: ["crm-msgs", id], refetchInterval: 8000, queryFn: async () => {
-    const { data, error } = await supabase.from("crm_messages").select("id, direction, body, delivery, author_user_id, created_at, status, error_message, message_type, template_name").eq("conversation_id", id).order("created_at").order("id").limit(500);
-    if (error) throw error; return data as ConvMessage[];
+  // as mais recentes primeiro, em páginas; “carregar anteriores” aumenta o limite (a tela inverte para a ordem de leitura)
+  const msgs = useQuery({ queryKey: ["crm-msgs", id, limit], refetchInterval: 8000, placeholderData: (prev) => prev, queryFn: async () => {
+    const { data, error } = await supabase.from("crm_messages").select("id, direction, body, delivery, author_user_id, created_at, status, error_message, message_type, template_name").eq("conversation_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
+    if (error) throw error; return (data as ConvMessage[]).reverse();
   } });
   // HP Chat: o banco diz se esta conversa tem conta de WhatsApp oficial ativa e se ela já está liberada para quem está olhando; qualquer falha = fluxo manual de sempre
-  const chat = useQuery({ queryKey: ["crm-chat-state", id], refetchInterval: 30000, retry: false, queryFn: async (): Promise<ChatState> => {
-    const { data, error } = await supabase.rpc("chat_conversation_state", { p_conversation: id }); if (error || !data) return { enabled: false }; return data as ChatState;
-  } });
+  const chat = useQuery({ queryKey: ["crm-chat-state", id], refetchInterval: 30000, retry: false, queryFn: () => fetchChatState(id) });
   const pending = useQuery({ queryKey: ["crm-conv-sched", id], refetchInterval: 30000, queryFn: async () => {
     const { data, error } = await supabase.from("crm_scheduled_messages").select("id, conversation_id, person_id, body, scheduled_for, status, assignee_user_id, sent_at, cancelled_at").eq("conversation_id", id).eq("status", "scheduled").order("scheduled_for");
     if (error) throw error; return data as unknown as ScheduledRow[];
@@ -90,70 +52,70 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
   const nameOf = (uid: string | null) => (uid === myId ? "Você" : staff.data?.find((u) => u.user_id === uid)?.name ?? "Equipe");
   const mine = !!c?.participants.some((p) => p.user_id === myId);
   const canAct = mine || isManager;
-  const lastId = msgs.data?.[msgs.data.length - 1]?.id;
+  const owner = c?.participants.find((p) => p.role === "owner"); const ownerName = owner ? nameOf(owner.user_id) : "Sem atendente";
+  const list = msgs.data ?? []; const lastId = list[list.length - 1]?.id;
+  const win = chat.data?.enabled ? windowInfo(chat.data.window_open, chat.data.window_expires_at, now) : null;
 
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [id, lastId]);
   // marcar como lida quando a conversa está aberta e chega mensagem nova
-  useEffect(() => { if (!c) return; void supabase.rpc("crm_conversation_mark_read", { p_conversation: id }).then(() => { void qc.invalidateQueries({ queryKey: ["crm-inbox"] }); void qc.invalidateQueries({ queryKey: ["crm-unread"] }); }); }, [id, lastId, !!c]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!c) return; void supabase.rpc("crm_conversation_mark_read", { p_conversation: id }).then(() => { void qc.invalidateQueries({ queryKey: ["crm-inbox"] }); void qc.invalidateQueries({ queryKey: ["crm-unread"] }); void qc.invalidateQueries({ queryKey: ["crm-counts"] }); }); }, [id, lastId, !!c]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const call = async (fn: string, args: Record<string, unknown>, ok?: string) => {
     const { error } = await supabase.rpc(fn, args); if (error) { onMsg.err(errText(error)); return false; } if (ok) onMsg.ok(ok); refreshConversations(qc, id); return true;
   };
-  const post = async (e: FormEvent) => {
-    e.preventDefault(); const body = text.trim(); if (!body || !c) return;
+  /** Registro manual: WhatsApp aberto (wa.me, sem confirmação), resposta recebida ou nota interna. Devolve true quando gravou. */
+  const post = async (mode: DraftMode, body: string) => {
+    if (!c) return false;
     if (mode === "outbound") {
-      if (c.channel === "whatsapp" && !phone) return onMsg.err("Esta pessoa não tem telefone cadastrado: não há para onde abrir o WhatsApp. Cadastre o telefone ou registre como nota.");
+      if (c.channel === "whatsapp" && !phone) { onMsg.err("Esta pessoa não tem telefone cadastrado: não há para onde abrir o WhatsApp. Cadastre o telefone ou registre como nota."); return false; }
       if (c.channel === "whatsapp" && phone) window.open(waLink(phone, body), "_blank", "noopener,noreferrer");   // antes do await: evita bloqueio de pop-up
     }
-    setBusy(true);
     const { error } = await supabase.rpc("crm_conversation_post", { p_conversation: id, p_direction: mode, p_body: body, p_whatsapp_opened: mode === "outbound" && c.channel === "whatsapp" });
-    setBusy(false);
-    if (error) return onMsg.err(mode === "outbound" && c.channel === "whatsapp" && phone ? `O WhatsApp foi aberto, mas o registro falhou: ${errText(error)}` : errText(error));
-    setText(""); refreshConversations(qc, id);
-    onMsg.ok(mode === "outbound" ? "WhatsApp aberto e registrado na conversa (sem confirmação de envio)." : mode === "inbound" ? "Resposta registrada." : "Nota registrada.");
+    if (error) { onMsg.err(mode === "outbound" && c.channel === "whatsapp" && phone ? `O WhatsApp foi aberto, mas o registro falhou: ${errText(error)}` : errText(error)); return false; }
+    refreshConversations(qc, id);
+    if (mode === "outbound") onMsg.ok("WhatsApp aberto e registrado na conversa (sem confirmação de envio).");
+    return true;
   };
 
   const dueCount = useMemo(() => (pending.data ?? []).filter((s) => new Date(s.scheduled_for) <= new Date()).length, [pending.data]);
 
-  if (conv.isLoading) return <section className="grid place-items-center h-full text-sm text-muted-foreground">Carregando conversa…</section>;
-  if (conv.error || !c) return <section className="grid place-items-center h-full p-6 text-sm text-destructive" role="alert">Conversa não encontrada ou sem acesso. <button className="underline ml-1" onClick={onBack}>Voltar</button></section>;
+  if (conv.isLoading) return <section className="cv-chat grid place-items-center" style={{ color: "var(--cv-fg2)" }}>Carregando conversa…</section>;
+  if (conv.error || !c) return <section className="cv-chat grid place-items-center p-6" role="alert" style={{ color: "var(--cv-bad)" }}>Conversa não encontrada ou sem acesso. <button className="underline ml-1" onClick={onBack}>Voltar</button></section>;
 
   return (
-    <section aria-label={`Conversa com ${name}`} className="flex flex-col min-h-0 h-full min-w-0 bg-background">
-      <header className="flex items-center gap-2 px-3 py-2.5 border-b border-border bg-card min-w-0">
-        <button className="lg:hidden hp-btn hp-btn-outline hp-btn-sm" onClick={onBack} aria-label="Voltar para a lista"><ArrowLeft size={15} aria-hidden /></button>
-        <button className="flex items-center gap-3 min-w-0 flex-1 text-left rounded-lg px-1 py-0.5 hover:bg-muted/60" onClick={onTogglePanel} aria-expanded={panelOpen} data-testid="conv-panel-toggle"
-          aria-label={panelOpen ? `Recolher a ficha de ${name}` : `Abrir a ficha de ${name}`}>
-          <span aria-hidden className="shrink-0 size-10 rounded-full bg-primary/10 text-primary grid place-items-center text-sm font-semibold">{initials(name)}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[0.9375rem] font-semibold truncate leading-5" data-testid="conv-title">{name}</span>
-            <span className="block text-xs text-muted-foreground truncate">{CHANNEL_LABEL[c.channel]} · {fmtPhone(phone)} · {c.participants.length ? `${c.participants.length} atendente${c.participants.length > 1 ? "s" : ""}` : "sem atendente"}</span>
-          </span>
-          <ChevronRight size={16} aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${panelOpen ? "rotate-180" : ""}`} />
+    <section aria-label={`Conversa com ${name}`} className="cv-chat">
+      <header className="cv-head">
+        <button className="cv-ib cv-back" onClick={onBack} aria-label="Voltar para a lista" data-testid="conv-back"><ArrowLeft size={20} aria-hidden /></button>
+        <span aria-hidden className="cv-av">{initials(name)}</span>
+        <div className="cv-who">
+          <h2 data-testid="conv-title">{name}</h2>
+          <p><MessageCircle size={15} aria-hidden />{fmtPhone(phone)}</p>
+        </div>
+        {win && <span className="cv-win" data-s={win.state} title={win.title} data-testid="conv-window"><i />{win.label}</span>}
+        {!mine && <button className="cv-btn" data-testid="conv-join" onClick={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}><UserPlus size={16} aria-hidden />Entrar</button>}
+        <button className="cv-resp" onClick={() => setTeam(true)} data-testid="conv-team" aria-label={`Atendimento da conversa: ${ownerName}${(c?.participants.length ?? 0) > 1 ? `, com mais ${c!.participants.length - 1} atendente(s)` : ""}. Abrir atendentes e estado`} title="Atendimento: atendentes, transferência e estado">
+          <span className="cv-av" aria-hidden>{owner ? initials(ownerName) : "—"}</span><span className="n">{ownerName}</span>{(c?.participants.length ?? 0) > 1 && <span className="more" title="Atendentes na conversa" data-testid="conv-team-count">+{c!.participants.length - 1}</span>}<ChevronDown size={15} aria-hidden />
         </button>
-        {mine
-          ? <button className="hp-btn hp-btn-outline hp-btn-sm" onClick={() => void call("crm_conversation_leave", { p_conversation: id }, "Você saiu da conversa.")}>Sair</button>
-          : <button className="hp-btn hp-btn-primary hp-btn-sm" data-testid="conv-join" onClick={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}><UserPlus size={14} aria-hidden />Entrar</button>}
-        <button className="hp-btn hp-btn-outline hp-btn-sm" onClick={() => setTeam(true)} data-testid="conv-team" aria-label="Atendimento da conversa: atendentes e estado"><Users size={14} aria-hidden /><span className="hidden 2xl:inline">Atendimento</span></button>
+        <button className="cv-ib" onClick={onTogglePanel} aria-pressed={panelOpen} aria-expanded={panelOpen} data-testid="conv-panel-toggle" aria-label={panelOpen ? `Ocultar a ficha de ${name}` : `Mostrar a ficha de ${name}`} title={panelOpen ? "Ocultar a ficha" : "Mostrar a ficha"}><PanelRight size={20} aria-hidden /></button>
       </header>
+      {win && <div className="cv-winbar" data-s={win.state} data-testid="conv-window-bar"><i />{win.state === "closed" ? "Janela encerrada · só modelos aprovados" : win.state === "near" ? `Janela próxima do encerramento · ${win.rest} restantes` : `Janela aberta · ${win.rest} restantes`}</div>}
 
       {(pending.data?.length ?? 0) > 0 && (
-        <div className="border-b border-border bg-[hsl(var(--accent)/.07)] px-3 py-2 grid gap-1.5" data-testid="conv-scheduled">
-          <p className="text-xs font-medium flex items-center gap-1.5"><Clock size={13} aria-hidden />Lembretes de envio {dueCount > 0 && <Badge tone="warning">{dueCount} vencido{dueCount > 1 ? "s" : ""}</Badge>}</p>
+        <div className="cv-sched" data-testid="conv-scheduled">
+          <p className="font-semibold inline-flex items-center gap-1.5 m-0"><Clock size={14} aria-hidden />Lembretes de envio {dueCount > 0 && <Badge tone="warning">{dueCount} vencido{dueCount > 1 ? "s" : ""}</Badge>}</p>
           {(pending.data ?? []).map((s) => {
             const due = new Date(s.scheduled_for) <= new Date();
             return (
-              <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="conv-sched-item">
+              <div key={s.id} className="flex flex-wrap items-center gap-2" data-testid="conv-sched-item">
                 <span className="min-w-0 flex-1 truncate" title={s.body}>“{s.body}”</span>
-                <span className={`text-xs ${due ? "text-destructive font-medium" : "text-muted-foreground"}`}>{due ? "Vencido · " : ""}{fmtDateTime(s.scheduled_for)} · {nameOf(s.assignee_user_id)}</span>
+                <span style={{ color: due ? "var(--cv-bad)" : "var(--cv-fg2)", fontWeight: due ? 600 : 400, fontSize: ".8125rem" }}>{due ? "Vencido · " : ""}{fmtDateTime(s.scheduled_for)} · {nameOf(s.assignee_user_id)}</span>
                 {canAct || s.assignee_user_id === myId ? (<>
-                  <button className="hp-btn hp-btn-primary hp-btn-sm" data-testid="sched-send" onClick={() => void sched.sendNow(s, phone)}><MessageCircle size={13} aria-hidden />Abrir WhatsApp</button>
-                  <button className="hp-btn hp-btn-outline hp-btn-sm" onClick={() => { setReschedId(reschedId === s.id ? null : s.id); setReschedAt(""); }}>Remarcar</button>
-                  <button className="hp-btn hp-btn-outline hp-btn-sm" data-testid="sched-cancel" onClick={() => void sched.cancel(s)}>Cancelar</button>
+                  <button className="cv-btn" data-testid="sched-send" onClick={() => void sched.sendNow(s, phone)}><MessageCircle size={14} aria-hidden />Abrir WhatsApp</button>
+                  <button className="cv-btn ghost" onClick={() => { setReschedId(reschedId === s.id ? null : s.id); setReschedAt(""); }}>Remarcar</button>
+                  <button className="cv-btn ghost" data-testid="sched-cancel" onClick={() => void sched.cancel(s)}>Cancelar</button>
                 </>) : null}
                 {reschedId === s.id && (
-                  <span className="basis-full flex gap-2"><label htmlFor={`rs-${s.id}`} className="sr-only">Novo horário</label><input id={`rs-${s.id}`} type="datetime-local" value={reschedAt} onChange={(e) => setReschedAt(e.target.value)} />
-                    <button className="hp-btn hp-btn-outline hp-btn-sm" disabled={!reschedAt} onClick={() => { void sched.reschedule(s, reschedAt).then(() => setReschedId(null)); }}>Salvar</button></span>
+                  <span className="basis-full flex gap-2"><label htmlFor={`rs-${s.id}`} className="cv-sr">Novo horário</label><input id={`rs-${s.id}`} type="datetime-local" value={reschedAt} onChange={(e) => setReschedAt(e.target.value)} />
+                    <button className="cv-btn ghost" disabled={!reschedAt} onClick={() => { void sched.reschedule(s, reschedAt).then(() => setReschedId(null)); }}>Salvar</button></span>
                 )}
               </div>
             );
@@ -161,50 +123,21 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
         </div>
       )}
 
-      <ol className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 grid content-start gap-2 bg-muted/30" data-testid="conv-messages" aria-live="polite" aria-label="Mensagens">
-        {msgs.isLoading && <li className="text-sm text-muted-foreground text-center">Carregando mensagens…</li>}
-        {(msgs.data ?? []).map((m, i, all) => (
-          <Fragment key={m.id}>{(i === 0 || dayKey(all[i - 1].created_at) !== dayKey(m.created_at)) && <DateSep iso={m.created_at} />}<Bubble m={m} name={nameOf(m.author_user_id)} /></Fragment>
-        ))}
-        <li ref={endRef} aria-hidden />
-      </ol>
+      <MessageList conversationId={id} messages={list} loading={msgs.isLoading} hasOlder={list.length >= limit} loadingOlder={msgs.isFetching && msgs.isPlaceholderData} onOlder={() => setLimit((n) => n + PAGE)} nameOf={nameOf} myId={myId} />
 
-      <div className="border-t border-border bg-card px-3 py-2.5 grid gap-2" data-testid="conv-composer">
-        {!canAct ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="text-muted-foreground">Você pode ler esta conversa. Entre nela para responder, registrar ou criar lembretes.</span>
-            <button className="hp-btn hp-btn-primary hp-btn-sm" onClick={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}>Entrar na conversa</button></div>
-        ) : (
-          <form onSubmit={post} className="grid gap-2">
-            <div role="tablist" aria-label="Tipo de registro" className="flex flex-wrap gap-1.5">
-              {MODES.map(([k, l]) => <button type="button" key={k} role="tab" aria-selected={mode === k} data-testid={`mode-${k}`} className="hp-pill !h-7 !px-2.5 !text-xs" data-active={mode === k} onClick={() => setMode(k)}>{l}</button>)}
-            </div>
-            {mode === "outbound" && chat.data?.enabled && (
-              <WhatsAppSend conversationId={id} personId={c.person_id} name={name} chat={chat.data} text={text} onMsg={onMsg}
-                onSent={() => { setText(""); refreshConversations(qc, id); }} onChanged={() => { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); }} />
-            )}
-            <label htmlFor="conv-text" className="sr-only">Texto</label>
-            <textarea id="conv-text" rows={2} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} data-testid="conv-text"
-              placeholder={mode === "outbound" ? `Escreva o texto para ${name.split(" ")[0]}…` : mode === "inbound" ? "O que o contato respondeu…" : "Anotação para a equipe…"} />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] text-muted-foreground flex-1 basis-56 min-w-0">{MODE_HELP[mode]}</p>
-              <div className="flex gap-2 ml-auto">
-                {mode === "outbound" && <button type="button" className="hp-btn hp-btn-outline" data-testid="conv-schedule" disabled={!text.trim()} onClick={() => setScheduleOpen(true)}><BellRing size={15} aria-hidden />Lembrete de envio</button>}
-                <button className="hp-btn hp-btn-primary" disabled={busy || !text.trim()} data-testid="conv-send">{mode === "outbound" ? <><MessageCircle size={15} aria-hidden />Abrir WhatsApp</> : mode === "inbound" ? "Registrar resposta" : "Salvar nota"}</button>
-              </div>
-            </div>
-          </form>
-        )}
-      </div>
+      <Composer key={id} conversationId={id} personId={c.person_id} name={name} chat={chat.data} canAct={canAct} onPost={post} onSchedule={(t) => { setScheduleText(t); setScheduleOpen(true); }}
+        onJoin={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}
+        onSent={() => refreshConversations(qc, id)} onChanged={() => { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); }} onMsg={onMsg} />
 
-      <ScheduleDialog open={scheduleOpen} onOpenChange={setScheduleOpen} conversationId={id} personName={name} initialBody={text} myId={myId} onDone={(t) => { setText(""); onMsg.ok(t); }} />
-      <TeamDialog open={team} onOpenChange={setTeam} conv={c} myId={myId} canAct={canAct} isManager={isManager} nameOf={nameOf} call={call} staff={staff.data ?? []} />
+      <ScheduleDialog open={scheduleOpen} onOpenChange={setScheduleOpen} conversationId={id} personName={name} initialBody={scheduleText || getDraft(id, "outbound")} myId={myId} onDone={(t) => { onMsg.ok(t); }} />
+      <TeamDialog open={team} onOpenChange={setTeam} conv={c} myId={myId} mine={mine} canAct={canAct} isManager={isManager} nameOf={nameOf} call={call} staff={staff.data ?? []} />
     </section>
   );
 };
 
 /** Multiatendimento: quem atende, adicionar atendente e transferir (responsável ou gestor). */
-const TeamDialog = ({ open, onOpenChange, conv, myId, canAct, isManager, nameOf, call, staff }: {
-  open: boolean; onOpenChange: (o: boolean) => void; conv: ConvRow; myId: string | null; canAct: boolean; isManager: boolean; nameOf: (id: string | null) => string;
+const TeamDialog = ({ open, onOpenChange, conv, myId, mine, canAct, isManager, nameOf, call, staff }: {
+  open: boolean; onOpenChange: (o: boolean) => void; conv: ConvRow; myId: string | null; mine: boolean; canAct: boolean; isManager: boolean; nameOf: (id: string | null) => string;
   call: (fn: string, args: Record<string, unknown>, ok?: string) => Promise<boolean>; staff: { user_id: string; name: string }[];
 }) => {
   const [add, setAdd] = useState(""); const [to, setTo] = useState(""); const [keep, setKeep] = useState(true);
@@ -219,6 +152,7 @@ const TeamDialog = ({ open, onOpenChange, conv, myId, canAct, isManager, nameOf,
           {conv.participants.length === 0 && <li className="text-sm text-muted-foreground">Ninguém atende esta conversa (ela está na fila).</li>}
           {conv.participants.map((p) => <li key={p.user_id} className="flex items-center justify-between text-sm"><span>{nameOf(p.user_id)}</span><Badge tone={p.role === "owner" ? "gold" : "neutral"}>{p.role === "owner" ? "Responsável" : "Colaborador"}</Badge></li>)}
         </ul>
+        {mine && <button className="hp-btn hp-btn-outline hp-btn-sm w-fit" data-testid="conv-leave" onClick={() => void call("crm_conversation_leave", { p_conversation: conv.id }, "Você saiu da conversa.").then((ok) => { if (ok) onOpenChange(false); })}>Sair da conversa</button>}
         {canAct && (
           <div className="grid gap-3 pt-2 border-t border-border">
             <div><label htmlFor="tm-status" className="block mb-1">Estado da conversa</label>

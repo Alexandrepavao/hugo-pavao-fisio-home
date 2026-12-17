@@ -1,12 +1,14 @@
 // ACEITE da release v1 — Central de Conversas (CRM): 3 colunas (lista · mensagens · ficha do lead por nicho), registro honesto de envio (WhatsApp aberto, sem confirmação),
 // resposta recebida e nota interna, multiatendimento (adicionar, não lida por usuário, transferir), mensagens agendadas (lembrete + registro manual; nada é enviado sozinho),
 // integração com oportunidade/histórico/tarefas, permissões no SERVIDOR e celular. wa.me é interceptado: NENHUMA mensagem real sai. Dados próprios (runId), removidos no fim.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { api, collectErrors, devSql, expectNoFatal, loginAs, QA, rest, runId, signIn } from "./helpers-release";
 
 test.use({ timezoneId: "America/Sao_Paulo", locale: "pt-BR", viewport: { width: 1440, height: 900 } });
 const SHOTS = "docs/screenshots/conversas";
+/** As seções da ficha recolhem; abre a seção (se ainda estiver fechada) para ler/editar os campos. */
+const openSec = async (scope: { getByTestId: (id: string) => Locator }, id: string) => { const b = scope.getByTestId(id).locator("> button"); await b.waitFor({ timeout: 30_000 }); if ((await b.getAttribute("aria-expanded")) !== "true") await b.click(); };
 
 test.describe.serial("@release Central de Conversas", () => {
   test.setTimeout(240_000);
@@ -53,17 +55,16 @@ test.describe.serial("@release Central de Conversas", () => {
     await expect(page.getByTestId("conv-title")).toHaveText(person, { timeout: 30_000 });
     const item = page.getByTestId("conv-item").filter({ hasText: person }); await expect(item).toHaveCount(1);
     const panel = page.getByTestId("lead-panel");
-    await expect(panel).toHaveCount(0);                                                                            // ficha RECOLHIDA por padrão
+    await expect(panel).toBeVisible();                                                                             // ficha ABERTA por padrão em tela larga (pode ser ocultada)
     await page.screenshot({ path: `${SHOTS}/conversas-desktop.png` });
-    await page.getByTestId("conv-title").click(); await expect(panel).toBeVisible();                              // abre ao clicar no nome do lead
-    await expect(page.getByTestId("lead-niche")).toContainText("Ficha · Fisioterapia"); await expect(page.getByTestId("lead-opp")).toContainText(title); await expect(page.getByTestId("lead-opp")).toContainText("Instagram");
+    await openSec(page, "lead-niche"); await expect(page.getByTestId("lead-niche")).toContainText("Ficha · Fisioterapia"); await expect(page.getByTestId("lead-opp")).toContainText(title); await expect(page.getByTestId("lead-opp")).toContainText("Instagram");
     await expect(page.getByTestId("lead-niche")).toContainText("Não registre dados clínicos");
     const a = await item.boundingBox(); const b = await page.getByTestId("conv-title").boundingBox(); const c = await panel.boundingBox();
     expect(a!.x).toBeLessThan(b!.x); expect(b!.x).toBeLessThan(c!.x);                                              // lista · mensagens · ficha, da esquerda para a direita
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/conversas-ficha-aberta-desktop.png` });
     // recolher e reabrir a ficha (clicando no nome de novo)
-    await page.getByTestId("conv-panel-toggle").click(); await expect(panel).toHaveCount(0); await page.getByTestId("conv-panel-toggle").click(); await expect(page.getByTestId("lead-panel")).toBeVisible();
+    await page.getByTestId("lead-panel-close").click(); await expect(panel).toHaveCount(0); await page.getByTestId("conv-panel-toggle").click(); await expect(page.getByTestId("lead-panel")).toBeVisible();
     // uma conversa só por pessoa e canal: abrir de novo pelo link devolve a mesma
     await page.goto(`/admin/crm/conversas?pessoa=${personId}&oportunidade=${oppId}`); await expect(page).toHaveURL(new RegExp(`c=${convId}`), { timeout: 30_000 });
     expect((await sql1<{ n: number }>(`select count(*)::int n from public.crm_conversations where person_id = '${personId}'`)).n).toBe(1);
@@ -82,10 +83,10 @@ test.describe.serial("@release Central de Conversas", () => {
     await expect(page.getByTestId("msg-date").first()).toHaveText("Hoje");                                         // separador de data
     await expect(out).toContainText(/\d{2}:\d{2}/);                                                                // horário no balão
     await expect(page.getByTestId("conv-send")).toHaveText("Abrir WhatsApp");                                      // a ação só ABRE o WhatsApp
-    await expect(page.getByTestId("conv-schedule")).toContainText("Lembrete de envio");
+    await page.getByTestId("conv-menu").click(); await expect(page.getByTestId("conv-schedule")).toContainText("Lembrete de envio"); await page.keyboard.press("Escape"); await expect(page.getByTestId("conv-schedule")).toBeHidden();
     await expect(page.getByTestId("conversas")).not.toContainText(/mensagem enviada|enviada com sucesso|entregue/i);
     const cb = await page.getByTestId("conv-composer").boundingBox(); const vh = page.viewportSize()!.height; expect(cb!.y + cb!.height).toBeLessThanOrEqual(vh + 1); expect(cb!.y).toBeGreaterThan(vh * 0.55);   // compositor fixo embaixo
-    await page.getByTestId("mode-inbound").click(); await page.getByTestId("conv-text").fill(`Oi! Pode ser amanhã? ${runId}`); await page.getByTestId("conv-send").click();
+    await page.getByTestId("conv-menu").click(); await page.getByTestId("mode-inbound").click(); await page.getByTestId("conv-text").fill(`Oi! Pode ser amanhã? ${runId}`); await page.getByTestId("conv-send").click();
     await expect(page.getByTestId("msg-inbound").filter({ hasText: "Pode ser amanhã?" })).toContainText("Resposta registrada manualmente", { timeout: 20_000 });
     await page.getByTestId("mode-note").click(); await page.getByTestId("conv-text").fill(`Prefere manhã (nota) ${runId}`); await page.getByTestId("conv-send").click();
     await expect(page.getByTestId("msg-note").filter({ hasText: "Prefere manhã (nota)" })).toContainText("Nota interna", { timeout: 20_000 });
@@ -104,7 +105,7 @@ test.describe.serial("@release Central de Conversas", () => {
   test("Ficha por nicho: Fisioterapia e Academy têm campos diferentes; salvar persiste; etapa muda pela ficha", async ({ page, context }) => {
     await loginAs(context, QA.comercial); const errors = collectErrors(page);
     await page.goto(`/admin/crm/conversas?c=${convId}`); await expect(page.getByTestId("conv-title")).toHaveText(person, { timeout: 30_000 });
-    await expect(page.getByTestId("lead-panel")).toHaveCount(0); await page.getByTestId("conv-title").click(); await expect(page.getByTestId("lead-niche")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("lead-panel")).toBeVisible({ timeout: 30_000 }); await openSec(page, "lead-niche");
     await page.locator("#pf-contact_reason").fill("Quer conhecer valores e horários"); await page.locator("#pf-preferred_period").selectOption("manha"); await page.locator("#pf-payment_pref").selectOption("particular"); await page.locator("#pf-referred_by").fill("Dra. Paula");
     await page.getByTestId("lead-save").click(); await expect(page.getByText("Ficha salva.")).toBeVisible({ timeout: 20_000 });
     const prof = (await sql1<{ profile: Record<string, string> }>(`select profile from public.opportunities where id = '${oppId}'`)).profile;
@@ -114,12 +115,12 @@ test.describe.serial("@release Central de Conversas", () => {
     const stages = (await devSql(`select s.id, s.name from public.pipeline_stages s join public.opportunities o on o.pipeline_id = s.pipeline_id where o.id = '${oppId}' and s.kind = 'open' order by s.position`)) as { id: string; name: string }[];
     await page.locator("#ld-stage").selectOption(stages[1].id); await expect(page.getByText("Etapa atualizada.")).toBeVisible({ timeout: 20_000 });
     expect((await sql1<{ stage_id: string }>(`select stage_id from public.opportunities where id = '${oppId}'`)).stage_id).toBe(stages[1].id);
-    await expect(page.getByTestId("conv-item").filter({ hasText: person }).getByText(stages[1].name)).toBeVisible({ timeout: 20_000 });   // a lista mostra a etapa nova
+    await expect(page.locator("#ld-stage")).toHaveValue(stages[1].id);                                           // a ficha mostra a etapa nova (a lista ficou só com o essencial)
     // o servidor recusa campo de outro nicho (mesmo chamando a API direto)
     const s = await signIn(QA.comercial); const bad = await api(s).rpc("crm_lead_profile_save", { p_opportunity: oppId, p_profile: { course_interest: "Mentoria" } }); expect(bad.status).toBe(400); expect(JSON.stringify(bad.body)).toContain("não pertence ao nicho");
     // Academy: outros campos
     await page.goto(`/admin/crm/conversas?pessoa=${eduPersonId}&oportunidade=${eduOppId}`); await expect(page).toHaveURL(/c=/, { timeout: 30_000 });
-    await expect(page.getByTestId("lead-niche")).toContainText("Ficha · Academy", { timeout: 30_000 });
+    await openSec(page, "lead-niche"); await expect(page.getByTestId("lead-niche")).toContainText("Ficha · Academy", { timeout: 30_000 });
     await expect(page.locator("#pf-course_interest")).toBeVisible(); await expect(page.locator("#pf-professional_profile")).toBeVisible(); await expect(page.locator("#pf-preferred_period")).toHaveCount(0);
     await expect(page.getByTestId("lead-niche")).not.toContainText("Não registre dados clínicos");
     await page.locator("#pf-course_interest").fill("Mentoria em dor crônica"); await page.locator("#pf-professional_profile").selectOption("fisioterapeuta"); await page.getByTestId("lead-save").click();
@@ -141,12 +142,12 @@ test.describe.serial("@release Central de Conversas", () => {
     await ctx2.route("https://wa.me/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "ok" }));
     await p2.goto("/admin/crm/conversas"); await p2.getByTestId("conv-scope-all").click();
     const it2 = p2.getByTestId("conv-item").filter({ hasText: person }); await expect(it2).toBeVisible({ timeout: 30_000 }); await it2.click();
-    await expect(p2.getByTestId("conv-title")).toHaveText(person); await expect(p2.getByTestId("conv-panel-toggle")).toContainText("2 atendentes"); await expect(p2.getByTestId("msg-outbound").first()).toBeVisible();
-    await p2.getByTestId("mode-inbound").click(); await p2.getByTestId("conv-text").fill(`Contato confirmou por telefone ${runId}`); await p2.getByTestId("conv-send").click();
+    await expect(p2.getByTestId("conv-title")).toHaveText(person); await expect(p2.getByTestId("conv-team-count")).toHaveText("+1"); await expect(p2.getByTestId("msg-outbound").first()).toBeVisible();
+    await p2.getByTestId("conv-menu").click(); await p2.getByTestId("mode-inbound").click(); await p2.getByTestId("conv-text").fill(`Contato confirmou por telefone ${runId}`); await p2.getByTestId("conv-send").click();
     await expect(p2.getByTestId("msg-inbound").filter({ hasText: "Contato confirmou" })).toBeVisible({ timeout: 20_000 });
     // a leitura é por usuário: para o comercial (fora da conversa aberta) ela aparece como não lida; para quem a registrou, não
     await page.goto("/admin/crm/conversas"); const mine = page.getByTestId("conv-item").filter({ hasText: person }); await expect(mine).toHaveAttribute("data-unread", "1", { timeout: 30_000 });
-    await expect(page.getByLabel("1 não lidas")).toBeVisible();                                 // contador de não lidas no título da lista
+    await expect(page.getByTestId("conv-filter-unread")).toContainText("1");                    // contador de não lidas no filtro da lista
     await mine.click(); await expect(page.getByTestId("msg-inbound").filter({ hasText: "Contato confirmou" })).toBeVisible(); await expect(mine).toHaveAttribute("data-unread", "0", { timeout: 30_000 });  // abrir marca como lida
     await expect(p2.getByTestId("conv-item").filter({ hasText: person })).toHaveAttribute("data-unread", "0");
     await ctx2.close(); expect(errors, errors.join("\n")).toEqual([]); expect(err2, err2.join("\n")).toEqual([]);
@@ -158,7 +159,7 @@ test.describe.serial("@release Central de Conversas", () => {
     const body1 = `Lembrete: sua avaliação é amanhã às 9h. ${runId}`; const body2 = `Segunda mensagem para cancelar ${runId}`;
     const before = waUrls.length;
     for (const b of [body1, body2]) {
-      await page.getByTestId("conv-text").fill(b); await page.getByTestId("conv-schedule").click();
+      await page.getByTestId("conv-text").fill(b); await page.getByTestId("conv-menu").click(); await page.getByTestId("conv-schedule").click();
       await expect(page.getByRole("dialog").getByText(/O HP não envia sozinho/)).toBeVisible(); await page.getByRole("dialog").getByRole("button", { name: "Criar lembrete", exact: true }).click();
       await expect(page.getByText(/Lembrete de envio criado/)).toBeVisible({ timeout: 20_000 });
     }
@@ -240,7 +241,7 @@ test.describe.serial("@release Central de Conversas", () => {
     await item.click(); await expect(page.getByTestId("conv-title")).toHaveText(person); await expect(page.getByTestId("conv-list")).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/conversa-celular.png` });
-    await page.getByTestId("conv-panel-toggle").click(); const sheet = page.getByRole("dialog", { name: "Ficha do lead" }); await expect(sheet.getByTestId("lead-niche")).toContainText("Ficha · Fisioterapia", { timeout: 20_000 });
+    await page.getByTestId("conv-panel-toggle").click(); const sheet = page.getByRole("dialog", { name: "Ficha do contato" }); await openSec(sheet, "lead-niche"); await expect(sheet.getByTestId("lead-niche")).toContainText("Ficha · Fisioterapia", { timeout: 20_000 });
     await expect(sheet.locator("#pf-referred_by")).toHaveValue("Dra. Paula"); await page.waitForTimeout(700);               // fim da animação da gaveta antes da captura
     await page.screenshot({ path: `${SHOTS}/ficha-celular.png` });
     await page.keyboard.press("Escape"); await page.getByRole("button", { name: "Voltar para a lista" }).click(); await expect(page.getByTestId("conv-list")).toBeVisible();

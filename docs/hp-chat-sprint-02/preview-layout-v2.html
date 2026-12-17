@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HP Chat · Sprint 02.1 · Maquete refinada (dados fictícios)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* MAQUETE — não é código de produção. Uma única página responsiva: a mesma marcação vale para 1366×768, 1920×1080 e celular.
+   Parâmetros: ?tema=escuro|claro &janela=aberta|encerrada &modo=msg|nota &painel=0|1 &tela=lista|chat|ficha &menu=acoes|rapidas &lista=minhas|fila &ctrl=0 */
+
+/* ---------- tokens: paleta Glass azul real do Hub (src/styles/glass.css) e Claro com navy institucional (--primary 212 50% 21%) ---------- */
+html[data-theme="escuro"] {
+  --bg:#081827; --hub:#0b2033; --sb:#0b2033; --surface:#0e2438; --surface2:#143049; --chat:#0a1d2f; --line:rgba(184,205,222,.13); --line2:rgba(184,205,222,.22);
+  --fg:#F4F8FC; --fg2:#B8CDDE; --fg3:#8aa3b9; --brand:#247BB5; --brand-fg:#fff; --bright:#8ACBEE; --sel:rgba(138,203,238,.11); --hover:rgba(138,203,238,.07);
+  --out:#1d5f94; --out-fg:#F4F8FC; --in:#15324c; --in-fg:#F4F8FC; --read:#8fe0ff; --ok:#5ad6a0; --warn:#e8b868; --bad:#ff8f8f;
+  --note-bg:rgba(143,156,232,.11); --note-line:#8f9ce8; --note-fg:#c9d0fb; --shadow:0 14px 40px rgba(0,0,0,.45); --on:#0e2438;
+}
+html[data-theme="claro"] {
+  --bg:#e7edf4; --hub:#ffffff; --sb:#ffffff; --surface:#ffffff; --surface2:#f1f5f9; --chat:#e9eff6; --line:#dce5ee; --line2:#c9d6e3;
+  --fg:#14263D; --fg2:#4b6479; --fg3:#6f859a; --brand:#1b3552; --brand-fg:#fff; --bright:#1b3552; --sel:#e4edf6; --hover:#eef3f8;
+  --out:#1b3552; --out-fg:#ffffff; --in:#ffffff; --in-fg:#14263D; --read:#8fe0ff; --ok:#1c8a5a; --warn:#a4690f; --bad:#c23b3b;
+  --note-bg:#eceffc; --note-line:#8794d4; --note-fg:#3b4896; --shadow:0 14px 40px rgba(20,38,61,.16); --on:#ffffff;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; }
+body { background:var(--bg); color:var(--fg); font:15px/1.45 Inter,"Segoe UI",system-ui,sans-serif; overflow:hidden; -webkit-font-smoothing:antialiased; }
+h1,h2,h3,.hd { font-family:Manrope,Inter,"Segoe UI",system-ui,sans-serif; margin:0; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.grow { flex:1; min-width:0; }
+
+/* ---------- moldura do Hub ---------- */
+.app { display:grid; height:100dvh; grid-template-columns:64px minmax(0,1fr); grid-template-rows:56px minmax(0,1fr); position:relative; }
+.hub { grid-column:1/3; display:flex; align-items:center; gap:14px; padding:0 18px; background:var(--hub); border-bottom:1px solid var(--line); }
+.logo { width:32px; height:32px; border-radius:8px; background:var(--brand); color:var(--brand-fg); display:grid; place-items:center; font:700 13px Manrope,Inter,sans-serif; }
+.crumb { color:var(--fg2); font-size:14px; } .crumb b { color:var(--fg); font-weight:600; }
+.top-search { width:min(340px,28vw); border:1px solid var(--line2); border-radius:10px; padding:7px 12px; color:var(--fg3); font-size:14px; display:flex; justify-content:space-between; }
+.me { width:34px; height:34px; border-radius:50%; background:var(--surface2); border:1px solid var(--line2); display:grid; place-items:center; font:600 12px Inter; }
+.ctrl { display:flex; gap:6px; } .ctrl button { border:1px solid var(--line2); border-radius:8px; padding:4px 10px; font-size:12.5px; color:var(--fg2); } .ctrl button[aria-pressed="true"] { background:var(--brand); color:var(--brand-fg); border-color:transparent; }
+.sb { background:var(--sb); border-right:1px solid var(--line); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:6px; }
+.sb .ni { width:42px; height:42px; border-radius:11px; display:grid; place-items:center; color:var(--fg2); position:relative; }
+.sb .ni.on { background:var(--brand); color:var(--brand-fg); }
+.sb .ni b { position:absolute; top:2px; right:1px; background:#e5484d; color:#fff; font:700 11px Inter; border-radius:99px; padding:0 5px; line-height:16px; }
+.sb .exp { margin-top:auto; color:var(--fg3); }
+
+/* ---------- colunas ---------- */
+.cols { --wl:340px; --wr:340px; display:grid; grid-template-columns:var(--wl) minmax(0,1fr) var(--wr); min-height:0; position:relative; background:var(--surface); }
+.app[data-painel="0"] .cols { grid-template-columns:var(--wl) minmax(0,1fr); } .app[data-painel="0"] .info { display:none; }
+@media (max-height:820px) and (min-width:761px) { .hint { display:none; } .comp { padding-bottom:12px; } .box textarea,.box .ta { min-height:46px; padding-top:11px; } .msgs { padding-top:14px; } }
+@media (min-width:1700px) { .cols { --wl:384px; --wr:372px; } }
+@media (max-width:1320px) { .cols { --wl:316px; --wr:316px; } }
+@media (max-width:1100px) and (min-width:761px) { .cols { grid-template-columns:var(--wl) minmax(0,1fr); } .info { position:absolute; right:0; top:0; bottom:0; width:340px; z-index:5; box-shadow:var(--shadow); } .app[data-painel="1"] .cols { grid-template-columns:var(--wl) minmax(0,1fr); } }
+
+/* ---------- lista de conversas ---------- */
+.list { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); background:var(--surface); }
+.list-head { padding:16px 16px 10px; display:grid; gap:12px; }
+.list-head h2 { font-size:19px; font-weight:700; display:flex; justify-content:space-between; align-items:center; }
+.search { display:flex; align-items:center; gap:9px; background:var(--surface2); border-radius:11px; padding:10px 13px; color:var(--fg3); font-size:14.5px; }
+.seg { display:grid; grid-template-columns:repeat(3,1fr); background:var(--surface2); border-radius:11px; padding:3px; }
+.seg button { padding:7px 4px; border-radius:9px; font-size:14px; color:var(--fg2); font-weight:500; display:flex; gap:6px; justify-content:center; align-items:center; }
+.seg button[aria-selected="true"] { background:var(--surface); color:var(--fg); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+html[data-theme="escuro"] .seg button[aria-selected="true"] { background:var(--brand); color:#fff; }
+.seg i { font-style:normal; font-size:12px; color:var(--fg3); font-weight:600; } .seg button[aria-selected="true"] i { color:inherit; opacity:.85; }
+.filters { display:flex; gap:8px; } .filters button { font-size:13.5px; color:var(--fg2); padding:3px 11px; border-radius:99px; border:1px solid var(--line2); } .filters button.on { background:var(--sel); color:var(--fg); border-color:transparent; font-weight:600; }
+.items { overflow-y:auto; flex:1; padding:2px 8px 12px; }
+.item { display:grid; grid-template-columns:46px minmax(0,1fr); gap:12px; padding:11px 10px; border-radius:13px; cursor:pointer; margin-bottom:2px; }
+.item:hover { background:var(--hover); } .item.sel { background:var(--sel); }
+.av { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; background:var(--surface2); color:var(--fg2); font:600 14.5px Manrope,Inter,sans-serif; flex:none; border:1px solid var(--line); }
+.av.c1 { background:#dbe7f5; color:#1b3552; } .av.c2 { background:#d7ebf2; color:#17485c; } .av.c3 { background:#e3e8f6; color:#2c3d78; } .av.c4 { background:#dde9ee; color:#2a4a58; }
+html[data-theme="escuro"] .av.c1 { background:#1c4a72; color:#e8f3fc; } html[data-theme="escuro"] .av.c2 { background:#17566a; color:#e4f6fb; } html[data-theme="escuro"] .av.c3 { background:#33498a; color:#e9edfc; } html[data-theme="escuro"] .av.c4 { background:#265165; color:#e4f3f8; }
+.l1,.l2 { display:flex; align-items:center; gap:8px; min-width:0; } .l1 b { font-size:15.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.l1 time { font-size:12.5px; color:var(--fg3); flex:none; } .item.unread .l1 time { color:var(--bright); font-weight:600; } .item.unread .l1 b { font-weight:700; }
+.l2 { margin-top:2px; } .pv { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; color:var(--fg2); display:flex; align-items:center; gap:5px; }
+.pv svg { width:16px; height:16px; flex:none; } .pv .t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .cnt { background:var(--brand); color:var(--brand-fg); border-radius:99px; min-width:21px; height:21px; padding:0 6px; display:grid; place-items:center; font:700 12px Inter; flex:none; }
+.q { color:var(--bright); font-weight:600; flex:none; } html[data-theme="claro"] .q { color:var(--brand); }
+.more { text-align:center; padding:12px; color:var(--fg3); font-size:13.5px; }
+
+/* ---------- chat ---------- */
+.chat { display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--chat); position:relative; }
+.chat-head { display:flex; align-items:center; gap:14px; padding:0 18px; height:70px; background:var(--surface); border-bottom:1px solid var(--line); flex:none; }
+.chat-head .av { width:44px; height:44px; font-size:14px; }
+.who { min-width:0; } .who h2 { font-size:17.5px; font-weight:700; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .who .sub { white-space:nowrap; } .who .sub { font-size:14px; color:var(--fg2); display:flex; align-items:center; gap:6px; }
+.win { display:inline-flex; align-items:center; gap:7px; font-size:13.5px; font-weight:600; padding:6px 12px; border-radius:99px; background:var(--surface2); color:var(--fg); white-space:nowrap; }
+.win i { width:8px; height:8px; border-radius:50%; background:var(--ok); } .win.near i { background:var(--warn); } .win.off { color:var(--bad); } .win.off i { background:var(--bad); }
+.resp { display:inline-flex; align-items:center; gap:9px; padding:5px 11px 5px 6px; border-radius:99px; border:1px solid var(--line2); font-size:14px; font-weight:600; white-space:nowrap; }
+.resp .av { width:28px; height:28px; font-size:11.5px; } .resp.take { background:var(--brand); color:var(--brand-fg); border-color:transparent; padding:8px 16px; }
+.ibtn { width:40px; height:40px; border-radius:11px; display:grid; place-items:center; color:var(--fg2); } .ibtn:hover { background:var(--hover); } .ibtn[aria-pressed="true"] { background:var(--sel); color:var(--fg); }
+.back { display:none; } .winbar { display:none; align-items:center; gap:8px; padding:7px 16px; font-size:13.5px; font-weight:600; background:var(--surface2); border-bottom:1px solid var(--line); } .winbar i { width:8px; height:8px; border-radius:50%; background:var(--ok); } .winbar.off { color:var(--bad); } .winbar.off i { background:var(--bad); }
+.msgsw { flex:1; min-height:0; position:relative; display:flex; flex-direction:column; } .msgs { flex:1; min-height:0; overflow-y:auto; padding:20px 24px 8px; }
+.msgs-in { max-width:880px; margin:0 auto; display:flex; flex-direction:column; gap:3px; }
+.day { align-self:center; margin:12px 0 8px; font-size:12.5px; color:var(--fg2); background:var(--surface); border:1px solid var(--line); border-radius:99px; padding:3px 14px; font-weight:500; }
+.sys { align-self:center; margin:8px 0; font-size:13px; color:var(--fg3); }
+.m { max-width:min(560px,78%); padding:9px 14px 7px; border-radius:18px; font-size:15.5px; line-height:1.5; position:relative; word-wrap:break-word; }
+.m.in { align-self:flex-start; background:var(--in); color:var(--in-fg); border-top-left-radius:6px; box-shadow:0 1px 2px rgba(10,30,50,.10); }
+.m.out { align-self:flex-end; background:var(--out); color:var(--out-fg); border-top-right-radius:6px; }
+.m.first { margin-top:10px; }
+.m .ft { display:flex; justify-content:flex-end; align-items:center; gap:5px; font-size:12px; opacity:.72; margin-top:3px; line-height:1; }
+.m .ft svg { width:17px; height:17px; stroke-width:2; } .m .ft .rd { color:var(--read); opacity:1; } .m .ft .fl { color:#ffb4b4; } .m.out .ft .ac { opacity:.55; }
+.m.fail { background:var(--out); outline:1.5px solid #ff9b9b; } .failtxt { color:#ffc3c3; font-size:13px; margin-top:4px; display:flex; gap:6px; align-items:center; }
+.quote { border-left:3px solid var(--bright); background:rgba(127,150,175,.20); border-radius:8px; padding:6px 10px; margin-bottom:6px; font-size:13.5px; opacity:.95; } .quote b { display:block; font-size:12.5px; }
+.m.out .quote { border-left-color:#bfe3ff; } html[data-theme="claro"] .m.in .quote { border-left-color:var(--brand); }
+.pic { width:min(300px,100%); aspect-ratio:4/3; border-radius:12px; background:linear-gradient(140deg,#2d6aa3,#8bb8da 58%,#dce9f4); margin:2px 0 6px; position:relative; }
+.pic::after { content:""; position:absolute; left:50%; top:46%; width:46px; height:46px; margin:-23px; border-radius:50%; background:rgba(255,255,255,.28); }
+.aud { display:flex; align-items:center; gap:12px; min-width:min(310px,64vw); padding:3px 0; } .aud .pl { width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,.2); display:grid; place-items:center; }
+.m.in .aud .pl { background:rgba(127,150,175,.28); } .wave { flex:1; height:28px; display:flex; align-items:center; gap:2.5px; } .wave s { display:block; width:3px; border-radius:2px; background:currentColor; opacity:.4; } .wave s.p { opacity:1; }
+.spd { font-size:12.5px; font-weight:600; border:1px solid currentColor; border-radius:99px; padding:1px 9px; opacity:.85; }
+.doc { display:flex; gap:12px; align-items:center; background:rgba(127,150,175,.20); border-radius:12px; padding:10px 12px; min-width:min(300px,64vw); margin-bottom:3px; }
+.doc .ic { width:40px; height:46px; border-radius:7px; background:#d0453f; color:#fff; font:700 11px Manrope,Inter,sans-serif; display:grid; place-items:center; } .doc b { font-weight:600; font-size:15px; display:block; } .doc small { font-size:13px; opacity:.8; }
+/* nota interna: cartão largo, centralizado, tracejado e com cadeado — nunca parece balão para o cliente */
+.note { align-self:center; width:min(620px,92%); margin:12px 0; background:var(--note-bg); border:1.5px dashed var(--note-line); border-radius:14px; padding:11px 16px 10px; background-image:repeating-linear-gradient(135deg,transparent 0 11px,rgba(127,140,215,.07) 11px 12px); }
+.note .tag { display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--note-fg); } .note .tag svg { width:15px; height:15px; } .note p { margin:5px 0 3px; font-size:15px; } .note small { color:var(--fg3); font-size:12.5px; }
+.pill-new { position:absolute; left:50%; transform:translateX(-50%); bottom:12px; z-index:2; background:var(--brand); color:var(--brand-fg); border-radius:99px; padding:8px 15px; font-size:14px; font-weight:600; display:flex; align-items:center; gap:8px; box-shadow:var(--shadow); }
+
+/* ---------- compositor ---------- */
+.comp { flex:none; padding:10px 20px 18px; background:var(--chat); position:relative; }
+.comp-in { max-width:880px; margin:0 auto; display:grid; gap:9px; }
+.comp-top { display:flex; align-items:center; gap:10px; }
+.modes { display:inline-grid; grid-auto-flow:column; background:var(--surface); border:1px solid var(--line); border-radius:11px; padding:3px; } .modes button { padding:5px 14px; border-radius:8px; font-size:14px; font-weight:500; color:var(--fg2); display:flex; gap:7px; align-items:center; }
+.modes button svg { width:15px; height:15px; } .modes button[aria-selected="true"] { background:var(--brand); color:var(--brand-fg); font-weight:600; } .modes button.n[aria-selected="true"] { background:var(--note-line); color:#fff; }
+html[data-theme="escuro"] .modes button.n[aria-selected="true"] { background:#5b69c7; }
+.hint { font-size:12.5px; color:var(--fg3); }
+.reply { display:flex; align-items:center; gap:10px; background:var(--surface); border-left:3px solid var(--bright); border-radius:9px; padding:8px 12px; font-size:13.5px; color:var(--fg2); } .reply b { color:var(--fg); }
+.box { background:var(--surface); border:1.5px solid var(--line2); border-radius:18px; box-shadow:0 2px 10px rgba(10,30,50,.08); } .box:focus-within { border-color:var(--brand); }
+.box textarea, .box .ta { display:block; width:100%; min-height:54px; max-height:150px; resize:none; border:0; background:transparent; color:var(--fg); font:15.5px/1.5 Inter,"Segoe UI",sans-serif; padding:14px 18px 4px; outline:0; }
+.box .ta { color:var(--fg); } .box .ta span { color:var(--fg3); }
+.tools { display:flex; align-items:center; gap:2px; padding:4px 10px 10px 10px; }
+.tools .ibtn { width:38px; height:38px; } .tools .sep { width:1px; height:22px; background:var(--line2); margin:0 6px; }
+.sendb { display:inline-flex; align-items:center; gap:8px; background:var(--brand); color:var(--brand-fg); border-radius:12px; padding:9px 18px; font-weight:600; font-size:14.5px; }
+.sendb.dis { opacity:.45; }
+.comp[data-modo="nota"] .box { border:1.5px dashed var(--note-line); background:var(--note-bg); } .comp[data-modo="nota"] .sendb { background:#5b69c7; color:#fff; }
+.noteban { display:flex; gap:8px; align-items:center; font-size:13.5px; color:var(--note-fg); padding:12px 18px 0; font-weight:600; } .noteban svg { width:16px; height:16px; }
+.closed { background:var(--surface); border:1px solid var(--line2); border-radius:16px; padding:14px 16px; display:grid; gap:10px; }
+.closed h3 { font-size:15px; display:flex; gap:8px; align-items:center; } .closed p { margin:0; color:var(--fg2); font-size:14px; }
+.tpl { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; background:var(--surface2); border-radius:12px; padding:10px 12px; } .tpl b { font-size:14.5px; } .tpl span { display:block; color:var(--fg2); font-size:14px; }
+.btn { background:var(--brand); color:var(--brand-fg); border-radius:11px; padding:9px 16px; font-weight:600; font-size:14.5px; white-space:nowrap; } .btn.ghost { background:var(--surface2); color:var(--fg); }
+.pop { position:absolute; background:var(--surface); border:1px solid var(--line2); border-radius:14px; box-shadow:var(--shadow); padding:6px; z-index:6; }
+.pop .it { display:grid; padding:9px 12px; border-radius:9px; font-size:14.5px; } .pop .it small { color:var(--fg2); font-size:13px; } .pop .it:first-child, .pop .it.on { background:var(--sel); } .pop hr { border:0; border-top:1px solid var(--line); margin:5px 0; }
+.pop .cat { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--fg3); padding:8px 12px 3px; }
+.pop.quick { left:20px; bottom:134px; width:min(420px,calc(100% - 40px)); } .pop.acts { right:20px; bottom:92px; width:300px; }
+
+/* ---------- ficha do CRM ---------- */
+.info { background:var(--surface); border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+.info-head { height:70px; display:flex; align-items:center; justify-content:space-between; padding:0 12px 0 18px; border-bottom:1px solid var(--line); flex:none; } .info-head h3 { font-size:15.5px; }
+.info-body { overflow-y:auto; flex:1; padding:6px 0 14px; }
+.card0 { display:flex; gap:14px; align-items:center; padding:14px 18px 10px; } .card0 .av { width:54px; height:54px; font-size:17px; } .card0 b { font:700 16.5px Manrope,Inter,sans-serif; display:block; } .card0 span { font-size:14px; color:var(--fg2); }
+.acc { border-top:1px solid var(--line); } .acc:first-of-type { border-top:0; }
+.acc > button { width:100%; display:flex; align-items:center; gap:10px; padding:13px 18px; font-size:15px; font-weight:600; text-align:left; } .acc > button:hover { background:var(--hover); }
+.acc > button .sm { margin-left:auto; font-size:13.5px; font-weight:500; color:var(--fg2); } .acc > button svg.chev { width:16px; height:16px; color:var(--fg3); transition:transform .15s; } .acc.open > button svg.chev { transform:rotate(90deg); }
+.acc .body { display:none; padding:0 18px 14px 44px; font-size:14.5px; } .acc.open .body { display:grid; gap:8px; }
+.kv { display:grid; grid-template-columns:96px minmax(0,1fr); gap:6px 10px; } .kv dt { color:var(--fg2); } .kv dd { margin:0; font-weight:500; overflow-wrap:anywhere; } dl.kv { margin:0; }
+.stage { display:flex; justify-content:space-between; align-items:center; background:var(--surface2); border:1px solid var(--line2); border-radius:11px; padding:9px 12px; font-weight:600; }
+.task { display:flex; gap:10px; align-items:flex-start; } .task i { width:18px; height:18px; border:2px solid var(--fg3); border-radius:5px; margin-top:2px; flex:none; } .task small { display:block; color:var(--fg2); font-size:13px; }
+.linkb { color:var(--bright); font-weight:600; font-size:14px; } html[data-theme="claro"] .linkb { color:var(--brand); }
+.tl { display:grid; gap:9px; } .tl div { position:relative; padding-left:16px; color:var(--fg2); } .tl div::before { content:""; position:absolute; left:0; top:8px; width:7px; height:7px; border-radius:50%; background:var(--bright); opacity:.8; }
+.okt { color:var(--ok); font-weight:600; }
+
+/* ---------- celular ---------- */
+.mbar { display:none; }
+@media (max-width:760px) {
+  body { font-size:15.5px; }
+  .app { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); } .cols,.list,.chat,.info { min-width:0; max-width:100vw; }
+  .hub, .sb { display:none; }
+  .cols { display:block; height:100dvh; }
+  .list,.chat,.info { display:none; height:100dvh; width:100%; border:0; }
+  .app[data-tela="lista"] .list, .app[data-tela="chat"] .chat, .app[data-tela="ficha"] .info { display:flex; }
+  .app[data-painel="0"] .info { display:none; } .app[data-tela="ficha"][data-painel="0"] .info { display:flex; }
+  .info { position:static; width:100%; box-shadow:none; }
+  .back { display:grid; margin-left:-8px; } .chat-head { padding:0 10px 0 6px; gap:10px; height:64px; } .chat-head .av { width:40px; height:40px; } .who h2 { font-size:16.5px; }
+  .chat-head .resp span.tx { display:none; } .resp { padding:4px; } .resp.take { padding:8px 14px; } .resp.take .tx { display:inline !important; }
+  .win { display:none; } .winbar { display:flex; } .resp svg { display:none; } .who .sub { font-size:13px; } .chat-head .grow { flex:0 0 0; } .chat-head { gap:8px; } .who { flex:1; }
+  .msgs { padding:14px 12px 6px; } .m { max-width:86%; font-size:15.5px; } .comp { padding:8px 10px calc(10px + env(safe-area-inset-bottom)); } .hint { display:none; }
+  .box textarea, .box .ta { min-height:46px; padding:12px 14px 2px; } .tools { padding:2px 6px 8px; } .tools .sendb { padding:9px 14px; }
+  .list-head { padding:max(14px, env(safe-area-inset-top)) 14px 8px; } .items { padding:0 6px 10px; } .pop.quick { left:10px; bottom:150px; width:calc(100% - 20px); } .pop.acts { right:10px; bottom:96px; width:min(300px,calc(100% - 20px)); }
+   .info-head { height:64px; padding:0 14px 0 6px; }
+  .tools .opt { display:none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-c1" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-c2" viewBox="0 0 24 24"><path d="M2 12.5l4.5 4.5L15.5 8"/><path d="M9.5 15.5l1.5 1.5L21.5 7.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7L9.5 17.2a1.7 1.7 0 01-2.4-2.4L15 7"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 007 0M9 9.5v.1M15 9.5v.1"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 3 3 7z"/><path d="M10 13.5L21 3"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><path d="M4 20l1.2-4A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-3.8-.9z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 5a3.4 3.4 0 010 6.5M18.5 14.5A6 6 0 0121.5 20"/></symbol>
+  <symbol id="i-task" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+</defs></svg>
+
+<div class="app" id="app" data-painel="1" data-tela="chat">
+  <header class="hub">
+    <div class="logo">HP</div><div class="crumb">CRM › <b>Conversas</b></div>
+    <div class="grow"></div>
+    <div class="ctrl" id="ctrl"><button id="c-tema">Tema: escuro</button><button id="c-janela">Janela aberta</button><button id="c-nota" aria-pressed="false">Modo nota</button></div>
+    <div class="top-search"><span>Buscar…</span><span>Ctrl K</span></div><div class="me">GQ</div>
+  </header>
+
+  <nav class="sb" aria-label="Menu recolhido ao abrir Conversas">
+    <span class="ni"><svg><use href="#i-grid"/></svg></span><span class="ni"><svg><use href="#i-users"/></svg></span><span class="ni"><svg><use href="#i-task"/></svg></span>
+    <span class="ni on" title="Conversas"><svg><use href="#i-chat"/></svg><b>7</b></span>
+    <span class="ni exp" title="Expandir menu"><svg><use href="#i-expand"/></svg></span>
+  </nav>
+
+  <main class="cols">
+    <!-- ============ lista ============ -->
+    <section class="list" aria-label="Conversas">
+      <div class="list-head">
+        <h2>Conversas</h2>
+        <div class="search"><svg><use href="#i-search"/></svg>Buscar por nome ou telefone</div>
+        <div class="seg" role="tablist" id="seg"><button role="tab" aria-selected="true" data-l="minhas">Minhas <i>4</i></button><button role="tab" aria-selected="false" data-l="fila">Fila <i>3</i></button><button role="tab" aria-selected="false" data-l="todas">Todas</button></div>
+        <div class="filters"><button>Não lidas · 7</button><button>Encerradas</button></div>
+      </div>
+      <div class="items" id="items">
+        <div class="item unread sel" data-go="chat"><div class="av c1">MC</div><div style="min-width:0"><div class="l1"><b>Mariana Costa</b><time>09:41</time></div><div class="l2"><span class="pv"><svg><use href="#i-c2"/></svg><span class="t">Você: Perfeito, te espero na terça às 9h</span></span><span class="cnt">2</span></div></div></div>
+        <div class="item" data-go="chat"><div class="av c2">PL</div><div style="min-width:0"><div class="l1"><b>Patrícia Lima</b><time>Ontem</time></div><div class="l2"><span class="pv"><svg style="color:var(--read)"><use href="#i-c2"/></svg><span class="t">Você: Orientações-pos-sessao.pdf</span></span></div></div></div>
+        <div class="item" data-go="chat"><div class="av c3">RA</div><div style="min-width:0"><div class="l1"><b>Rafael Almeida</b><time>Ontem</time></div><div class="l2"><span class="pv"><svg><use href="#i-mic"/></svg><span class="t">Mensagem de voz · 0:24</span></span></div></div></div>
+        <div class="item" data-go="chat"><div class="av c4">BN</div><div style="min-width:0"><div class="l1"><b>Beatriz Nunes</b><time>Seg</time></div><div class="l2"><span class="pv"><svg style="color:var(--bad)"><use href="#i-warn"/></svg><span class="t">Você: Não enviada · fora da janela</span></span></div></div></div>
+        <div class="item" data-go="chat"><div class="av c1">TS</div><div style="min-width:0"><div class="l1"><b>Thiago Santos Albuquerque de Souza</b><time>14/12</time></div><div class="l2"><span class="pv"><span class="t">Obrigado, vou pensar e retorno.</span></span></div></div></div>
+        <div class="more">Carregando conversas anteriores…</div>
+      </div>
+    </section>
+
+    <!-- ============ chat ============ -->
+    <section class="chat" aria-label="Conversa com Mariana Costa">
+      <header class="chat-head">
+        <button class="ibtn back" data-go="lista" aria-label="Voltar para a lista"><svg><use href="#i-back"/></svg></button>
+        <div class="av c1">MC</div>
+        <div class="who"><h2>Mariana Costa</h2><div class="sub"><svg style="width:15px;height:15px"><use href="#i-wa"/></svg>+55 11 91234-5678</div></div>
+        <div class="grow"></div>
+        <span class="win" id="win" title="Janela de 24 h aberta · 18h42 restantes"><i></i><span id="wintxt"><span class="wl">Janela · </span>18h42</span></span>
+        <button class="resp" id="resp" title="Atendimento: assumir, transferir, devolver para a fila, encerrar"><span class="av c1">VC</span><span class="tx">Você</span><svg style="width:15px;height:15px"><use href="#i-down"/></svg></button>
+        <button class="ibtn" id="btn-panel" aria-label="Ficha do contato" aria-pressed="true" title="Mostrar ou ocultar a ficha"><svg><use href="#i-panel"/></svg></button>
+      </header>
+      <div class="winbar" id="winbar"><i></i><span id="winbartx">Janela aberta · 18h42 restantes</span></div>
+
+      <div class="msgsw"><div class="msgs" id="msgs"><div class="msgs-in">
+        <span class="day">Hoje</span>
+        <div class="m out first">Olá, Mariana! Atendemos lombalgia, sim. Posso te enviar as orientações e os horários?<div class="ft">09:14 <svg class="rd" title="Lida"><use href="#i-c2"/></svg></div></div>
+        <div class="m in first"><div class="pic" role="img" aria-label="Foto enviada pela contato"></div>Essa é a ressonância que fiz mês passado<div class="ft">09:20</div></div>
+        <div class="m out first"><div class="aud"><span class="pl"><svg style="width:17px;height:17px"><use href="#i-play"/></svg></span><span class="wave"><s class="p" style="height:9px"></s><s class="p" style="height:16px"></s><s class="p" style="height:22px"></s><s class="p" style="height:13px"></s><s class="p" style="height:19px"></s><s style="height:10px"></s><s style="height:23px"></s><s style="height:15px"></s><s style="height:9px"></s><s style="height:18px"></s><s style="height:12px"></s><s style="height:8px"></s><s style="height:16px"></s><s style="height:21px"></s><s style="height:11px"></s></span><span class="spd">1,5×</span></div><div class="ft">0:32 · 09:26 <svg class="rd" title="Lida"><use href="#i-c2"/></svg></div></div>
+        <div class="note" role="note" aria-label="Nota interna, visível só à equipe"><div class="tag"><svg><use href="#i-lock"/></svg>Nota interna · só a equipe vê</div><p>Ressonância recente; priorizar a avaliação de terça.</p><small>Ana Souza · 09:28</small></div>
+        <span class="sys">Você assumiu a conversa · 09:30</span>
+        <div class="m in first"><div class="quote"><b>Você</b>Posso te enviar as orientações e os horários?</div>Pode sim! Prefiro terça de manhã.<div class="ft">09:36</div></div>
+        <div class="m out first">Perfeito, te espero na terça às 9h.<div class="ft">09:41 <svg title="Entregue"><use href="#i-c2"/></svg></div></div>
+        <div class="m out"><div class="doc"><span class="ic">PDF</span><span><b>Orientações-primeira-consulta.pdf</b><small>PDF · 184 KB</small></span></div><div class="ft">09:42 <svg title="Enviada"><use href="#i-c1"/></svg></div></div>
+        <div class="m out" id="failmsg" style="display:none">Estou à disposição para o que precisar.<div class="failtxt"><svg style="width:16px;height:16px"><use href="#i-warn"/></svg>Não enviada: janela de 24 h encerrada</div><div class="ft">09:43 <svg class="fl"><use href="#i-warn"/></svg></div></div>
+        <div class="m out" id="lastmsg">Qualquer dúvida, é só chamar.<div class="ft">09:43 <svg title="Na fila"><use href="#i-clock"/></svg></div></div>
+      </div></div>
+      <div class="pill-new" id="pillnew"><svg style="width:16px;height:16px"><use href="#i-down"/></svg>2 novas mensagens</div></div>
+
+      <div class="comp" id="comp" data-modo="msg"><div class="comp-in">
+        <div class="comp-top">
+          <div class="modes" role="tablist" aria-label="Tipo de registro"><button role="tab" id="m-msg" aria-selected="true"><svg><use href="#i-msg"/></svg>Mensagem</button><button role="tab" id="m-nota" class="n" aria-selected="false"><svg><use href="#i-lock"/></svg>Nota interna</button></div>
+          <span class="grow"></span><span class="hint" id="hint">Enter envia · Shift+Enter nova linha</span>
+        </div>
+        <div class="reply" id="reply"><span class="grow"><b>Respondendo a Mariana:</b> Pode sim! Prefiro terça de manhã.</span><svg style="width:16px;height:16px"><use href="#i-x"/></svg></div>
+
+        <div class="closed" id="closed" style="display:none">
+          <h3><svg style="color:var(--bad)"><use href="#i-clock"/></svg>Janela de 24 h encerrada</h3>
+          <p>Agora só é possível enviar um modelo aprovado, e só para contatos que autorizaram.  <span class="okt">Autorização registrada.</span></p>
+          <div class="tpl"><div><b>lembrete_consulta</b><span>Olá Mariana, sua consulta é amanhã às 10h.</span></div><button class="btn">Enviar modelo</button></div>
+        </div>
+
+        <div class="box" id="box">
+          <div class="noteban" id="noteban" style="display:none"><svg><use href="#i-lock"/></svg>Nota interna · só a equipe vê. Nada é enviado ao cliente.</div>
+          <div class="ta" id="ta"><span id="taph">Escreva uma mensagem…</span></div>
+          <div class="tools">
+            <button class="ibtn opt-clip" title="Anexar"><svg><use href="#i-clip"/></svg></button>
+            <button class="ibtn" title="Emoji"><svg><use href="#i-smile"/></svg></button>
+            <button class="ibtn opt-mic" title="Gravar áudio"><svg><use href="#i-mic"/></svg></button>
+            <span class="sep"></span>
+            <button class="ibtn" id="btn-quick" title="Respostas rápidas (/)"><svg><use href="#i-bolt"/></svg></button>
+            <span class="grow"></span>
+            <button class="ibtn" id="btn-acts" title="Mais ações"><svg><use href="#i-dots"/></svg></button>
+            <button class="sendb" id="send"><svg style="width:17px;height:17px"><use href="#i-send"/></svg><span id="sendtx">Enviar</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pop quick" id="pop-quick" style="display:none" role="listbox" aria-label="Respostas rápidas">
+        <div class="cat">Boas-vindas</div><div class="it on"><b>/boasvindas</b><small>Olá! Seja bem-vindo(a) à HP Fisioterapia. Como posso ajudar?</small></div>
+        <div class="cat">Agendamento</div><div class="it"><b>/agendamento</b><small>Para agendar, me informe o melhor dia e período para você.</small></div>
+        <div class="it"><b>/reagendamento</b><small>Sem problema! Qual novo dia e horário ficam bons para você?</small></div>
+        <div class="cat">Informações</div><div class="it"><b>/endereco</b><small>Nosso endereço é … (texto oficial a ser preenchido pela gestão)</small></div>
+      </div>
+      <div class="pop acts" id="pop-acts" style="display:none">
+        <div class="it"><b>Abrir WhatsApp</b><small>Alternativa manual; não confirma entrega.</small></div>
+        <div class="it"><b>Registrar resposta recebida</b><small>Anotação manual de algo dito por outro canal.</small></div>
+        <hr><div class="it"><b>Lembrete de envio</b><small>Cria uma tarefa para enviar depois.</small></div>
+        <hr><div class="it"><b>Devolver para a fila</b></div><div class="it"><b>Encerrar atendimento</b></div>
+      </div></div>
+    </section>
+
+    <!-- ============ ficha do CRM ============ -->
+    <aside class="info" aria-label="Ficha do contato">
+      <div class="info-head"><button class="ibtn back" data-go="chat" aria-label="Voltar à conversa"><svg><use href="#i-back"/></svg></button><h3 class="hd">Ficha do contato</h3><button class="ibtn" id="btn-hide" aria-label="Ocultar a ficha" title="Ocultar a ficha"><svg><use href="#i-panel"/></svg></button></div>
+      <div class="info-body">
+        <div class="card0"><div class="av c1">MC</div><div><b>Mariana Costa</b><span>Lead · Fisioterapia</span></div></div>
+        <section class="acc open"><button><svg class="chev"><use href="#i-chev"/></svg>Contato</button><div class="body"><dl class="kv"><dt>Telefone</dt><dd>+55 11 91234-5678</dd><dt>E-mail</dt><dd>mariana@exemplo.com</dd><dt>Unidade</dt><dd>Sede — São Paulo</dd><dt>Responsável</dt><dd>Você</dd></dl></div></section>
+        <section class="acc open"><button><svg class="chev"><use href="#i-chev"/></svg>Funil<span class="sm">Pacientes</span></button><div class="body"><div class="stage"><span>Avaliação agendada</span><svg style="width:16px;height:16px"><use href="#i-down"/></svg></div><dl class="kv"><dt>Origem</dt><dd>Instagram · campanha “Coluna”</dd></dl></div></section>
+        <section class="acc open"><button><svg class="chev"><use href="#i-chev"/></svg>Tarefas<span class="sm">2</span></button><div class="body"><div class="task"><i></i><span>Confirmar avaliação de terça<small>Hoje, 17h</small></span></div><div class="task"><i></i><span>Enviar orientações pós-agendamento<small>Amanhã</small></span></div><button class="linkb" style="text-align:left">+ Nova tarefa</button></div></section>
+        <section class="acc"><button><svg class="chev"><use href="#i-chev"/></svg>Observações internas</button><div class="body"><span>Ressonância recente. Prefere manhã.</span></div></section>
+        <section class="acc"><button><svg class="chev"><use href="#i-chev"/></svg>Comunicação<span class="sm okt">Autorizado</span></button><div class="body"><dl class="kv"><dt>WhatsApp</dt><dd>Autorizado · pedido do contato</dd></dl></div></section>
+        <section class="acc"><button><svg class="chev"><use href="#i-chev"/></svg>Atividades<span class="sm">3</span></button><div class="body"><div class="tl"><div>Lead criado pelo Instagram · 08/12</div><div>Etapa alterada para Avaliação agendada · hoje</div><div>Você assumiu a conversa · hoje 09:30</div></div></div></section>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const app = $('#app'), q = new URLSearchParams(location.search), root = document.documentElement;
+  const mobile = () => matchMedia('(max-width:760px)').matches;
+  const setTema = (t) => { root.dataset.theme = t; $('#c-tema').textContent = 'Tema: ' + t; };
+  const setJanela = (j) => {
+    const off = j === 'encerrada'; app.dataset.janela = j;
+    $('#win').className = 'win' + (off ? ' off' : ''); $('#wintxt').innerHTML = off ? 'Janela <span style="display:contents">encerrada</span>' : '<span class="wl">Janela · </span>18h42'; if (off) { $('#wintxt').innerHTML = '<span class="wl">Janela </span>encerrada'; } $('#winbar').className = 'winbar' + (off ? ' off' : ''); $('#winbartx').textContent = off ? 'Janela encerrada · só modelos aprovados' : 'Janela aberta · 18h42 restantes'; $('#win').title = off ? 'Janela de 24 h encerrada · só modelos aprovados' : 'Janela de 24 h aberta · 18h42 restantes';
+    $('#closed').style.display = off && $('#comp').dataset.modo !== 'nota' ? '' : 'none'; $('#failmsg').style.display = off ? '' : 'none'; $('#lastmsg').style.display = off ? 'none' : '';
+    $('#reply').style.display = off || $('#comp').dataset.modo === 'nota' ? 'none' : ''; $('#pillnew').style.display = q.get('pill') === '1' && !off ? '' : 'none'; $('#c-janela').textContent = off ? 'Janela encerrada' : 'Janela aberta';
+    const noteMode = $('#comp').dataset.modo === 'nota'; $('#box').style.display = off && !noteMode ? 'none' : '';
+  };
+  const setModo = (m) => {
+    const n = m === 'nota'; $('#comp').dataset.modo = m; $('#m-msg').setAttribute('aria-selected', !n); $('#m-nota').setAttribute('aria-selected', n); $('#c-nota').setAttribute('aria-pressed', n);
+    $('#noteban').style.display = n ? '' : 'none'; $('#taph').textContent = n ? 'Escreva a nota para a equipe…' : 'Escreva uma mensagem…'; $('#sendtx').textContent = n ? 'Salvar nota' : 'Enviar';
+    $$('.opt-clip,.opt-mic').forEach((e) => e.style.display = n ? 'none' : ''); $('#btn-quick').style.display = n ? 'none' : ''; $('#reply').style.display = n || app.dataset.janela === 'encerrada' ? 'none' : '';
+    $('.sendb svg use').setAttribute('href', n ? '#i-lock' : '#i-send'); $('#hint').textContent = n ? 'Visível só para a equipe' : 'Enter envia · Shift+Enter nova linha'; setJanela(app.dataset.janela || 'aberta');
+  };
+  const setPainel = (p) => { app.dataset.painel = p ? '1' : '0'; $('#btn-panel').setAttribute('aria-pressed', !!p); };
+  const setTela = (t) => { app.dataset.tela = t; };
+  const setLista = (l) => { $$('#seg button').forEach((b) => b.setAttribute('aria-selected', b.dataset.l === l)); const fila = l === 'fila'; $$('#items .item').forEach((it, i) => { if (i === 0) return; });
+    const first = $('#items .item.sel'); if (first) first.querySelector('.l2 .pv').innerHTML = fila ? '<span class="q">Fila</span> Qual o valor da avaliação?' : first.querySelector('.l2 .pv').innerHTML; };
+
+  setTema(q.get('tema') === 'claro' ? 'claro' : 'escuro'); setModo(q.get('modo') === 'nota' ? 'nota' : 'msg'); setJanela(q.get('janela') === 'encerrada' ? 'encerrada' : 'aberta');
+  const w = innerWidth; setPainel(q.has('painel') ? q.get('painel') === '1' : w > 1100); setTela(q.get('tela') || (mobile() ? 'lista' : 'chat'));
+  if (q.get('ctrl') === '0') $('#ctrl').style.display = 'none';
+  if (q.get('menu') === 'acoes') $('#pop-acts').style.display = ''; if (q.get('menu') === 'rapidas') { $('#pop-quick').style.display = ''; $('#ta').innerHTML = '/bo'; }
+  if (q.get('ficha') === 'compacta') $$('.acc').forEach((a, i) => a.classList.toggle('open', i === 0));
+
+  $('#c-tema').onclick = () => setTema(root.dataset.theme === 'escuro' ? 'claro' : 'escuro');
+  $('#c-janela').onclick = () => setJanela(app.dataset.janela === 'encerrada' ? 'aberta' : 'encerrada');
+  $('#c-nota').onclick = () => setModo($('#comp').dataset.modo === 'nota' ? 'msg' : 'nota');
+  $('#m-msg').onclick = () => setModo('msg'); $('#m-nota').onclick = () => setModo('nota');
+  $('#btn-panel').onclick = () => { if (mobile()) setTela('ficha'); else setPainel(app.dataset.painel !== '1'); };
+  $('#btn-hide').onclick = () => setPainel(false);
+  $('#btn-quick').onclick = () => { const e = $('#pop-quick'); e.style.display = e.style.display ? '' : 'none'; };
+  $('#btn-acts').onclick = () => { const e = $('#pop-acts'); e.style.display = e.style.display ? '' : 'none'; };
+  $$('[data-go]').forEach((e) => e.addEventListener('click', () => setTela(e.dataset.go)));
+  $$('#seg button').forEach((b) => b.addEventListener('click', () => setLista(b.dataset.l)));
+  $$('.acc > button').forEach((b) => b.addEventListener('click', () => b.parentElement.classList.toggle('open')));
+  if (q.get('lista') === 'fila') setLista('fila');
+  const sc = $('#msgs'); const goEnd = () => { sc.scrollTop = q.get('pill') === '1' ? 0 : sc.scrollHeight; }; goEnd(); addEventListener('resize', goEnd);
+</script>
+</body>
+</html>
