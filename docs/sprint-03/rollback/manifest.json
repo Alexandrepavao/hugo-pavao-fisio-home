@@ -1,0 +1,117 @@
+{
+ "own": {
+  "264": [
+   "private.chat_cost_backfill_history",
+   "private.chat_meta_sync_tick",
+   "public.chat_billing_timezone_check",
+   "public.chat_billing_timezone_confirm",
+   "public.chat_cost_backfill_history",
+   "public.chat_meta_auto_due",
+   "public.chat_meta_auto_finish",
+   "public.chat_meta_auto_ingest",
+   "public.chat_meta_auto_start"
+  ],
+  "265": [
+   "private.biz_identity_audit",
+   "public.biz_identity_audit"
+  ],
+  "266": [
+   "private.biz_ctwa_capture",
+   "public.biz_ctwa_settings_save",
+   "public.biz_origin_summary",
+   "public.biz_settings_get"
+  ],
+  "267": [
+   "private.biz_cost_daily",
+   "private.biz_message_cost_alloc",
+   "public.biz_costs"
+  ],
+  "268": [
+   "private.biz_class_creditable",
+   "private.biz_sale_class",
+   "public.biz_journey",
+   "public.biz_revenue"
+  ],
+  "269": [
+   "private.biz_filter_bool",
+   "private.biz_k",
+   "private.biz_media_spend",
+   "private.biz_model_ok",
+   "private.biz_opp_facts",
+   "private.biz_sale_facts",
+   "public.biz_kpis"
+  ],
+  "270": [
+   "public.biz_breakdown",
+   "public.biz_drilldown",
+   "public.biz_filter_options",
+   "public.biz_records"
+  ],
+  "271": [
+   "private.biz_alert",
+   "private.biz_brl",
+   "private.biz_pct",
+   "public.biz_alert_rules",
+   "public.biz_alerts"
+  ],
+  "272": [
+   "private.biz_agent_log",
+   "public.biz_agent_summary"
+  ],
+  "273": [
+   "private.biz_referral_clean"
+  ]
+ },
+ "tables": {
+  "264": [
+   "chat_meta_timezones"
+  ],
+  "266": [
+   "biz_commercial_settings",
+   "chat_conversation_origin"
+  ],
+  "272": [
+   "biz_agents",
+   "biz_agent_activity"
+  ]
+ },
+ "replaced": {
+  "264": [
+   "public.chat_billing_meta_set"
+  ],
+  "266": [
+   "private.chat_apply_message"
+  ],
+  "273": [
+   "public.chat_events_enqueue",
+   "private.chat_apply_message"
+  ]
+ },
+ "altered": {
+  "266": [
+   "mkt_touches.mkt_touches_kind_check"
+  ]
+ },
+ "cron": {
+  "264": [
+   "chat-meta-sync-hourly"
+  ]
+ },
+ "public_rpcs": [
+  "public.biz_agent_summary",
+  "public.biz_alert_rules",
+  "public.biz_alerts",
+  "public.biz_breakdown",
+  "public.biz_costs",
+  "public.biz_ctwa_settings_save",
+  "public.biz_drilldown",
+  "public.biz_filter_options",
+  "public.biz_identity_audit",
+  "public.biz_journey",
+  "public.biz_kpis",
+  "public.biz_origin_summary",
+  "public.biz_records",
+  "public.biz_revenue",
+  "public.biz_settings_get"
+ ]
+}
