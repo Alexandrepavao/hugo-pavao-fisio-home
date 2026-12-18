@@ -171,7 +171,8 @@ test.describe.serial("@release Central de Conversas", () => {
     await bar.getByTestId("conv-sched-item").filter({ hasText: body2 }).getByTestId("sched-cancel").click(); await expect(bar.getByTestId("conv-sched-item")).toHaveCount(1, { timeout: 20_000 });
     expect(await sql1<{ s: string; t: number }>(`select (select status from public.crm_scheduled_messages where body = '${body2}') s, (select count(*)::int from public.crm_tasks where kind = 'reminder' and person_id = '${personId}' and done_at is null) t`)).toEqual({ s: "cancelled", t: 1 });
     // remarcar a primeira (+2 dias): o lembrete acompanha
-    await bar.getByRole("button", { name: "Remarcar" }).click(); const d = new Date(Date.now() + 2 * 864e5); const pad = (n: number) => String(n).padStart(2, "0");
+    // +3 dias (e não +2): às 10h de “depois de amanhã”, depois das ~22h a distância cai abaixo de 36 h e a checagem “> 1 dia e 12 h” falhava pela hora do dia, não por defeito
+    await bar.getByRole("button", { name: "Remarcar" }).click(); const d = new Date(Date.now() + 3 * 864e5); const pad = (n: number) => String(n).padStart(2, "0");
     await bar.locator('input[type="datetime-local"]').fill(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T10:00`); await bar.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Lembrete de envio remarcado.")).toBeVisible({ timeout: 20_000 });
     expect((await sql1<{ ok: boolean }>(`select (s.scheduled_for = t.due_at and s.scheduled_for > now() + interval '1 day 12 hours') ok from public.crm_scheduled_messages s join public.crm_tasks t on t.id = s.task_id where s.body = '${body1}'`)).ok).toBe(true);
