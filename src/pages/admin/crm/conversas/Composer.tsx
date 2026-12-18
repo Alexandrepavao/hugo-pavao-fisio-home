@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { BellRing, FileText, Lock, MessageSquare, MoreHorizontal, Mic, Paperclip, Reply, Send, Square, Trash2, X } from "lucide-react";
+import { BellRing, FileText, Lock, MessageSquare, MoreHorizontal, Mic, Paperclip, Reply, Send, Square, Trash2, X, Zap } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ChatState } from "./api";
 import { getDraft, setDraft, type DraftMode } from "./drafts";
@@ -7,6 +7,13 @@ import ClosedWindowPanel from "./WhatsAppSend";
 import { useChatSender } from "./useChatSender";
 import { checkFile, fmtBytes, FILE_ACCEPT, kindLabel, type MediaKind } from "./media";
 import { useRecorder } from "./useRecorder";
+import EmojiPicker from "./EmojiPicker";
+import QuickReplyMenu, { QR_LIST_ID, qrOptionId } from "./QuickReplyMenu";
+import { applyReply, expandVars, filterReplies, slashQuery, useQuickReplies, type QuickReply } from "./quick";
+import { insertAt } from "./emoji";
+
+/** Mensagem que está sendo respondida (citação): aparece acima do texto e pode ser cancelada antes de enviar. */
+export interface QuoteDraft { id: string; who: string; text: string }
 
 type Notify = { ok: (t: string) => void; err: (t: string) => void };
 /** Arquivo escolhido (ou voz gravada) esperando o envio; a legenda é o texto digitado. */
@@ -16,7 +23,7 @@ const PLACEHOLDER: Record<DraftMode, string> = { outbound: "Escreva uma mensagem
 
 /** Compositor fixo no rodapé da conversa. Principal = enviar pelo HP Chat (quando a conta oficial está ativa e a janela de 24 h aberta); o WhatsApp manual, o registro de resposta e o lembrete de envio ficam no menu “⋯”.
  *  Enter envia, Shift+Enter quebra a linha (no celular, Enter quebra a linha). O rascunho de cada conversa e de cada tipo de registro é guardado enquanto a sessão estiver aberta. */
-const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerName, assumable, onAssume, onPost, onSchedule, onJoin, onSent, onChanged, onMsg, prefill }: {
+const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerName, assumable, onAssume, onPost, onSchedule, onJoin, onSent, onChanged, onMsg, prefill, quote, onClearQuote, agentName, isManager, onManageReplies }: {
   conversationId: string; personId: string; name: string; chat: ChatState | undefined; canAct: boolean;
   /** ok = sou participante · auto = conversa na fila (quem responde assume) · blocked = está com outra pessoa: é preciso assumir antes de responder (nota interna segue liberada ao gestor) */
   reply: "ok" | "auto" | "blocked"; ownerName: string; assumable: boolean; onAssume: () => void;
@@ -24,10 +31,14 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
   onPost: (mode: DraftMode, body: string) => Promise<boolean>; onSchedule: (text: string) => void; onJoin: () => void; onSent: () => void; onChanged: () => void; onMsg: Notify;
   /** texto sugerido (ex.: resposta pedindo um arquivo menor); `n` muda a cada sugestão */
   prefill?: { text: string; n: number };
+  quote?: QuoteDraft | null; onClearQuote?: () => void; agentName?: string; isManager?: boolean; onManageReplies?: () => void;
 }) => {
   const [mode, setMode] = useState<DraftMode>("outbound"); const [text, setText] = useState(() => getDraft(conversationId, "outbound")); const [busy, setBusy] = useState(false); const [manual, setManual] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null); const fileIn = useRef<HTMLInputElement>(null);
   const [staged, setStaged] = useState<Staged | null>(null);
+  // respostas rápidas (“/”): o menu depende do cursor; Esc fecha até a próxima digitação
+  const quickQ = useQuickReplies(true); const [slash, setSlash] = useState<{ query: string; start: number } | null>(null); const [slashOff, setSlashOff] = useState(false); const [qrActive, setQrActive] = useState(0);
+  const pendingCaret = useRef<number | null>(null);
   const sender = useChatSender({ conversationId, onSent: () => { setText(""); setDraft(conversationId, "outbound", ""); onSent(); }, onChanged, onMsg });
   const clearStaged = () => setStaged((s) => { if (s) URL.revokeObjectURL(s.url); return null; });
   useEffect(() => () => { setStaged((s) => { if (s) URL.revokeObjectURL(s.url); return null; }); }, [conversationId]);
@@ -44,21 +55,46 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
   const closedPanel = !blocked && chatOn && mode === "outbound" && !windowOpen && !manual;
   const viaChat = !blocked && chatOn && mode === "outbound" && windowOpen;
   const trimmed = text.trim(); const working = busy || sender.busy; const recording = rec.state !== "idle";
+  const typing = !blocked && !closedPanel && !recording && staged?.kind !== "audio";
+  const qrItems = slash && typing && !slashOff ? filterReplies(quickQ.data ?? [], slash.query) : [];
+  const qrOpen = !!slash && typing && !slashOff && mode !== "inbound";
+  const quoting = !!quote && viaChat && mode === "outbound";
+  const dismissQf = sender.dismissQuoteFail; useEffect(() => { dismissQf(); }, [quote?.id, mode, conversationId]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const syncSlash = (value: string, caret: number | null | undefined) => { const q = slashQuery(value, caret ?? value.length); setSlash(q); if (!q) setSlashOff(false); setQrActive(0); };
+  const chooseReply = (r: QuickReply) => {
+    if (!slash) return; const el = ta.current; const caret = el?.selectionStart ?? text.length;
+    const out = applyReply(text, slash.start, caret, expandVars(r.body, { nome: name, atendente: agentName }));
+    if (out.text.length > (staged ? 1024 : 4000)) { onMsg.err("O texto passaria do limite de caracteres da mensagem."); return; }
+    change(out.text); pendingCaret.current = out.caret; setSlash(null); setSlashOff(false);
+  };
+  const addEmoji = (e: string) => {
+    const el = ta.current; const a = el?.selectionStart ?? text.length; const b = el?.selectionEnd ?? text.length; const out = insertAt(text, a, b, e);
+    if (out.text.length > (staged ? 1024 : 4000)) return; change(out.text); pendingCaret.current = out.caret; syncSlash(out.text, out.caret);
+  };
 
   const change = (v: string) => { setText(v); setDraft(conversationId, mode, v); };
+  useLayoutEffect(() => { const el = ta.current; const p = pendingCaret.current; if (el && p !== null) { pendingCaret.current = null; el.setSelectionRange(p, p); if (document.activeElement === el || !document.querySelector('[data-testid="emoji-panel"]')) el.focus({ preventScroll: true }); } }, [text]);
   const switchMode = (next: DraftMode) => { if (next === mode) return; setDraft(conversationId, mode, text); setMode(next); setText(getDraft(conversationId, next)); if (next !== "outbound") setManual(false); };
   useEffect(() => { if (!closedPanel) ta.current?.focus({ preventScroll: true }); }, [conversationId, mode, closedPanel]);
   useLayoutEffect(() => { const el = ta.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 152)}px`; }, [text, mode, closedPanel]);
 
-  const submit = async (e?: FormEvent) => {
+  const submit = async (e?: FormEvent, withoutQuote = false) => {
     e?.preventDefault(); if ((!trimmed && !staged) || working || recording) return;
-    if (staged && viaChat) { const ok = await sender.sendFile(staged.key, staged, staged.voice ? "" : trimmed); if (ok) { clearStaged(); setText(""); setDraft(conversationId, "outbound", ""); } return; }
-    if (viaChat) { await sender.sendText(trimmed); return; }
+    if (staged && viaChat) { const ok = await sender.sendFile(staged.key, staged, staged.voice ? "" : trimmed, quoting ? quote!.id : undefined, withoutQuote); if (ok) { clearStaged(); setText(""); setDraft(conversationId, "outbound", ""); } return; }
+    if (viaChat) { await sender.sendText(trimmed, quoting ? quote!.id : undefined, withoutQuote); return; }
     setBusy(true); const ok = await onPost(mode, trimmed); setBusy(false);
     if (ok) { setText(""); setDraft(conversationId, mode, ""); if (mode === "inbound") switchMode("outbound"); }
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing) return;
+    if (qrOpen) {
+      if (e.key === "ArrowDown" && qrItems.length) { e.preventDefault(); setQrActive((i) => (i + 1) % qrItems.length); return; }
+      if (e.key === "ArrowUp" && qrItems.length) { e.preventDefault(); setQrActive((i) => (i - 1 + qrItems.length) % qrItems.length); return; }
+      if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") { if (qrItems.length) { e.preventDefault(); chooseReply(qrItems[Math.min(qrActive, qrItems.length - 1)]); return; } if (e.key === "Enter") { e.preventDefault(); return; } }   // sem resposta correspondente: Enter não envia “/xyz” sem querer
+      if (e.key === "Escape") { e.preventDefault(); setSlashOff(true); return; }
+    }
+    if (e.key === "Escape" && quoting) { e.preventDefault(); onClearQuote?.(); return; }
+    if (e.key !== "Enter" || e.shiftKey) return;
     if (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) return;   // teclado do celular: Enter = nova linha
     e.preventDefault(); void submit();
   };
@@ -114,6 +150,18 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
                 <button type="button" className="cv-ib" onClick={clearStaged} aria-label="Remover anexo" data-testid="chat-staged-remove"><X size={16} aria-hidden /></button>
               </div>
             )}
+            {quoting && (
+              <div className="cv-quotebar" data-testid="chat-quotebar"><div className="q"><b>Respondendo a {quote!.who}</b><span>{quote!.text}</span></div>
+                <button type="button" className="cv-ib" onClick={onClearQuote} aria-label="Cancelar resposta" title="Cancelar (Esc)" data-testid="chat-quote-cancel"><X size={16} aria-hidden /></button></div>
+            )}
+            {sender.quoteFail && quoting && (
+              <div className="cv-quotefail" role="alertdialog" aria-labelledby="cv-qf-t" data-testid="chat-quotefail">
+                <p id="cv-qf-t"><b>A citação não foi enviada e a mensagem também não.</b> {sender.quoteFail} Seu texto continua aqui. Enviar mesmo assim, sem citar?</p>
+                <div><button type="button" className="cv-btn" onClick={() => void submit(undefined, true)} disabled={working} data-testid="chat-quotefail-send">Enviar sem citação</button>
+                  <button type="button" className="cv-btn ghost" onClick={sender.dismissQuoteFail} data-testid="chat-quotefail-back">Voltar</button></div>
+              </div>
+            )}
+            {qrOpen && <QuickReplyMenu preview={(b) => expandVars(b, { nome: name, atendente: agentName })} items={qrItems} active={Math.min(qrActive, Math.max(qrItems.length - 1, 0))} query={slash!.query} loading={quickQ.isLoading} error={!!quickQ.error} isManager={!!isManager} onPick={chooseReply} onHover={setQrActive} onManage={() => onManageReplies?.()} />}
             {recording ? (
               <div className="cv-rec" data-testid="chat-recording"><span className="dot" aria-hidden /><b>{rec.state === "starting" ? "Liberando o microfone…" : `Gravando ${mmss(rec.seconds)}`}</b>
                 <span className="sp" />
@@ -121,7 +169,7 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
                 <button type="button" className="cv-btn" onClick={rec.stop} disabled={rec.state !== "recording"} data-testid="chat-rec-stop"><Square size={14} aria-hidden />Parar</button></div>
             ) : (<>
             <label htmlFor="conv-text" className="cv-sr">{staged ? "Legenda (opcional)" : PLACEHOLDER[mode]}</label>
-            <textarea id="conv-text" ref={ta} className="cv-ta" rows={1} maxLength={staged ? 1024 : 4000} value={text} onChange={(e) => change(e.target.value)} onKeyDown={onKey} onPaste={onPaste} placeholder={staged ? (staged.kind === "audio" ? "Áudio não leva legenda" : "Legenda (opcional)") : PLACEHOLDER[mode]} disabled={staged?.kind === "audio"} data-testid="conv-text" />
+            <textarea id="conv-text" ref={ta} className="cv-ta" rows={1} maxLength={staged ? 1024 : 4000} value={text} onChange={(e) => { change(e.target.value); setSlashOff(false); syncSlash(e.target.value, e.target.selectionStart); }} onKeyDown={onKey} onKeyUp={(e) => { if (e.key.startsWith("Arrow") && !qrOpen) syncSlash(text, e.currentTarget.selectionStart); }} onClick={(e) => syncSlash(text, e.currentTarget.selectionStart)} onBlur={() => setTimeout(() => setSlash(null), 120)} onPaste={onPaste} placeholder={staged ? (staged.kind === "audio" ? "Áudio não leva legenda" : "Legenda (opcional)") : PLACEHOLDER[mode]} disabled={staged?.kind === "audio"} data-testid="conv-text" role="combobox" aria-expanded={qrOpen} aria-controls={qrOpen ? QR_LIST_ID : undefined} aria-autocomplete="list" aria-activedescendant={qrOpen && qrItems[qrActive] ? qrOptionId(qrItems[qrActive].id) : undefined} />
             </>)}
             <div className="cv-tools">
               {viaChat && !recording && (<>
@@ -129,6 +177,8 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
                 <button type="button" className="cv-ib" onClick={() => fileIn.current?.click()} aria-label="Anexar arquivo" title="Anexar imagem, vídeo, áudio ou documento (até 20 MB)" data-testid="chat-attach"><Paperclip size={18} aria-hidden /></button>
                 {rec.supported && <button type="button" className="cv-ib" onClick={() => void rec.start()} aria-label="Gravar mensagem de voz" title="Gravar mensagem de voz" data-testid="chat-record"><Mic size={18} aria-hidden /></button>}
               </>)}
+              {typing && <EmojiPicker onPick={addEmoji} />}
+              {typing && mode !== "inbound" && <button type="button" className="cv-ib" onMouseDown={(e) => e.preventDefault()} onClick={() => { const el = ta.current; const a = el?.selectionStart ?? text.length; const b = el?.selectionEnd ?? text.length; const needsSpace = a > 0 && !/\s$/.test(text.slice(0, a)); const out = insertAt(text, a, b, needsSpace ? " /" : "/"); change(out.text); pendingCaret.current = out.caret; syncSlash(out.text, out.caret); }} aria-label="Respostas rápidas" title="Respostas rápidas (digite /)" data-testid="chat-quick-btn"><Zap size={18} aria-hidden /></button>}
               <span className="sp" />
               {!note && (
                 <DropdownMenu>
@@ -137,6 +187,7 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
                     {viaChat && <DropdownMenuItem onSelect={() => void openManual()} data-testid="menu-wa-open"><span className="grid"><b className="font-semibold">Abrir WhatsApp com este texto</b><small className="text-muted-foreground">Alternativa manual; não confirma entrega.</small></span></DropdownMenuItem>}
                     {mode === "outbound" && <DropdownMenuItem onSelect={() => switchMode("inbound")} data-testid="mode-inbound"><span className="grid"><b className="font-semibold">Registrar resposta recebida</b><small className="text-muted-foreground">Anotação manual do que o contato respondeu.</small></span></DropdownMenuItem>}
                     {chatOn && manual && !windowOpen && mode === "outbound" && <DropdownMenuItem onSelect={() => setManual(false)} data-testid="menu-back-templates"><b className="font-semibold">Voltar aos modelos aprovados</b></DropdownMenuItem>}
+                    {isManager && <DropdownMenuItem onSelect={() => onManageReplies?.()} data-testid="menu-quick-manage"><span className="grid"><b className="font-semibold inline-flex items-center gap-1.5"><Zap size={14} aria-hidden />Gerenciar respostas rápidas</b><small className="text-muted-foreground">Criar e editar textos prontos da equipe.</small></span></DropdownMenuItem>}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem disabled={!trimmed} onSelect={() => onSchedule(trimmed)} data-testid="conv-schedule"><span className="grid"><b className="font-semibold inline-flex items-center gap-1.5"><BellRing size={14} aria-hidden />Lembrete de envio</b><small className="text-muted-foreground">{trimmed ? "Cria uma tarefa para enviar depois." : "Escreva o texto para criar o lembrete."}</small></span></DropdownMenuItem>
                   </DropdownMenuContent>

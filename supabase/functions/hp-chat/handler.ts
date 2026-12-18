@@ -32,6 +32,7 @@ export type UserRpc = (req: Request, name: string, args: Record<string, unknown>
 export interface Deps { env: Env; fetch: typeof fetch; sleep: (ms: number) => Promise<void>; db: ChatDb; storage: ChatStorage; userRpc: UserRpc; background(work: Promise<unknown>): void; log(message: string): void }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WAMID_OK = /^[A-Za-z0-9._=+/-]{5,200}$/;
 /** Limite interno por arquivo (20 MB), sempre dentro do que a API oficial aceita por tipo. */
 export const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
 /** Tipos de arquivo recebido que o Hub guarda e mostra (o resto fica só registrado, sem baixar para exibição). */
@@ -113,6 +114,20 @@ export function createHandler(deps: Deps) {
     if (kind === "media" && !UUID.test(String(body?.media_id ?? ""))) return json(req, 400, { error: "invalid_request", message: "Escolha um arquivo." });
     if (kind === "template" && !UUID.test(String(body?.template_id ?? ""))) return json(req, 400, { error: "invalid_request", message: "Escolha um modelo." });
     if (!sendReady(c)) return json(req, 200, { ok: false, reason: "nao_configurado", message: "O HP Chat ainda não tem as credenciais no servidor." });
+    // citação (responder a uma mensagem específica): prepara ANTES de criar a mensagem. Se não der, NADA é criado nem enviado: a tela guarda o rascunho e pede a confirmação
+    // de "enviar sem citação" (aí vem sem_citacao: true). Nota interna e mensagem sem identificador da Meta nunca viram citação.
+    let quoteWamid: string | null = null;
+    const wantsQuote = kind !== "template" && body.sem_citacao !== true && body.reply_to !== undefined && body.reply_to !== null && body.reply_to !== "";
+    if (wantsQuote) {
+      const quoteFail = (message: string, reason = "citacao") => json(req, 200, { ok: false, reason: "citacao", quote_reason: reason, quote_failed: true, message });
+      if (!UUID.test(String(body.reply_to))) return quoteFail("Não foi possível preparar a citação.");
+      let q: { data?: any; error?: any };
+      try { q = await deps.userRpc(req, "chat_quote_resolve", { p_conversation: body.conversation_id, p_reply_to: body.reply_to }); }
+      catch (e) { deps.log(`hp-chat: citação: ${redact(e, c.secrets).slice(0, 200)}`); return quoteFail("Não foi possível preparar a citação."); }
+      if (q.error?.code === "42501") return json(req, 403, { error: "forbidden", message: redact(q.error.message, c.secrets).slice(0, 200) });
+      if (q.error || !q.data?.ok || typeof q.data.wamid !== "string" || !WAMID_OK.test(q.data.wamid)) return quoteFail(String(q.data?.message ?? "Não foi possível preparar a citação."), String(q.data?.reason ?? "erro"));
+      quoteWamid = q.data.wamid;
+    }
     const { data: p, error } = kind === "media"
       ? await deps.userRpc(req, "chat_send_prepare_media", { p_conversation: body.conversation_id, p_request: body.request_id, p_media: body.media_id, p_caption: typeof body.caption === "string" ? body.caption : null })
       : await deps.userRpc(req, "chat_send_prepare", { p_conversation: body.conversation_id, p_request: body.request_id, p_kind: kind,
@@ -137,6 +152,14 @@ export function createHandler(deps: Deps) {
       if (!up.ok) { await db.sendFailed(p.message_id, up.code, up.text); return json(req, 200, { ok: false, reason: up.code, message: up.text, message_id: p.message_id }); }
       outBody = mediaBody(p, up.id);
     } else outBody = buildBody(p);
+    // a citação só é gravada na mensagem depois de entrar no pedido à Meta; se não der para gravar, a mensagem NÃO sai (falha registrada) e a tela pede a confirmação
+    if (quoteWamid) {
+      outBody = { ...outBody, context: { message_id: quoteWamid } };
+      let saved = false;
+      try { const q = await deps.userRpc(req, "chat_send_reply_context", { p_message: p.message_id, p_reply_to: body.reply_to }); saved = !q.error && q.data?.ok === true && q.data.wamid === quoteWamid; }
+      catch (e) { deps.log(`hp-chat: citação: ${redact(e, c.secrets).slice(0, 200)}`); }
+      if (!saved) { await db.sendFailed(p.message_id, "citacao", "Não foi possível registrar a citação."); return json(req, 200, { ok: false, reason: "citacao", quote_failed: true, message: "Não foi possível preparar a citação.", message_id: p.message_id }); }
+    }
     try { r = await sendMessage(graph(c), p.phone_number_id, outBody); }
     catch (e) { r = { ok: false as const, definite: false, code: "nao_confirmada", text: "Não foi possível confirmar se a mensagem saiu. Confira a conversa antes de tentar de novo." }; deps.log(`hp-chat: send: ${redact(e, c.secrets)}`); }
     if (r.ok) { await db.sendAccepted(p.message_id, r.wamid); return json(req, 200, { ok: true, message_id: p.message_id, status: "accepted" }); }
