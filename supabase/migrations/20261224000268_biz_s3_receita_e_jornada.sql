@@ -127,8 +127,8 @@ begin
   select min(created_at) into v_first_opp from public.opportunities where org_id = v_org and person_id = p_person;
   select min(touched_at) into v_first_touch from public.mkt_touches where org_id = v_org and person_id = p_person;
   select min(first_response_at) into v_first_resp from public.opportunities where org_id = v_org and person_id = p_person;
-  select min(created_at) into v_first_sched from public.appointments where org_id = v_org and person_id = p_person;
-  select min(lower(period)) into v_first_att from public.appointments where org_id = v_org and person_id = p_person and status = 'attended';
+  select min(created_at) into v_first_sched from public.appointments where org_id = v_org and person_id = p_person and (v_first_opp is null or created_at >= v_first_opp);
+  select min(lower(period)) into v_first_att from public.appointments where org_id = v_org and person_id = p_person and status = 'attended' and (v_first_opp is null or lower(period) >= v_first_opp);
   select min(closed_at) into v_closed from public.opportunities where org_id = v_org and person_id = p_person and status = 'won';
   select min(p.paid_at) into v_first_pay from public.payments p join public.receivables r on r.id = p.receivable_id where p.org_id = v_org and r.person_id = p_person and p.kind = 'payment';
   select coalesce(sum(c.amount_micros) filter (where c.amount_micros is not null), 0)::bigint, count(*) filter (where c.amount_micros is null or c.level = 'desconhecido')::int into v_msg_cost, v_msg_unk
@@ -141,7 +141,7 @@ begin
   -- custo de mídia por lead (ESTIMADO): gasto total da campanha do toque que originou a primeira oportunidade atribuída ÷ oportunidades atribuídas a ela
   select t.campaign_id into v_camp from public.mkt_attributions a join public.mkt_touches t on t.id = a.touch_id where a.org_id = v_org and a.person_id = p_person and a.outcome = 'attributed' order by a.opp_created_at limit 1;
   if v_camp is not null then
-    select (round((select coalesce(sum(spend), 0) from public.mkt_spend_daily where org_id = v_org and campaign_id = v_camp and resolution = 'active' and currency = 'BRL') * 1000000)
+    select (round((select nullif(sum(spend), 0) from public.mkt_spend_daily where org_id = v_org and campaign_id = v_camp and resolution = 'active' and currency = 'BRL') * 1000000)
             / nullif((select count(*) from public.mkt_attributions a2 join public.mkt_touches t2 on t2.id = a2.touch_id where a2.org_id = v_org and a2.outcome = 'attributed' and t2.campaign_id = v_camp), 0))::bigint into v_cpl;
   end if;
 

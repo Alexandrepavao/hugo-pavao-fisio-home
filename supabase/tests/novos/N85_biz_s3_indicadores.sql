@@ -124,6 +124,10 @@ begin
   rep := rep || pg_temp.chk((j #>> '{funil,leads,value}')::int = 2, 'KPI-24 filtro por canal (WhatsApp): 2 leads');
   j := public.biz_kpis(current_date - 400, current_date - 390);
   rep := rep || pg_temp.chk((j #>> '{funil,leads,value}')::int = 0 and (j #> '{custo_por_etapa,cpl,value}') = 'null'::jsonb and (j #> '{retorno,receita_contratada,value}') = 'null'::jsonb and (j #> '{conversao,lead_para_contrato,value}') = 'null'::jsonb, 'KPI-25 período sem movimento: 0 leads e todas as razões/receitas NULAS, nunca zero');
+  j := public.biz_kpis(d0 - 10, current_date, 'first_touch', jsonb_build_object('owner', u_ops));
+  rep := rep || pg_temp.chk((j #>> '{retorno,receita_contratada,value}')::bigint = 1000000000 and j #>> '{retorno,roas_contratado,state}' = 'sem_origem_paga' and (j #> '{retorno,roas_contratado,value}') = 'null'::jsonb
+    and j #>> '{retorno,receita_creditavel_paga,state}' = 'sem_origem_paga' and (j #> '{retorno,roi,value}') = 'null'::jsonb and j #>> '{retorno,roi,state}' = 'sem_origem_paga',
+    'KPI-31 há venda, mas nenhum lead/venda de origem paga: ROAS, ROI e receita creditável ficam "sem origem paga" (nunca 0,00× nem −100%); a contratada total continua visível');
   reset role;
 
   -- ===== segurança e isolamento

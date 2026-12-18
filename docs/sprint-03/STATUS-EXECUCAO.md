@@ -10,6 +10,6 @@ Branch `feat/sprint-03-inteligencia-comercial` (sobre `fix/sprint-02-encerrament
 | 03.2 Consolidação de custos | pronto | 267 | N83 15 OK | sem duplicar níveis; desconhecido ≠ 0; `03.2-consolidacao-de-custos.md` |
 | 03.3 Receita e jornada | pronto | 268 | N84 30 OK | classes de venda; visões separadas; jornada sem dado clínico; `03.3-receita-e-jornada.md` |
 | 03.4 Indicadores | pronto | 269 | N85 31 OK | ROAS só com mídia; modelos de atribuição; filtros sem ratear verba; `03.4-indicadores-comerciais.md` |
-| 03.5 Central de Inteligência Comercial | a fazer | | | |
+| 03.5 Central de Inteligência Comercial | pronto | 270 | N86 31 OK · N87 E2E 6 | 12 abas (Alertas na 03.6); drill-down sem somar níveis; capturas reais; `03.5-central-de-inteligencia-comercial.md` |
 | 03.6 Alertas e recomendações | a fazer | | | |
 | 03.7 Preparação IA/omnichannel | a fazer | | | |

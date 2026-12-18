@@ -129,7 +129,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   v_org uuid := private.current_org(); m text := private.biz_model_ok(p_model); f jsonb := coalesce(p_filters, '{}'::jsonb); v_win int := p_window;
   leads int; conv int; qual int; sched int; att int; won int; lost int; cust int; ret int; sales_n int; media bigint; media_rows int; media_ok boolean; media_scope text; msg bigint; msg_unknown int; v_unfiltered boolean;
-  rev_cp bigint; rev_rp bigint; rev_all bigint; paid_cust int; q_set boolean; cac_media numeric; cac_mon numeric; costs_mon bigint; noshow int; att_all int;
+  rev_cp bigint; rev_rp bigint; rev_all bigint; paid_cust int; paid_leads int; paid_sales int; v_np text; q_set boolean; cac_media numeric; cac_mon numeric; costs_mon bigint; noshow int; att_all int;
   resp numeric; sched_h numeric; close_d numeric; ltv_real numeric; ltv_n int; months numeric; payback numeric; churn_den int; churn_n int; ltv_proj numeric; mrr_end bigint; contracts int; ren_n int; ren_den int;
 begin
   if v_org is null or not private.mkt_admin() then raise exception 'apenas administradores' using errcode = '42501'; end if;
@@ -142,8 +142,9 @@ begin
          coalesce(sum(x.msg_micros), 0)::bigint, coalesce(sum(x.msg_unknown), 0)::int,
          percentile_cont(0.5) within group (order by extract(epoch from (x.responded_at - x.created_at)) / 3600) filter (where x.responded_at is not null),
          percentile_cont(0.5) within group (order by extract(epoch from (x.scheduled_at - x.created_at)) / 3600) filter (where x.scheduled_at is not null),
-         percentile_cont(0.5) within group (order by extract(epoch from (x.scheduled_at - x.created_at)) / 86400) filter (where x.won and x.scheduled_at is not null)
-    into leads, conv, qual, sched, att, won, lost, cust, ret, msg, msg_unknown, resp, sched_h, close_d from private.biz_opp_facts(v_org, p_from, p_to, m, v_win, f) x;
+         percentile_cont(0.5) within group (order by extract(epoch from (x.scheduled_at - x.created_at)) / 86400) filter (where x.won and x.scheduled_at is not null),
+         count(*) filter (where x.touch_paid)::int
+    into leads, conv, qual, sched, att, won, lost, cust, ret, msg, msg_unknown, resp, sched_h, close_d, paid_leads from private.biz_opp_facts(v_org, p_from, p_to, m, v_win, f) x;
   q_set := coalesce(array_length((select qualified_stage_ids from public.mkt_settings where org_id = v_org), 1), 0) > 0;
   select spend_micros, rows_n, applicable, scope into media, media_rows, media_ok, media_scope from private.biz_media_spend(v_org, p_from, p_to, f);
   -- mensagens sem filtro: o total do HP Chat no período (inclui conversas de leads de outros períodos); com filtro: só as conversas dos leads filtrados
@@ -153,11 +154,13 @@ begin
 
   select count(distinct y.person_id) filter (where y.class = 'aquisicao')::int, count(*)::int, coalesce(sum(y.contracted_micros), 0)::bigint,
          coalesce(sum(y.contracted_micros) filter (where y.creditable and y.touch_paid), 0)::bigint, coalesce(sum(y.received_micros) filter (where y.creditable and y.touch_paid), 0)::bigint,
-         count(distinct y.person_id) filter (where y.class = 'aquisicao' and y.touch_paid)::int
-    into cust, sales_n, rev_all, rev_cp, rev_rp, paid_cust from private.biz_sale_facts(v_org, p_from, p_to, m, v_win, f) y;
+         count(distinct y.person_id) filter (where y.class = 'aquisicao' and y.touch_paid)::int, count(*) filter (where y.creditable and y.touch_paid)::int
+    into cust, sales_n, rev_all, rev_cp, rev_rp, paid_cust, paid_sales from private.biz_sale_facts(v_org, p_from, p_to, m, v_win, f) y;
   select count(*) filter (where status = 'no_show')::int, count(*) filter (where status in ('attended', 'no_show'))::int into noshow, att_all from public.appointments
    where org_id = v_org and (lower(period) at time zone 'America/Sao_Paulo')::date between p_from and p_to and (nullif(f ->> 'unit', '') is null or unit_id = (f ->> 'unit')::uuid);
 
+  -- sem NENHUM lead nem venda de origem paga, o retorno do anúncio não pode ser medido: o indicador fica "sem origem paga" (e não R$ 0 ou 0,00×, que acusariam anúncio sem resultado)
+  v_np := case when paid_leads = 0 and paid_sales = 0 then 'sem_origem_paga' end;
   costs_mon := case when media is null then null else media + coalesce(msg, 0) end;
   -- CAC: com filtro de campanha/conjunto/anúncio usa os clientes de aquisição vindos de toque pago do filtro; sem filtro, todos os clientes novos do período
   cac_media := case when not media_ok or media is null then null when v_unfiltered then media::numeric / nullif(cust, 0) else media::numeric / nullif(paid_cust, 0) end;
@@ -207,12 +210,12 @@ begin
       'cac_completo', private.biz_k(null, 'micros', 'Todos os custos comerciais ÷ clientes novos', 'todas as categorias de custo', null, 5, 'incompleto', 'Só é exibido quando TODAS as categorias de custo estiverem monitoradas (hoje: mídia e mensagens).')),
     'retorno', jsonb_build_object(
       'receita_contratada', private.biz_k(case when sales_n > 0 then rev_all end, 'micros', 'Vendas confirmadas no período', 'sales', sales_n, 1),
-      'receita_creditavel_paga', private.biz_k(case when sales_n > 0 then rev_cp end, 'micros', 'Contratada creditável (aquisição, reativação, remarketing) com toque pago', 'sales + biz_sale_class + toques', sales_n, 1, null, 'Renovações e vendas adicionais são receita da base e não entram.'),
-      'receita_recebida_paga', private.biz_k(case when sales_n > 0 then rev_rp end, 'micros', 'Recebida líquida até hoje das vendas acima', 'payments', sales_n, 1),
-      'roas_contratado', private.biz_k(case when media_ok and media > 0 and sales_n > 0 then rev_cp::numeric / media end, 'x', 'Receita contratada creditável com toque pago ÷ investimento em MÍDIA', 'sales, mídia', sales_n, 5, case when not media_ok then 'nao_aplicavel_ao_filtro' end, 'Denominador: somente mídia.'),
-      'roas_recebido', private.biz_k(case when media_ok and media > 0 and sales_n > 0 then rev_rp::numeric / media end, 'x', 'Receita recebida líquida creditável com toque pago ÷ investimento em MÍDIA', 'payments, mídia', sales_n, 5, case when not media_ok then 'nao_aplicavel_ao_filtro' end, 'Denominador: somente mídia.'),
-      'receita_sobre_custos_monitorados', private.biz_k(case when costs_mon > 0 and sales_n > 0 then rev_rp::numeric / costs_mon end, 'x', 'Receita recebida líquida creditável com toque pago ÷ (mídia + mensagens)', 'payments, mídia, chat_message_cost', sales_n, 5, case when not media_ok then 'nao_aplicavel_ao_filtro' end, 'Indicador SEPARADO do ROAS: o denominador inclui custos de mensagens.'),
-      'roi', private.biz_k(case when costs_mon > 0 and sales_n > 0 then (rev_rp - costs_mon)::numeric / costs_mon end, 'razão', '(Recebida líquida creditável com toque pago − custos monitorados) ÷ custos monitorados', 'payments, mídia, chat_message_cost', sales_n, 5, case when not media_ok then 'nao_aplicavel_ao_filtro' end, 'Parcial: IA e outros custos não monitorados.'),
+      'receita_creditavel_paga', private.biz_k(case when sales_n > 0 and v_np is null then rev_cp end, 'micros', 'Contratada creditável (aquisição, reativação, remarketing) com toque pago', 'sales + biz_sale_class + toques', sales_n, 1, v_np, coalesce(case when v_np is not null then 'Sem lead ou venda de origem paga identificada no período.' end, 'Renovações e vendas adicionais são receita da base e não entram.')),
+      'receita_recebida_paga', private.biz_k(case when sales_n > 0 and v_np is null then rev_rp end, 'micros', 'Recebida líquida até hoje das vendas acima', 'payments', sales_n, 1, v_np, case when v_np is not null then 'Sem lead ou venda de origem paga identificada no período.' end),
+      'roas_contratado', private.biz_k(case when media_ok and media > 0 and sales_n > 0 and v_np is null then rev_cp::numeric / media end, 'x', 'Receita contratada creditável com toque pago ÷ investimento em MÍDIA', 'sales, mídia', sales_n, 5, coalesce(v_np, case when not media_ok then 'nao_aplicavel_ao_filtro' end), 'Denominador: somente mídia.'),
+      'roas_recebido', private.biz_k(case when media_ok and media > 0 and sales_n > 0 and v_np is null then rev_rp::numeric / media end, 'x', 'Receita recebida líquida creditável com toque pago ÷ investimento em MÍDIA', 'payments, mídia', sales_n, 5, coalesce(v_np, case when not media_ok then 'nao_aplicavel_ao_filtro' end), 'Denominador: somente mídia.'),
+      'receita_sobre_custos_monitorados', private.biz_k(case when costs_mon > 0 and sales_n > 0 and v_np is null then rev_rp::numeric / costs_mon end, 'x', 'Receita recebida líquida creditável com toque pago ÷ (mídia + mensagens)', 'payments, mídia, chat_message_cost', sales_n, 5, coalesce(v_np, case when not media_ok then 'nao_aplicavel_ao_filtro' end), 'Indicador SEPARADO do ROAS: o denominador inclui custos de mensagens.'),
+      'roi', private.biz_k(case when costs_mon > 0 and sales_n > 0 and v_np is null then (rev_rp - costs_mon)::numeric / costs_mon end, 'razão', '(Recebida líquida creditável com toque pago − custos monitorados) ÷ custos monitorados', 'payments, mídia, chat_message_cost', sales_n, 5, coalesce(v_np, case when not media_ok then 'nao_aplicavel_ao_filtro' end), 'Parcial: IA e outros custos não monitorados.'),
       'ticket_medio', private.biz_k(case when sales_n > 0 then rev_all::numeric / sales_n end, 'micros', 'Contratada ÷ número de vendas', 'sales', sales_n, 5),
       'ltv_realizado', private.biz_k(ltv_real, 'micros', 'Recebido líquido até hoje de TODAS as vendas das pessoas adquiridas no período ÷ número de pessoas', 'sales, payments', ltv_n, 10, null, 'Inclui renovações e vendas adicionais (receita da base). Cresce com o tempo.'),
       'ltv_projetado', private.biz_k(ltv_proj, 'micros', 'MRR médio por contrato ÷ taxa mensal de cancelamento', 'recurring_contracts', churn_den, 20, case when ltv_proj is null then 'dados_insuficientes' end, 'Exige ≥ 20 contratos, ≥ 3 meses de histórico e ao menos um cancelamento.'),
