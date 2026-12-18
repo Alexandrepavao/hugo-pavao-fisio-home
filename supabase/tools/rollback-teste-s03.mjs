@@ -68,6 +68,7 @@ export function montar() {
     perform private.biz_agent_log(v_org, conv, g2, 'whatsapp', now() - interval '2 hours', now() - interval '1 hour', null, null, 100, 50, 1000);
     perform private.biz_agent_log(v_org, conv, g1, 'whatsapp', now() - interval '1 hour', null, g2, 'repasse', null, null, null);
   end;
+  perform public.mkt_creatives_ingest(mac, '[{"external_id":"123456789012","name":"Criativo RB3","format":"image","title":"Título RB3"}]'::jsonb);
   insert into pg_temp.rb_state(k, v) values ('org', v_org::text), ('adm', u_adm::text);
   insert into pg_temp.rb_out(line) values (rep);
 end $$;`;
@@ -79,7 +80,7 @@ end $$;`;
   p.push(n82.replace(fim, () => extras));
   p.push(cnts(0));
   p.push(ck(`(select count(*) from pg_temp.rb_out where line like '%[FALHA]%') = 0`, 'cenário-base (N82) sem nenhuma falha'));
-  p.push(ck(`(select count(*) from public.chat_conversation_origin) >= 1 and (select count(*) from public.mkt_touches where kind = 'click_to_whatsapp') >= 1 and (select count(*) from public.biz_agent_activity) = 2 and (select count(*) from public.chat_message_cost where est_basis ->> 'historico' = 'true') >= 1 and (select count(*) from public.biz_commercial_settings) >= 2`, 'cenário tem origens CTWA, toques CTWA, agentes/atividade, custo histórico "desconhecido" e configurações'));
+  p.push(ck(`(select count(*) from public.chat_conversation_origin) >= 1 and (select count(*) from public.mkt_touches where kind = 'click_to_whatsapp') >= 1 and (select count(*) from public.biz_agent_activity) = 2 and (select count(*) from public.mkt_creatives) = 1 and (select count(*) from public.chat_message_cost where est_basis ->> 'historico' = 'true') >= 1 and (select count(*) from public.biz_commercial_settings) >= 2`, 'cenário tem origens CTWA, toques CTWA, agentes/atividade, custo histórico "desconhecido" e configurações'));
   p.push(ck(`${hashOf("private.chat_apply_message(public.chat_events)")} is distinct from ${lit(PROD_HASH["private.chat_apply_message(public.chat_events)"])} and ${hashOf("public.chat_billing_meta_set(text,text)")} is distinct from ${lit(PROD_HASH["public.chat_billing_meta_set(text,text)"])} and ${hashOf("public.chat_events_enqueue(jsonb)")} is distinct from ${lit(PROD_HASH["public.chat_events_enqueue(jsonb)"])}`, 'ponto de partida: as três funções existentes alteradas (chat_apply_message, chat_billing_meta_set e chat_events_enqueue) AINDA DIFEREM da produção'));
   p.push(`create temp table fp_s0 as select * from pg_temp.fp(); insert into pg_temp.rb_state(k, v) select 'h266', ${hashOf("private.chat_apply_message(public.chat_events)")} union all select 'h264', ${hashOf("public.chat_billing_meta_set(text,text)")} union all select 'h273', ${hashOf("public.chat_events_enqueue(jsonb)")};`);
 

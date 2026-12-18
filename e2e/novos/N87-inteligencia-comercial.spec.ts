@@ -53,8 +53,8 @@ test.describe.serial("@novos Central de Inteligência Comercial (Sprint 03.5)", 
       const ads = page.getByTestId("biz-nivel-adset").getByRole("button", { name: /Anúncios/ }).first();
       if (await ads.count()) { await ads.click(); await ready(page); await expect(page.getByTestId("biz-nivel-ad")).toBeVisible(); await shot(page, "06-anuncios-desktop"); }
     }
-    await tab(page, "Criativos"); await ready(page);
-    await expect(page.getByTestId("biz-nivel-creative")).toBeVisible(); await expect(page.getByText(/Miniatura, vídeo\/imagem, texto, título e botão ainda não são sincronizados/)).toBeVisible();
+    await tab(page, "Biblioteca de criativos"); await ready(page);
+    await expect(page.getByTestId("biz-hier-creative")).toBeVisible(); await expect(page.getByRole("button", { name: "Grade" })).toBeVisible();
     await shot(page, "07-criativos-desktop");
     expect(errors, errors.join("\n")).toEqual([]);
   });

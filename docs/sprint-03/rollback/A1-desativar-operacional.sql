@@ -10,6 +10,8 @@ revoke execute on function public.biz_agent_summary(p_from date, p_to date) from
 revoke execute on function public.biz_alert_rules() from authenticated;
 revoke execute on function public.biz_alerts(p_from date, p_to date, p_model text, p_filters jsonb) from authenticated;
 revoke execute on function public.biz_breakdown(p_dim text, p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) from authenticated;
+revoke execute on function public.biz_creative_detail(p_key text, p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) from authenticated;
+revoke execute on function public.biz_creatives(p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) from authenticated;
 revoke execute on function public.biz_costs(p_from date, p_to date) from authenticated;
 revoke execute on function public.biz_ctwa_settings_save(p_origin boolean, p_click_id boolean, p_legal_note text) from authenticated;
 revoke execute on function public.biz_drilldown(p_level text, p_parent uuid, p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) from authenticated;

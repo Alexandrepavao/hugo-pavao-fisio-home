@@ -87,5 +87,15 @@ export const usePeopleSearch = (term: string) => useQuery({
   queryKey: ["biz", "people", term], enabled: term.trim().length >= 2, retry: false,
   queryFn: async () => { const { data, error } = await supabase.from("people").select("id, full_name").ilike("full_name", `%${term.trim().replace(/[%_]/g, "")}%`).order("full_name").limit(10); if (error) throw error; return (data ?? []) as { id: string; full_name: string }[]; },
 });
+// ---- Criativos (migration 274): biblioteca = nível "criativo" do drill-down + metadados importados da Meta (ou o motivo de não existirem)
+export interface CreativeMeta { name: string | null; status: string | null; format: "image" | "video" | "carousel" | "dynamic" | "post" | "unknown"; thumbnail_url: string | null; image_url: string | null; video_ref: string | null; body: string | null; title: string | null;
+  description: string | null; cta_type: string | null; object_type: string | null; instagram_permalink_url: string | null; story_ref: string | null; variants: Record<string, number>; ad_created_at: string | null; fetched_at: string }
+export interface CreativeRow extends DrillRow { meta: CreativeMeta | null; meta_state: "ok" | "nao_sincronizado" | "sem_referencia"; meta_reason: string | null }
+export interface Creatives { level: "creative"; model: string; period: { from: string; to: string }; currency: string; rows: CreativeRow[]; leads_total: number; leads_without_paid_origin: number; notes: string[]; media_applicable: boolean; meta_coverage: { with_details: number; total: number; with_reference: number } }
+export interface CreativeLink { id: string; name: string; status: string | null; ads: number; spend_micros: number | null; impressions: number | null; link_clicks: number | null; ctr: number | null; cpc_micros: number | null; cpm_micros: number | null; leads: number | null; conversations: number | null;
+  scheduled: number | null; attended: number | null; contracts: number | null; new_customers: number | null; contracted_micros: number | null; received_micros: number | null; cac_micros: number | null; roas_contracted: number | null; roas_received: number | null; campaign_id?: string }
+export interface CreativeDetail { found: boolean; creative?: CreativeRow; campaigns?: CreativeLink[]; adsets?: CreativeLink[]; currency?: string; period?: { from: string; to: string }; model?: string; notes?: string[] }
+export const useCreatives = (q: Query) => useQuery({ queryKey: ["biz", "creatives", q], retry: false, queryFn: () => rpc<Creatives>("biz_creatives", base(q)) });
+export const useCreativeDetail = (key: string | null, q: Query) => useQuery({ queryKey: ["biz", "creative", key, q], enabled: !!key, retry: false, queryFn: () => rpc<CreativeDetail>("biz_creative_detail", { p_key: key, ...base(q) }) });
 export const useAlerts = (q: Query) => useQuery({ queryKey: ["biz", "alerts", q], retry: false, queryFn: () => rpc<Alerts>("biz_alerts", { p_from: q.from, p_to: q.to, p_model: q.model, p_filters: clean(q.filters) }) });
 export const useAlertRules = () => useQuery({ queryKey: ["biz", "alert-rules"], retry: false, staleTime: 300_000, queryFn: () => rpc<AlertRule[]>("biz_alert_rules") });

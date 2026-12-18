@@ -9,13 +9,14 @@ import { MODEL_LABEL, prevPeriod } from "./fmt";
 import VisaoGeral from "./VisaoGeral";
 import Funil from "./Funil";
 import Hierarquia, { type Scope } from "./Hierarquia";
+import Criativos from "./Criativos";
 import Jornada from "./Jornada";
 import { Agendamentos, Atendimento, Receita } from "./Quebra";
 import Alertas from "./Alertas";
 import Config from "./Config";
 import Registros from "./Registros";
 
-const TABS: [string, string][] = [["visao", "Visão geral"], ["funil", "Funil comercial"], ["campanhas", "Campanhas"], ["conjuntos", "Conjuntos"], ["anuncios", "Anúncios"], ["criativos", "Criativos"], ["jornada", "Jornada do paciente"], ["atendimento", "Atendimento"], ["agendamentos", "Agendamentos"], ["receita", "Receita e retorno"], ["alertas", "Alertas"], ["configuracoes", "Configurações"]];
+const TABS: [string, string][] = [["visao", "Visão geral"], ["funil", "Funil comercial"], ["campanhas", "Campanhas"], ["conjuntos", "Conjuntos"], ["anuncios", "Anúncios"], ["criativos", "Biblioteca de criativos"], ["jornada", "Jornada do paciente"], ["atendimento", "Atendimento"], ["agendamentos", "Agendamentos"], ["receita", "Receita e retorno"], ["alertas", "Alertas"], ["configuracoes", "Configurações"]];
 const PRESETS: Preset[] = ["hoje", "7d", "30d", "mes", "mes_anterior"];
 type Range = { kind: "preset"; preset: Preset } | { kind: "custom"; from: string; to: string };
 
@@ -79,7 +80,7 @@ const Inteligencia = () => {
         {tab === "campanhas" && <Hierarquia c={ctx} level="campaign" scope={scope} setScope={setScope} go={go} />}
         {tab === "conjuntos" && <Hierarquia c={ctx} level="adset" scope={scope} setScope={setScope} go={go} />}
         {tab === "anuncios" && <Hierarquia c={ctx} level="ad" scope={scope} setScope={setScope} go={go} />}
-        {tab === "criativos" && <Hierarquia c={ctx} level="creative" scope={scope} setScope={setScope} go={go} />}
+        {tab === "criativos" && <Criativos c={ctx} />}
         {tab === "jornada" && <Jornada person={person} setPerson={setPerson} />}
         {tab === "atendimento" && <Atendimento {...ctx} />}
         {tab === "agendamentos" && <Agendamentos {...ctx} />}

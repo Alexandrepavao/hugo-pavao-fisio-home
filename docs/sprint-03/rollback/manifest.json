@@ -60,6 +60,12 @@
   ],
   "273": [
    "private.biz_referral_clean"
+  ],
+  "274": [
+   "public.biz_creative_detail",
+   "public.biz_creatives",
+   "public.mkt_creatives_ingest",
+   "private.biz_meta_url"
   ]
  },
  "tables": {
@@ -73,6 +79,9 @@
   "272": [
    "biz_agents",
    "biz_agent_activity"
+  ],
+  "274": [
+   "mkt_creatives"
   ]
  },
  "replaced": {
@@ -103,6 +112,8 @@
   "public.biz_alerts",
   "public.biz_breakdown",
   "public.biz_costs",
+  "public.biz_creative_detail",
+  "public.biz_creatives",
   "public.biz_ctwa_settings_save",
   "public.biz_drilldown",
   "public.biz_filter_options",
