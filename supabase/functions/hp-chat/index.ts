@@ -2,7 +2,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // @ts-ignore - resolvido pelo Supabase Edge Runtime no deploy
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { createHandler, type ChatDb, type UserRpc } from "./handler.ts";
+import { createHandler, type ChatDb, type ChatStorage, type UserRpc } from "./handler.ts";
 
 /**
  * HP Chat (app Meta "HP Chat" — WhatsApp Cloud API oficial). Publicar SEM verify_jwt (a Meta não envia JWT): o webhook é protegido pelo token de
@@ -20,6 +20,14 @@ const db: ChatDb = {
   sendAccepted: async (id, wamid) => { await rpc("chat_send_accepted", { p_message: id, p_wamid: wamid }); },
   sendFailed: async (id, code, text) => { await rpc("chat_send_failed", { p_message: id, p_code: code, p_text: text }); },
   templatesSync: (accountId, rows) => rpc("chat_templates_sync", { p_account: accountId, p_rows: rows }),
+  mediaPending: async (limit) => (await rpc("chat_media_pending", { p_limit: limit })) ?? [],
+  mediaMark: async (id, status, o) => { await rpc("chat_media_mark", { p_media: id, p_status: status, p_size: o?.size ?? null, p_error: o?.error ?? null, p_mime: o?.mime ?? null }); },
+  mediaQuotaOk: async (org, size) => (await rpc("chat_media_quota_ok", { p_org: org, p_size: size })) === true,
+};
+
+const storage: ChatStorage = {
+  get: async (path) => { const { data, error } = await sb.storage.from("chat-media").download(path); if (error || !data) return null; return new Uint8Array(await data.arrayBuffer()); },
+  put: async (path, bytes, mime) => { const { error } = await sb.storage.from("chat-media").upload(path, bytes, { contentType: mime, upsert: true }); return !error; },
 };
 
 const userRpc: UserRpc = async (req, name, args) => {
@@ -28,7 +36,7 @@ const userRpc: UserRpc = async (req, name, args) => {
 };
 
 const handle = createHandler({
-  env, fetch: (...a) => fetch(...a), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), db, userRpc,
+  env, fetch: (...a) => fetch(...a), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), db, storage, userRpc,
   // @ts-ignore - EdgeRuntime é global no Supabase: mantém a função viva depois da resposta
   background: (work) => (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(work) : void work,
   log: (m) => console.warn(m),

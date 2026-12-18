@@ -53,6 +53,9 @@ export const useConversasRealtime = ({ myId, selectedId, prefs, onIncoming }: { 
         touch(row.conversation_id);
         if (p.eventType === "INSERT" && row.direction === "inbound" && row.id && row.conversation_id && remember(`m:${row.id}`)) void announce(row.conversation_id, `m:${row.id}`, "message", previewForToast(row.body));
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_media" }, (p) => {   // arquivo baixado/enviado: atualiza a conversa aberta
+        const row = (p.new ?? p.old ?? {}) as { conversation_id?: string }; touch(row.conversation_id);
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "crm_conversations" }, (p) => { touch(((p.new ?? p.old) as { id?: string }).id); })
       .on("postgres_changes", { event: "*", schema: "public", table: "crm_conversation_participants" }, (p) => {
         const row = (p.new ?? p.old ?? {}) as { conversation_id?: string; user_id?: string };

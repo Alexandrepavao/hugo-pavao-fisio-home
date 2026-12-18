@@ -2,9 +2,9 @@
 // A parte do banco (deduplicação real, janela, opt-in, isolamento, status fora de ordem) está em supabase/tests/novos/N57_hp_chat.sql.
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { createHandler, type ChatDb, type Deps } from "../../functions/hp-chat/handler";
+import { createHandler, INBOUND_MIME_OK, type ChatDb, type ChatStorage, type Deps } from "../../functions/hp-chat/handler";
 import { publicChatConfig, readChatConfig } from "../../functions/hp-chat/config";
-import { assertWhatsAppCall, friendlyError, mapTemplate, sendMessage, type GraphCtx } from "../../functions/hp-chat/graph";
+import { assertMediaUrl, assertWhatsAppCall, downloadMedia, friendlyError, mapTemplate, sendMessage, uploadMedia, type GraphCtx } from "../../functions/hp-chat/graph";
 import { parseEvents, signBody, verifyHandshake, verifySignature, type ChatEvent } from "../../functions/hp-chat/webhook";
 
 const APP_SECRET = "segredo-ficticio-do-app-chat-77a1"; const TOKEN = "EAAtokenficticiochat1234567890abcdef"; const VERIFY = "verificacao-chat-abc123";
@@ -28,18 +28,19 @@ const fakeDb = (over: Partial<ChatDb> = {}) => {
     sendBegin: async () => { calls.push("begin"); return true; },
     sendAccepted: async (_i, w) => { calls.push(`accepted:${w}`); },
     sendFailed: async (_i, code) => { calls.push(`failed:${code}`); },
-    templatesSync: async (_a, r) => { calls.push("templates"); return { synced: r.length }; }, ...over };
+    templatesSync: async (_a, r) => { calls.push("templates"); return { synced: r.length }; },
+    mediaPending: async () => [], mediaMark: async (id, st) => { calls.push(`media:${id}:${st}`); }, mediaQuotaOk: async () => true, ...over };
   return { db, calls, enq };
 };
 const prep = (over: Record<string, unknown> = {}) => ({ ok: true, duplicate: false, message_id: MSG, to: "5511988880001", phone_number_id: PHONE_ID, kind: "text", text: "Oi", template_name: null, language: null, variables: [], ...over });
-const mk = (o: { db?: ChatDb; fetch?: typeof fetch; prepared?: any; prepareError?: { code?: string; message: string }; envOver?: Record<string, string>; overview?: any } = {}) => {
+const mk = (o: { db?: ChatDb; storage?: ChatStorage; fetch?: typeof fetch; prepared?: any; prepareError?: { code?: string; message: string }; envOver?: Record<string, string>; overview?: any } = {}) => {
   const { db, calls, enq } = o.db ? { db: o.db, calls: [] as string[], enq: [] as ChatEvent[][] } : fakeDb();
   const fetches: { url: string; init: RequestInit }[] = []; const logs: string[] = []; const bg: Promise<unknown>[] = [];
   const deps: Deps = {
-    env: env(o.envOver), sleep: async () => undefined, db, log: (m) => logs.push(m), background: (w) => { bg.push(w); },
+    env: env(o.envOver), sleep: async () => undefined, db, storage: o.storage ?? { get: async () => null, put: async () => true }, log: (m) => logs.push(m), background: (w) => { bg.push(w); },
     fetch: (o.fetch ?? (async (url: any, init: any) => { fetches.push({ url: String(url), init }); return new Response(JSON.stringify({ messages: [{ id: "wamid.SENT1" }] }), { status: 200 }); })) as typeof fetch,
     userRpc: async (_req, name) => {
-      if (name === "chat_send_prepare") return o.prepareError ? { data: null, error: o.prepareError } : { data: o.prepared ?? prep(), error: null };
+      if (name === "chat_send_prepare" || name === "chat_send_prepare_media") return o.prepareError ? { data: null, error: o.prepareError } : { data: o.prepared ?? prep(), error: null };
       if (name === "chat_overview") return { data: o.overview ?? { accounts: [{ id: "acc1", waba_id: WABA, phone_number_id: PHONE_ID, display_phone: "+1 555 000 1111" }], events: {} }, error: null };
       return { data: null, error: { message: "rpc desconhecida" } };
     } };
@@ -92,9 +93,10 @@ describe("parseEvents: só o necessário, sem conteúdo bruto", () => {
     expect(events.map((e) => e.key)).toEqual(["s:wamid.OUT1:delivered:1766000100", "s:wamid.OUT1:failed:1766000101"]);
     expect(events[1].payload).toMatchObject({ error_code: "131026", error_title: "Message undeliverable" }); expect(ignored).toBe(1);
   });
-  it("mídia guarda só o tipo (nem legenda nem arquivo)", () => {
-    const { events } = parseEvents(msgPayload({ messages: [{ from: "5511988880001", id: "wamid.IMG1", timestamp: "1766000000", type: "image", image: { id: "999", caption: "dado sensível", mime_type: "image/jpeg" } }] }));
-    expect(events[0].payload).toMatchObject({ type: "image", text: null }); expect(JSON.stringify(events)).not.toContain("dado sensível"); expect(JSON.stringify(events)).not.toContain("999");
+  it("mídia (02.4): guarda tipo, legenda e identificação do arquivo; o conteúdo bruto do aviso (outros campos) nunca é guardado", () => {
+    const { events } = parseEvents(msgPayload({ messages: [{ from: "5511988880001", id: "wamid.IMG1", timestamp: "1766000000", type: "image", image: { id: "99999", caption: "legenda do arquivo", mime_type: "image/jpeg", campo_extra: "NAO-GUARDAR", url: "https://x.example/segredo" } }] }));
+    expect(events[0].payload).toMatchObject({ type: "image", text: "legenda do arquivo", media: { id: "99999", mime: "image/jpeg" } });
+    expect(JSON.stringify(events)).not.toContain("NAO-GUARDAR"); expect(JSON.stringify(events)).not.toContain("segredo");
   });
   it("objeto de outro produto, campo diferente e remetente inválido são ignorados", () => {
     expect(parseEvents({ object: "page", entry: [] }).events).toHaveLength(0);
@@ -225,5 +227,174 @@ describe("graph: lista fechada de endereços e mapeamento de modelos", () => {
     expect(mapTemplate({ name: "x", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: [{ type: "BODY", text: "Oi {{nome}}" }] })?.supported).toBe(false);
     expect(mapTemplate({ name: "x", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: [{ type: "BODY", text: "Oi {{2}}" }] })?.supported).toBe(false);
     expect(mapTemplate({ name: "Nome Inválido", language: "pt_BR", components: [] })).toBeNull();
+  });
+});
+
+// =============================================================== Sprint 02.4 — arquivos (imagem, documento, vídeo, áudio)
+const MEDIA_ID = "55555555-5555-4555-8555-555555555555";
+const prepMedia = (over: Record<string, unknown> = {}) => ({ ok: true, duplicate: false, message_id: MSG, to: "5511988880001", phone_number_id: PHONE_ID, kind: "media", caption: null,
+  media: { id: MEDIA_ID, type: "image", mime: "image/jpeg", filename: "foto.jpg", path: "org/unit/conv/arquivo.jpg", size: 1234, voice: false }, ...over });
+const mediaReq = (b: Record<string, unknown> = {}) => post("send", JSON.stringify({ conversation_id: CONV, request_id: REQ, kind: "media", media_id: MEDIA_ID, ...b }), { authorization: "Bearer jwt-do-atendente" });
+const gctx = (f: typeof fetch): GraphCtx => ({ fetch: f, sleep: async () => undefined, version: "v25.0", token: TOKEN, appSecret: APP_SECRET, secrets: SECRETS });
+const BYTES = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+
+describe("arquivos recebidos: o aviso identifica o arquivo, mas não carrega conteúdo", () => {
+  const withMsg = (m: Record<string, unknown>) => parseEvents(msgPayload({ messages: [{ from: "5511988880001", id: "wamid.HBgMBBB222", timestamp: "1766000000", ...m }] })).events[0].payload as any;
+  it("imagem com legenda: guarda tipo, legenda e identificação (id, tipo MIME, hash)", () => {
+    const p = withMsg({ type: "image", image: { id: "123456789012", mime_type: "image/jpeg", sha256: "abc=", caption: "Exame de ontem" } });
+    expect(p.type).toBe("image"); expect(p.text).toBe("Exame de ontem");
+    expect(p.media).toEqual({ id: "123456789012", mime: "image/jpeg", sha256: "abc=", filename: null, voice: false });
+  });
+  it("documento traz o nome; áudio de voz é marcado; figurinha não tem legenda", () => {
+    expect(withMsg({ type: "document", document: { id: "123456789013", mime_type: "application/pdf", filename: "laudo.pdf" } }).media.filename).toBe("laudo.pdf");
+    expect(withMsg({ type: "audio", audio: { id: "123456789014", mime_type: "audio/ogg; codecs=opus", voice: true } }).media.voice).toBe(true);
+    const st = withMsg({ type: "sticker", sticker: { id: "123456789015", mime_type: "image/webp", caption: "x" } }); expect(st.text).toBeNull(); expect(st.media.id).toBe("123456789015");
+  });
+  it("identificador de arquivo inválido: registra só o tipo, sem arquivo para baixar", () => {
+    const p = withMsg({ type: "image", image: { id: "../../etc/passwd", mime_type: "image/jpeg" } }); expect(p.media).toBeUndefined();
+  });
+  it("texto continua igual (sem chave media)", () => { expect("media" in withMsg({ type: "text", text: { body: "oi" } })).toBe(false); });
+});
+
+describe("arquivos: endereços e transferência (sem Meta de verdade)", () => {
+  it("só a rota de upload do próprio número e só endereços da Meta para baixar", () => {
+    expect(() => assertWhatsAppCall("POST", `https://graph.facebook.com/v25.0/${PHONE_ID}/media`)).not.toThrow();
+    expect(() => assertWhatsAppCall("DELETE", `https://graph.facebook.com/v25.0/123456789012`)).toThrow();
+    expect(() => assertMediaUrl("https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1")).not.toThrow();
+    for (const bad of ["http://lookaside.fbsbx.com/x", "https://evil.example.com/x", "https://fbsbx.com.evil.com/x", "https://169.254.169.254/latest/meta-data"]) expect(() => assertMediaUrl(bad), bad).toThrow();
+  });
+  it("upload: manda multipart com o token no cabeçalho e devolve o id", async () => {
+    let seen: { url: string; init: RequestInit } | null = null;
+    const f = (async (url: any, init: any) => { seen = { url: String(url), init }; return new Response(JSON.stringify({ id: "987654321098" }), { status: 200 }); }) as typeof fetch;
+    const r = await uploadMedia(gctx(f), PHONE_ID, BYTES, "image/jpeg", "foto.jpg");
+    expect(r).toEqual({ ok: true, id: "987654321098" });
+    expect(seen!.init.body).toBeInstanceOf(FormData); expect((seen!.init.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
+    expect((seen!.init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();       // o limite do multipart é definido pelo próprio fetch
+  });
+  it("upload recusado pela Meta vira mensagem em português (sem texto original)", async () => {
+    const f = (async () => new Response(JSON.stringify({ error: { code: 131053, message: "Media upload error 5511999990000" } }), { status: 400 })) as typeof fetch;
+    const r = await uploadMedia(gctx(f), PHONE_ID, BYTES, "image/jpeg", "foto.jpg");
+    expect(r.ok).toBe(false); expect(JSON.stringify(r)).not.toContain("5511999990000");
+  });
+  it("download: consulta o endereço, baixa com o token e entrega os bytes", async () => {
+    const calls: string[] = [];
+    const f = (async (url: any, init: any) => { calls.push(String(url)); return String(url).includes("graph.facebook.com")
+      ? new Response(JSON.stringify({ url: "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1", mime_type: "image/jpeg", sha256: "h", file_size: 8 }), { status: 200 })
+      : new Response(BYTES, { status: 200, headers: { "content-length": "8" } }); }) as typeof fetch;
+    const r = await downloadMedia(gctx(f), "123456789012", 1000);
+    expect(r.ok).toBe(true); if (r.ok) { expect([...r.bytes]).toEqual([...BYTES]); expect(r.mime).toBe("image/jpeg"); }
+    expect(calls[1]).toContain("lookaside.fbsbx.com");
+  });
+  it("download: acima do limite informado pela Meta não baixa nada; acima do limite durante a leitura também para", async () => {
+    let downloaded = false;
+    const big = (async (url: any) => { if (String(url).includes("graph.facebook.com")) return new Response(JSON.stringify({ url: "https://lookaside.fbsbx.com/a", mime_type: "video/mp4", file_size: 30_000_000 }), { status: 200 }); downloaded = true; return new Response(BYTES); }) as typeof fetch;
+    const r = await downloadMedia(gctx(big), "123456789012", 20 * 1024 * 1024);
+    expect(r).toMatchObject({ ok: false, reason: "too_large", size: 30_000_000 }); expect(downloaded).toBe(false);
+    const lying = (async (url: any) => String(url).includes("graph.facebook.com") ? new Response(JSON.stringify({ url: "https://lookaside.fbsbx.com/a", mime_type: "video/mp4", file_size: 4 }), { status: 200 })
+      : new Response(new Uint8Array(64))) as typeof fetch;
+    expect(await downloadMedia(gctx(lying), "123456789012", 32)).toMatchObject({ ok: false, reason: "too_large" });
+  });
+  it("download: redirecionamento para fora da Meta é recusado", async () => {
+    const f = (async (url: any) => String(url).includes("graph.facebook.com") ? new Response(JSON.stringify({ url: "https://lookaside.fbsbx.com/a", mime_type: "image/jpeg", file_size: 8 }), { status: 200 })
+      : new Response(null, { status: 302, headers: { location: "https://evil.example.com/x" } })) as typeof fetch;
+    const r = await downloadMedia(gctx(f), "123456789012", 1000); expect(r.ok).toBe(false);
+  });
+  it("tipos de arquivo recebido que o Hub guarda: imagens, áudio, vídeo, PDF e Office; nada ativo (html, svg, executável)", () => {
+    for (const ok of ["image/jpeg", "image/png", "image/webp", "audio/ogg", "audio/mp4", "video/mp4", "application/pdf", "text/plain"]) expect(INBOUND_MIME_OK.test(ok), ok).toBe(true);
+    for (const bad of ["text/html", "image/svg+xml", "application/x-msdownload", "application/javascript", "application/zip"]) expect(INBOUND_MIME_OK.test(bad), bad).toBe(false);
+  });
+});
+
+describe("envio de arquivo (POST /send kind=media)", () => {
+  const uploadThenSend = (calls: { url: string; body?: any }[], over: { upload?: Response; send?: Response } = {}) => (async (url: any, init: any) => {
+    const u = String(url); calls.push({ url: u, body: init?.body instanceof FormData ? "form" : init?.body ? JSON.parse(init.body) : undefined });
+    if (new URL(u).pathname.endsWith("/media")) return over.upload ?? new Response(JSON.stringify({ id: "987654321098" }), { status: 200 });
+    return over.send ?? new Response(JSON.stringify({ messages: [{ id: "wamid.SENTMEDIA1" }] }), { status: 200 });
+  }) as typeof fetch;
+
+  it("lê do armazenamento, sobe para a Meta, envia a mensagem com o id e registra aceita", async () => {
+    const calls: { url: string; body?: any }[] = []; const got: string[] = []; const { db, calls: dbCalls } = fakeDb();
+    const h = mk({ db, prepared: prepMedia({ caption: "Exame" }), fetch: uploadThenSend(calls), storage: { get: async (p) => { got.push(p); return BYTES; }, put: async () => true } });
+    const res = await h.handle(mediaReq({ caption: "Exame" }));
+    expect(await res.json()).toMatchObject({ ok: true, status: "accepted" }); expect(got).toEqual(["org/unit/conv/arquivo.jpg"]);
+    expect(calls[0].url).toContain(`/${PHONE_ID}/media`); expect(calls[0].body).toBe("form");
+    expect(calls[1].body).toMatchObject({ type: "image", image: { id: "987654321098", caption: "Exame" } });
+    expect(dbCalls).toContain("accepted:wamid.SENTMEDIA1");
+  });
+  it("documento leva o nome; áudio nunca leva legenda", async () => {
+    const calls: { url: string; body?: any }[] = [];
+    let h = mk({ prepared: prepMedia({ caption: "Laudo", media: { ...prepMedia().media, type: "document", mime: "application/pdf", filename: "laudo.pdf" } }), fetch: uploadThenSend(calls), storage: { get: async () => BYTES, put: async () => true } });
+    await h.handle(mediaReq()); expect(calls[1].body.document).toEqual({ id: "987654321098", caption: "Laudo", filename: "laudo.pdf" });
+    calls.length = 0;
+    h = mk({ prepared: prepMedia({ caption: "x", media: { ...prepMedia().media, type: "audio", mime: "audio/mp4", filename: "voz.m4a", voice: true } }), fetch: uploadThenSend(calls), storage: { get: async () => BYTES, put: async () => true } });
+    await h.handle(mediaReq()); expect(calls[1].body.audio).toEqual({ id: "987654321098" });
+  });
+  it("falha no upload: a mensagem NÃO é enviada e fica registrada como falha definitiva", async () => {
+    const calls: { url: string; body?: any }[] = []; const { db, calls: dbCalls } = fakeDb();
+    const h = mk({ db, prepared: prepMedia(), fetch: uploadThenSend(calls, { upload: new Response(JSON.stringify({ error: { code: 131053, message: "x" } }), { status: 400 }) }), storage: { get: async () => BYTES, put: async () => true } });
+    const j = await (await h.handle(mediaReq())).json() as any;
+    expect(j.ok).toBe(false); expect(calls.filter((c) => new URL(c.url).pathname.endsWith("/messages"))).toHaveLength(0); expect(dbCalls.some((c) => c.startsWith("failed:"))).toBe(true);
+  });
+  it("arquivo ausente no armazenamento: falha sem chamar a Meta", async () => {
+    const calls: { url: string; body?: any }[] = []; const { db, calls: dbCalls } = fakeDb();
+    const h = mk({ db, prepared: prepMedia(), fetch: uploadThenSend(calls), storage: { get: async () => null, put: async () => true } });
+    expect((await (await h.handle(mediaReq())).json() as any).ok).toBe(false); expect(calls).toHaveLength(0); expect(dbCalls).toContain("failed:midia");
+  });
+  it("recusa do banco (sem assumir, janela fechada, limite) não chega à Meta; identificador de arquivo inválido é 400", async () => {
+    const calls: { url: string; body?: any }[] = [];
+    const h = mk({ prepared: { ok: false, reason: "janela_fechada", message: "Janela fechada." }, fetch: uploadThenSend(calls) });
+    expect(await (await h.handle(mediaReq())).json()).toMatchObject({ ok: false, reason: "janela_fechada" }); expect(calls).toHaveLength(0);
+    expect((await mk().handle(mediaReq({ media_id: "nao-e-uuid" }))).status).toBe(400);
+  });
+  it("mesmo clique duas vezes (duplicado) não envia de novo", async () => {
+    const calls: { url: string; body?: any }[] = [];
+    const h = mk({ prepared: { ok: true, duplicate: true, message_id: MSG, status: "accepted" }, fetch: uploadThenSend(calls) });
+    expect(await (await h.handle(mediaReq())).json()).toMatchObject({ ok: true, duplicate: true }); expect(calls).toHaveLength(0);
+  });
+});
+
+describe("recebimento: processamento dos arquivos pendentes", () => {
+  const item = { id: "a1", type: "image", mime: "image/jpeg", provider_media_id: "123456789012", path: "org/unit/conv/a1.jpg", org_id: "org1" };
+  const metaFetch = (mime: string, size = 8, body: Uint8Array = BYTES) => (async (url: any) => String(url).includes("graph.facebook.com")
+    ? new Response(JSON.stringify({ url: "https://lookaside.fbsbx.com/a", mime_type: mime, file_size: size }), { status: 200 }) : new Response(body, { status: 200 })) as typeof fetch;
+  const run = async (db: ChatDb, fetchFn: typeof fetch, storage?: ChatStorage) => {
+    const h = mk({ db, fetch: fetchFn, storage, overview: undefined });
+    const res = await h.handle(new Request("https://projeto.supabase.co/functions/v1/hp-chat/process", { method: "POST", headers: { authorization: "Bearer jwt-admin" } })); return { j: await res.json() as any, h };
+  };
+  it("baixa, guarda no armazenamento privado e marca como pronto", async () => {
+    const put: string[] = []; const { db, calls } = fakeDb({ mediaPending: async () => [item] });
+    const { j } = await run(db, metaFetch("image/jpeg"), { get: async () => null, put: async (p) => { put.push(p); return true; } });
+    expect(j.media).toEqual({ done: 1, failed: 0 }); expect(put).toEqual([item.path]); expect(calls).toContain("media:a1:stored");
+  });
+  it("acima de 20 MB: só registra (nada é baixado nem guardado)", async () => {
+    const put: string[] = []; const { db, calls } = fakeDb({ mediaPending: async () => [item] });
+    await run(db, metaFetch("video/mp4", 25_000_000), { get: async () => null, put: async (p) => { put.push(p); return true; } });
+    expect(calls).toContain("media:a1:too_large"); expect(put).toHaveLength(0);
+  });
+  it("tipo que o Hub não exibe: marcado como não suportado e não guardado", async () => {
+    const put: string[] = []; const { db, calls } = fakeDb({ mediaPending: async () => [item] });
+    await run(db, metaFetch("text/html"), { get: async () => null, put: async (p) => { put.push(p); return true; } });
+    expect(calls).toContain("media:a1:unsupported"); expect(put).toHaveLength(0);
+  });
+  it("armazenamento cheio: não guarda e marca falha; falha ao guardar também", async () => {
+    const put: string[] = []; let { db, calls } = fakeDb({ mediaPending: async () => [item], mediaQuotaOk: async () => false });
+    await run(db, metaFetch("image/jpeg"), { get: async () => null, put: async (p) => { put.push(p); return true; } });
+    expect(calls).toContain("media:a1:failed"); expect(put).toHaveLength(0);
+    ({ db, calls } = fakeDb({ mediaPending: async () => [item] }));
+    await run(db, metaFetch("image/jpeg"), { get: async () => null, put: async () => false }); expect(calls).toContain("media:a1:failed");
+  });
+  it("um arquivo com erro não impede os outros", async () => {
+    const two = [item, { ...item, id: "a2", provider_media_id: "123456789099", path: "org/unit/conv/a2.jpg" }]; let n = 0;
+    const f = (async (url: any) => { if (String(url).includes("graph.facebook.com")) { n++; if (n <= 2) return new Response(JSON.stringify({ error: { code: 100, message: "x" } }), { status: 400 }); return new Response(JSON.stringify({ url: "https://lookaside.fbsbx.com/a", mime_type: "image/jpeg", file_size: 8 }), { status: 200 }); } return new Response(BYTES); }) as typeof fetch;
+    const { db, calls } = fakeDb({ mediaPending: async () => two });
+    await run(db, f, { get: async () => null, put: async () => true });
+    expect(calls).toContain("media:a1:failed"); expect(calls).toContain("media:a2:stored");
+  });
+  it("tentar de novo: o banco decide quem pode; sem permissão não baixa nada", async () => {
+    const calls: string[] = [];
+    const h = mk({ fetch: (async (u: any) => { calls.push(String(u)); return new Response("{}", { status: 200 }); }) as typeof fetch });
+    const r = await h.handle(new Request("https://projeto.supabase.co/functions/v1/hp-chat/media/retry", { method: "POST", body: JSON.stringify({ media_id: MEDIA_ID }), headers: { authorization: "Bearer jwt" } }));
+    expect(r.status).toBe(400); expect(calls).toHaveLength(0);       // rpc desconhecida no teste = rejeitada
+    expect((await h.handle(new Request("https://projeto.supabase.co/functions/v1/hp-chat/media/retry", { method: "POST", body: "{}", headers: { authorization: "Bearer jwt" } }))).status).toBe(400);
   });
 });

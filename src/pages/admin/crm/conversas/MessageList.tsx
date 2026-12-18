@@ -3,6 +3,11 @@ import { AlertCircle, ArrowDown, Lock } from "lucide-react";
 import { type ConvMessage } from "./api";
 import { TZ, startsGroup, tickOf } from "./lib";
 import { TickIcon } from "./ConversationList";
+import MediaView from "./MediaView";
+import { isMediaMarker, type ChatMedia } from "./media";
+
+/** Arquivos por mensagem + ações (tentar de novo, resposta pronta). */
+export interface MediaCtx { byMsg: Map<string, ChatMedia[]>; onRetry: (m: ChatMedia) => void; onQuickReply: (t: string) => void; retryingId: string | null }
 
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: TZ });
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
@@ -12,7 +17,7 @@ const dayLabel = (iso: string) => {
   return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }), timeZone: TZ });
 };
 
-const Message = ({ m, authorName, first, mine }: { m: ConvMessage; authorName: string; first: boolean; mine: boolean }) => {
+const Message = ({ m, authorName, first, mine, media }: { m: ConvMessage; authorName: string; first: boolean; mine: boolean; media?: MediaCtx }) => {
   if (m.direction === "system") return <li className="cv-sys" data-testid="msg-system">{m.body} · {hhmm(m.created_at)}</li>;
   if (m.direction === "note") {
     return (
@@ -22,6 +27,7 @@ const Message = ({ m, authorName, first, mine }: { m: ConvMessage; authorName: s
       </li>
     );
   }
+  const files = media?.byMsg.get(m.id) ?? [];
   const out = m.direction === "outbound"; const tick = out ? tickOf(m.delivery, m.status) : null; const failed = tick === "failed";
   const tag = out
     ? (m.delivery === "whatsapp_opened" ? "WhatsApp aberto · sem confirmação de entrega" : m.delivery === "registered" ? "Registrada manualmente" : m.template_name ? `Modelo ${m.template_name}` : "")
@@ -29,7 +35,8 @@ const Message = ({ m, authorName, first, mine }: { m: ConvMessage; authorName: s
   return (
     <li className="contents">
       <div className="cv-m" data-testid={`msg-${m.direction}`} data-status={m.status ?? undefined} data-d={m.direction} data-first={first ? "1" : "0"} data-failed={failed ? "1" : "0"} style={{ display: "block" }}>
-        <p>{m.body}</p>
+        {files.map((f) => <MediaView key={f.id} m={f} onRetry={media!.onRetry} onQuickReply={media!.onQuickReply} retrying={media!.retryingId === f.id} />)}
+        {(!files.length || !isMediaMarker(m.body)) && <p>{m.body}</p>}
         {tag && <p className="cv-tag">{tag}</p>}
         {failed && <p className="cv-failtxt" role="alert"><AlertCircle aria-hidden />Não enviada{m.error_message ? `: ${m.error_message}` : ""}</p>}
         <span className="cv-ft">{out && !mine && <span>{authorName.split(" ")[0]} · </span>}{hhmm(m.created_at)}{tick && tick !== "failed" && <span className={tick === "read" ? "rd" : undefined} style={{ display: "inline-flex" }}><TickIcon tick={tick} size={17} /></span>}{failed && <AlertCircle className="fl" aria-label="Não enviada" />}</span>
@@ -39,8 +46,8 @@ const Message = ({ m, authorName, first, mine }: { m: ConvMessage; authorName: s
 };
 
 /** Histórico da conversa: separadores de data, grupos por remetente, rolagem própria, “carregar anteriores”, botão de ir para o fim e aviso de mensagens novas enquanto a pessoa lê o passado. */
-const MessageList = ({ conversationId, messages, loading, hasOlder, loadingOlder, onOlder, nameOf, myId }: {
-  conversationId: string; messages: ConvMessage[]; loading: boolean; hasOlder: boolean; loadingOlder: boolean; onOlder: () => void; nameOf: (uid: string | null) => string; myId: string | null;
+const MessageList = ({ conversationId, messages, loading, hasOlder, loadingOlder, onOlder, nameOf, myId, media }: {
+  conversationId: string; messages: ConvMessage[]; loading: boolean; hasOlder: boolean; loadingOlder: boolean; onOlder: () => void; nameOf: (uid: string | null) => string; myId: string | null; media?: MediaCtx;
 }) => {
   const box = useRef<HTMLDivElement>(null); const stick = useRef(true); const anchor = useRef<number | null>(null);
   const prev = useRef<{ conv: string; first?: string; last?: string }>({ conv: "" });
@@ -71,7 +78,7 @@ const MessageList = ({ conversationId, messages, loading, hasOlder, loadingOlder
           {messages.map((m, i, all) => (
             <Fragment key={m.id}>
               {(i === 0 || dayKey(all[i - 1].created_at) !== dayKey(m.created_at)) && <li className="contents"><span className="cv-day" data-testid="msg-date">{dayLabel(m.created_at)}</span></li>}
-              <Message m={m} authorName={nameOf(m.author_user_id)} mine={m.author_user_id === myId} first={startsGroup(all[i - 1], m)} />
+              <Message m={m} authorName={nameOf(m.author_user_id)} mine={m.author_user_id === myId} first={startsGroup(all[i - 1], m)} media={media} />
             </Fragment>
           ))}
         </ol>

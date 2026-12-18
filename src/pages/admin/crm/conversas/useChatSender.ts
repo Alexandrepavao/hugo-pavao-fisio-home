@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { errText } from "@/lib/ui";
 import { callFn } from "../../marketing/mktApi";
 
 interface SendResp { ok?: boolean; duplicate?: boolean; message_id?: string; status?: string; reason?: string; message?: string; error?: string }
@@ -10,6 +12,7 @@ type Notify = { ok: (t: string) => void; err: (t: string) => void };
 export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { conversationId: string; onSent: () => void; onChanged: () => void; onMsg: Notify }) => {
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ sig: string; id: string } | null>(null);
+  const fileAttempt = useRef<{ key: string; reqId: string; mediaId?: string } | null>(null);
   const run = async (kind: "text" | "template", payload: { text?: string; template_id?: string; variables?: string[] }, sigPart: unknown) => {
     if (busy) return false;
     const sig = JSON.stringify([conversationId, kind, sigPart, payload.variables ?? []]);
@@ -30,8 +33,38 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
     }
     setBusy(false); onChanged(); return sent;
   };
+  /** Arquivo: 1) reserva (o banco confere tipo, tamanho e espaço) 2) sobe ao armazenamento privado 3) confirma 4) a função do servidor envia à Meta.
+   *  Mesma tentativa (mesma `key`) reaproveita o arquivo e o identificador: se a resposta se perder, tentar de novo nunca envia duas vezes. */
+  const runFile = async (key: string, file: { blob: Blob; name: string; mime: string; voice: boolean }, caption: string) => {
+    if (busy) return false;
+    if (fileAttempt.current?.key !== key) fileAttempt.current = { key, reqId: crypto.randomUUID() };
+    const at = fileAttempt.current; setBusy(true); let sent = false;
+    try {
+      if (!at.mediaId) {
+        const b = await supabase.rpc("chat_media_begin", { p_conversation: conversationId, p_filename: file.name, p_mime: file.mime, p_size: file.blob.size, p_voice: file.voice });
+        if (b.error) { onMsg.err(errText(b.error)); return false; }
+        const d = b.data as { ok: boolean; message?: string; media_id?: string; path?: string };
+        if (!d.ok || !d.path || !d.media_id) { onMsg.err(d.message ?? "O arquivo não pôde ser enviado."); return false; }
+        const up = await supabase.storage.from("chat-media").upload(d.path, file.blob, { contentType: file.mime, upsert: false });
+        if (up.error) { onMsg.err("Não foi possível guardar o arquivo antes do envio. Tente de novo."); return false; }
+        const cm = await supabase.rpc("chat_media_complete", { p_media: d.media_id });
+        const cd = cm.data as { ok?: boolean; message?: string } | null;
+        if (cm.error || !cd?.ok) { onMsg.err(cd?.message ?? (cm.error ? errText(cm.error) : "O arquivo não foi confirmado.")); return false; }
+        at.mediaId = d.media_id;
+      }
+      const r = await callFn<SendResp>("hp-chat", "send", "POST", { conversation_id: conversationId, request_id: at.reqId, kind: "media", media_id: at.mediaId, caption: caption.trim() || undefined });
+      if (r.data.ok) { fileAttempt.current = null; sent = true; onSent(); if (r.data.duplicate) onMsg.ok("Este arquivo já tinha sido enviado: nada foi repetido."); }
+      else {
+        if (r.data.message_id) fileAttempt.current = null;   // registrada como falha: a próxima tentativa sobe o arquivo de novo
+        onMsg.err(r.data.message ?? (r.status === 403 ? "Sem permissão para enviar nesta conversa." : `O envio não foi concluído (${r.status}).`));
+      }
+    } catch { onMsg.err("Não foi possível confirmar se o arquivo saiu. Confira a conversa antes de tentar de novo."); }
+    finally { setBusy(false); onChanged(); }
+    return sent;
+  };
   return {
     busy,
+    sendFile: runFile,
     sendText: (text: string) => { const t = text.trim(); if (!t) { onMsg.err("Escreva a mensagem."); return Promise.resolve(false); } return run("text", { text: t }, t); },
     sendTemplate: (templateId: string, variables: string[]) => run("template", { template_id: templateId, variables: variables.map((v) => v.trim()) }, templateId),
   };

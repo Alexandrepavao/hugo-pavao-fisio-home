@@ -31,11 +31,21 @@ const digitsOf = (v: unknown) => { const d = String(v ?? "").replace(/\D/g, "");
 const epoch = (v: unknown) => (/^\d{9,11}$/.test(String(v ?? "")) ? String(v) : null);
 const KNOWN = ["image", "audio", "video", "document", "sticker", "location", "contacts", "reaction"];
 
-/** Tipo e texto que interessam. Conteúdo de mídia NÃO é guardado (nem legenda): só o tipo. */
-function messageBody(m: any): { type: string; text: string | null } {
+const MEDIA_TYPES = ["image", "audio", "video", "document", "sticker"];
+export interface InboundMedia { id: string; mime: string | null; sha256: string | null; filename: string | null; voice: boolean }
+/** Identificação do arquivo recebido (o conteúdo é baixado depois, por quem tem o token). */
+function mediaOf(m: any, t: string): InboundMedia | null {
+  const o = m?.[t]; const id = String(o?.id ?? "");
+  if (!/^\d{5,40}$/.test(id)) return null;
+  return { id, mime: clean(o?.mime_type, 100), sha256: clean(o?.sha256, 100), filename: clean(o?.filename, 200), voice: o?.voice === true };
+}
+
+/** Tipo, texto (ou legenda do arquivo) e identificação do arquivo. O conteúdo bruto do payload nunca é gravado. */
+function messageBody(m: any): { type: string; text: string | null; media?: InboundMedia } {
   if (m?.type === "text") return { type: "text", text: clean(m.text?.body, 4000) };
   if (m?.type === "button") return { type: "interactive", text: clean(m.button?.text, 200) };
   if (m?.type === "interactive") return { type: "interactive", text: clean(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title, 200) };
+  if (MEDIA_TYPES.includes(m?.type)) { const media = mediaOf(m, m.type); return { type: m.type, text: m.type === "sticker" ? null : clean(m[m.type]?.caption, 1024), ...(media ? { media } : {}) }; }
   if (KNOWN.includes(m?.type)) return { type: m.type, text: null };
   return { type: "unsupported", text: null };
 }
@@ -54,7 +64,7 @@ export function parseEvents(payload: any): { events: ChatEvent[]; ignored: numbe
         const from = digitsOf(m?.from); const id = String(m?.id ?? "");
         if (!from || !WAMID.test(id)) { ignored++; continue; }
         const b = messageBody(m);
-        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null } });
+        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null, ...(b.media ? { media: b.media } : {}) } });
       }
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
         const id = String(s?.id ?? ""); const st = String(s?.status ?? "");
