@@ -11,5 +11,6 @@ Branch `feat/sprint-03-inteligencia-comercial` (sobre `fix/sprint-02-encerrament
 | 03.3 Receita e jornada | pronto | 268 | N84 30 OK | classes de venda; visões separadas; jornada sem dado clínico; `03.3-receita-e-jornada.md` |
 | 03.4 Indicadores | pronto | 269 | N85 31 OK | ROAS só com mídia; modelos de atribuição; filtros sem ratear verba; `03.4-indicadores-comerciais.md` |
 | 03.5 Central de Inteligência Comercial | pronto | 270 | N86 31 OK · N87 E2E 6 | 12 abas (Alertas na 03.6); drill-down sem somar níveis; capturas reais; `03.5-central-de-inteligencia-comercial.md` |
-| 03.6 Alertas e recomendações | a fazer | | | |
-| 03.7 Preparação IA/omnichannel | a fazer | | | |
+| 03.6 Alertas e recomendações | pronto | 271 | N88 SQL 23 OK · E2E 3 | 12 regras explicáveis, amostra mínima, nenhuma ação automática; `03.6-alertas-e-recomendacoes.md` |
+| 03.7 Preparação IA/omnichannel | pronto | 272 | N89 22 OK | só estrutura vazia + leitura; Sprints 04/05 não iniciadas; `03.7-preparacao-ia-e-omnichannel.md` |
+| Relatório final | pronto | 264–272 | regressão completa | `RELATORIO-FINAL.md` |
