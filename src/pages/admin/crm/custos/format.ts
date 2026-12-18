@@ -156,3 +156,25 @@ export function exhaustionText(p: BudgetProjection): string {
   if (!p.exhaustion_date) return p.budget_micros === null ? "sem orçamento cadastrado" : "não se esgota neste mês no ritmo atual";
   return `por volta de ${fmtDay(p.exhaustion_date, true)} no ritmo dos últimos 7 dias`;
 }
+
+/** ---------- 02.6.4 · rótulos dos dados oficiais da Meta */
+export const META_STATUS: Record<string, { label: string; tone: "success" | "danger" | "warning" | "neutral" | "info" }> = {
+  ok: { label: "dentro da tolerância", tone: "success" }, divergente: { label: "divergente", tone: "danger" }, sem_meta: { label: "Meta não informou", tone: "warning" },
+  sem_interno: { label: "sem lançamento no HP", tone: "warning" }, sem_custo_meta: { label: "custo não informado pela Meta", tone: "neutral" },
+};
+export const META_CONNECTION: Record<string, { label: string; tone: "success" | "danger" | "warning" | "neutral" | "info" }> = {
+  nunca_sincronizado: { label: "nunca sincronizado", tone: "neutral" }, ok: { label: "conectado", tone: "success" }, erro: { label: "erro na última leitura", tone: "danger" }, sincronizando: { label: "sincronizando", tone: "info" },
+};
+export const META_RUN: Record<string, { label: string; tone: "success" | "danger" | "warning" | "neutral" | "info" }> = {
+  ok: { label: "concluída", tone: "success" }, parcial: { label: "parcial", tone: "warning" }, erro: { label: "erro", tone: "danger" }, em_andamento: { label: "em andamento", tone: "info" },
+};
+/** Diferença com sinal: "+R$ 0,03" / "−R$ 0,03"; vazia quando não dá para comparar (nunca zero inventado). */
+export const signedMoney = (micros: number | null | undefined, currency = "BRL") => {
+  if (micros === null || micros === undefined) return "—";
+  const abs = Math.abs(micros); const txt = abs > 0 && abs < 10_000 ? fmtRate(abs, currency) : fmtMoney(abs, currency);       // abaixo de 1 centavo: 4 casas, para não aparecer “−R$ 0,00”
+  return `${micros > 0 ? "+" : micros < 0 ? "−" : ""}${txt}`;
+};
+export const signedPct = (p: number | null | undefined) => (p === null || p === undefined ? "—" : `${p > 0 ? "+" : p < 0 ? "−" : ""}${fmtPct(Math.abs(p), 1)}`);
+/** Hoje em America/Sao_Paulo (AAAA-MM-DD) e N dias antes. */
+export const todayBr = (now = Date.now()) => new Date(now - 3 * 3600_000).toISOString().slice(0, 10);
+export const daysAgoBr = (n: number, now = Date.now()) => new Date(now - 3 * 3600_000 - n * 86_400_000).toISOString().slice(0, 10);

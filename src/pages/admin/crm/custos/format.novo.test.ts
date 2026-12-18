@@ -1,6 +1,6 @@
 // HP Chat · Central de Custos (02.6.1) — regras de apresentação, com valores fictícios.
 import { describe, expect, it } from "vitest";
-import { todaySP, addDays, budgetState, categoryLabel, daysBetween, deltaPct, fmtDay, fmtMoney, fmtRate, freeTierText, noticeFor, periodFor, projectionText, csvCell, microsToDecimal, statementCsv, alertLabel, exhaustionText, RISK_LABEL, type StatementRow, type BudgetProjection } from "./format";
+import { signedMoney, signedPct, todayBr, daysAgoBr, todaySP, addDays, budgetState, categoryLabel, daysBetween, deltaPct, fmtDay, fmtMoney, fmtRate, freeTierText, noticeFor, periodFor, projectionText, csvCell, microsToDecimal, statementCsv, alertLabel, exhaustionText, RISK_LABEL, type StatementRow, type BudgetProjection } from "./format";
 
 const nb = (s: string) => s.replace(/\u00a0/g, " ");
 
@@ -106,4 +106,16 @@ describe("02.6.3: rótulos e projeção", () => {
     expect(exhaustionText({ ...base, insufficient_history: true })).toBe("sem projeção (histórico insuficiente)");
   });
   it("risco tem rótulo e cor", () => { expect(RISK_LABEL.baixo.tone).toBe("success"); expect(RISK_LABEL.alto.tone).toBe("danger"); expect(RISK_LABEL.estourado.label).toContain("estourado"); });
+});
+
+describe("02.6.4: diferenças e datas", () => {
+  it("diferença com sinal; abaixo de 1 centavo mostra 4 casas; nulo nunca vira zero", () => {
+    expect(signedMoney(null)).toBe("—"); expect(signedMoney(0)).toMatch(/R\$\s0,00$/); expect(signedMoney(1_500_000)).toMatch(/^\+R\$\s1,50$/); expect(signedMoney(-30_000)).toMatch(/^−R\$\s0,03$/);
+    expect(signedMoney(-1_000)).toMatch(/^−R\$\s0,001$/); expect(signedMoney(-1_000)).not.toMatch(/0,00$/);
+    expect(signedPct(null)).toBe("—"); expect(signedPct(-2.9)).toMatch(/^−2,9/); expect(signedPct(3)).toMatch(/^\+3/);
+  });
+  it("hoje em São Paulo (UTC−3): 01h UTC ainda é o dia anterior", () => {
+    expect(todayBr(Date.parse("2026-12-18T01:00:00Z"))).toBe("2026-12-17"); expect(todayBr(Date.parse("2026-12-18T03:00:00Z"))).toBe("2026-12-18");
+    expect(daysAgoBr(29, Date.parse("2026-12-18T12:00:00Z"))).toBe("2026-11-19");
+  });
 });

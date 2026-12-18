@@ -108,3 +108,33 @@ export const useScopeSave = () => useAction((a: { type: "unit" | "account"; scop
 export const useScopeRemove = () => useAction((a: { type: "unit" | "account"; scope: string; note: string }) => rpc<Res>("chat_budget_scope_remove", { p_type: a.type, p_scope: a.scope, p_note: a.note || null }), [["chat-costs", "scopes"]]);
 export const useNotifySave = () => useAction((on: boolean) => rpc<Res>("chat_notify_save", { p_email_enabled: on }), [["chat-costs", "notify"]]);
 export const useNotifySimulate = () => useAction(() => rpc<Res>("chat_notify_simulate"), [["chat-costs", "notify"]]);
+
+/** ---------- 02.6.4 · dados oficiais da Meta (migration 262). Somente leitura na Meta; dados simulados são sempre marcados. */
+export type MetaStatus = "ok" | "divergente" | "sem_meta" | "sem_interno" | "sem_custo_meta";
+export interface MetaRun { id: string; mode: "real" | "simulado"; trigger: "manual" | "automatica"; from: string; to: string; status: "em_andamento" | "ok" | "parcial" | "erro"; pages: number; rows: number; retries: number; http_status: number | null; error_code: string | null; error_message: string | null; started_at: string; finished_at: string | null; by: string | null }
+export interface MetaOverview {
+  connection: "nunca_sincronizado" | "erro" | "sincronizando" | "ok"; last_ok_at: string | null;
+  last_run: { status: string; at: string; error_code: string | null; error_message: string | null; http_status: number | null } | null;
+  rows: { real: number; simulated: number }; coverage: { from: string | null; to: string | null } | null;
+  settings: { auto_enabled: boolean; auto_interval_hours: number; tolerance_pct: number; tolerance_abs_micros: number }; history: MetaRun[]; permission_note: string;
+}
+export interface MetaCompareRow {
+  day: string; category: string; internal_messages: number; meta_volume: number | null; estimate_micros: number; webhook_micros: number | null; webhook_coverage: number | null; meta_micros: number | null;
+  estimate_diff_micros: number | null; estimate_diff_pct: number | null; webhook_diff_micros: number | null; webhook_diff_pct: number | null; status: MetaStatus;
+}
+export interface MetaCompare {
+  source: "real" | "simulado"; simulated: boolean; has_meta: boolean; period: { from: string; to: string }; timezone: string; tolerance: { pct: number; abs_micros: number };
+  totals: { estimate_micros: number; webhook_micros: number; meta_micros: number | null; meta_volume: number | null; internal_messages: number; divergent: number; without_meta: number; without_internal: number; ok: number; estimate_diff_micros: number | null };
+  rows: MetaCompareRow[];
+}
+export const useMetaOverview = (enabled = true) => useQuery({ queryKey: ["chat-costs", "meta", "overview"], enabled, retry: false, queryFn: () => rpc<MetaOverview>("chat_meta_sync_overview") });
+export const useMetaCompare = (from: string, to: string, source: "real" | "simulado", enabled = true) =>
+  useQuery({ queryKey: ["chat-costs", "meta", "compare", from, to, source], enabled: enabled && !!from && !!to && from <= to, retry: false, queryFn: () => rpc<MetaCompare>("chat_meta_compare", { p_from: from, p_to: to, p_source: source }) });
+export const usePricingSync = () => useAction(async (a: { from: string; to: string }) => {
+  const r = await callFn<{ ok?: boolean; status?: string; rows?: number; message?: string; error?: string }>("hp-chat", "billing/pricing-sync", "POST", { from: a.from, to: a.to, granularity: "DAILY" });
+  if (!r.ok) throw new Error(r.data?.message ?? r.data?.error ?? "Não foi possível consultar a Meta.");
+  return r.data as Res;
+}, [["chat-costs", "meta"]]);
+export const useMetaSimulate = () => useAction((a: { confirm: string; from: string; to: string }) => rpc<Res>("chat_meta_simulate", { p_confirm: a.confirm, p_from: a.from, p_to: a.to }), [["chat-costs", "meta"]]);
+export const useMetaSimulateClear = () => useAction((confirm: string) => rpc<Res>("chat_meta_simulate_clear", { p_confirm: confirm }), [["chat-costs", "meta"]]);
+export const useMetaSettingsSave = () => useAction((a: { auto: boolean; interval: number; pct: number; abs: number }) => rpc<Res>("chat_meta_settings_save", { p_auto: a.auto, p_interval: a.interval, p_tolerance_pct: a.pct, p_tolerance_abs_micros: a.abs }), [["chat-costs", "meta"]]);

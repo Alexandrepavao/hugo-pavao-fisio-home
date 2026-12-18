@@ -7,6 +7,8 @@ import { api, collectErrors, devSql, loginAs, QA, runId, signIn } from "../relea
 test.use({ timezoneId: "America/Sao_Paulo", locale: "pt-BR", viewport: { width: 1440, height: 900 } });
 
 const DIR = "docs/hp-chat-sprint-02/img-02-6-1";
+const DIR4 = "docs/hp-chat-sprint-02/img-02-6-4";
+const shot4 = async (page: Page, name: string, full = true) => { mkdirSync(DIR4, { recursive: true }); await page.screenshot({ path: `${DIR4}/${name}.png`, fullPage: full }); };
 const DIR3 = "docs/hp-chat-sprint-02/img-02-6-3";
 const shot3 = async (page: Page, name: string, full = true) => { mkdirSync(DIR3, { recursive: true }); await page.screenshot({ path: `${DIR3}/${name}.png`, fullPage: full }); };
 const DIR2 = "docs/hp-chat-sprint-02/img-02-6-2";
@@ -29,7 +31,7 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     await devSql(`delete from public.person_contacts where person_id in (${ids})`).catch(() => null);
     await devSql(`delete from public.person_kinds where person_id in (${ids})`).catch(() => null);
     await devSql(`delete from public.people where full_name = '${person}'`).catch(() => null);
-    await devSql(`set session_replication_role = replica; delete from public.chat_notify_outbox where created_at >= '${startedAt}'; delete from public.chat_budget_scope_alert_reads where alert_id in (select id from public.chat_budget_scope_alerts where scope_id in (select id from public.chat_accounts where phone_number_id = '${ph}')); delete from public.chat_budget_scope_alerts where scope_id in (select id from public.chat_accounts where phone_number_id = '${ph}'); update public.chat_notify_settings set email_enabled = false`).catch(() => null);
+    await devSql(`set session_replication_role = replica; delete from public.chat_notify_outbox where created_at >= '${startedAt}'; delete from public.chat_meta_pricing where simulated and fetched_at >= '${startedAt}'; delete from public.chat_meta_runs where started_at >= '${startedAt}'; delete from public.chat_meta_sync_settings where updated_at >= '${startedAt}'; delete from public.chat_budget_scope_alert_reads where alert_id in (select id from public.chat_budget_scope_alerts where scope_id in (select id from public.chat_accounts where phone_number_id = '${ph}')); delete from public.chat_budget_scope_alerts where scope_id in (select id from public.chat_accounts where phone_number_id = '${ph}'); update public.chat_notify_settings set email_enabled = false`).catch(() => null);
     await devSql(`delete from public.chat_accounts where phone_number_id = '${ph}'`).catch(() => null);
   };
   test.afterAll(async () => { if (process.env.SUPABASE_ACCESS_TOKEN) { await clean(); const s = await signIn(QA.manager); await api(s).rpc("chat_budget_save", { p_amount: 500, p_note: "Valor inicial restaurado após o teste N72" }); } });
@@ -245,6 +247,44 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     // remover: some da lista (histórico preservado)
     await page.getByTestId("esc-linha").filter({ hasText: "R$ 1,00" }).first().getByRole("button", { name: "Remover" }).click(); await expect(page.getByTestId("esc-vazio")).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("mail-ligar").click(); await expect(page.getByTestId("mail-ligar")).not.toBeChecked();
+    expect(errs, errs.join("\n")).toEqual([]);
+  });
+
+  test("02.6.4 · Dados oficiais da Meta: sem dados reais no Dev, simulação identificada, comparação, divergências e tolerância", async ({ page, context }) => {
+    test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
+    const errs = collectErrors(page); await loginAs(context, QA.manager);
+    await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByTestId("meta-permissao")).toContainText("não altera permissões"); await expect(page.getByTestId("meta-oficial")).toContainText("não são a fatura");
+    await expect(page.getByTestId("meta-vazio")).toContainText("Nenhum dado da Meta neste período");      // Dev não tem credencial do WhatsApp: nada real foi lido, e a tela não inventa números
+    await expect(page.getByTestId("meta-kpis")).toHaveCount(0);
+    await page.getByText("Tolerância e dados de teste").click();
+    // confirmação errada é recusada; certa gera os dados e muda para a visão simulada, com aviso
+    await page.getByTestId("meta-sim-confirm").fill("sim"); await page.getByTestId("meta-sim-gerar").click(); await expect(page.getByTestId("meta-oficial")).toContainText("Digite SIMULAR", { timeout: 20_000 }); await expect(page.getByTestId("meta-simulado-aviso")).toHaveCount(0);
+    await page.getByTestId("meta-sim-confirm").fill("SIMULAR"); await page.getByTestId("meta-sim-gerar").click();
+    await expect(page.getByTestId("meta-simulado-aviso")).toContainText("DADOS SIMULADOS", { timeout: 30_000 }); await expect(page.getByTestId("meta-kpis")).toBeVisible();
+    await expect(page.getByTestId("meta-linha").first()).toBeVisible(); await expect(page.getByTestId("meta-oficial")).not.toContainText("NaN");
+    const total = await page.getByTestId("meta-linha").count(); expect(total).toBeGreaterThan(0);
+    for (const c of ["meta-k-est", "meta-k-web", "meta-k-meta", "meta-k-dif"]) await expect(page.getByTestId(c)).toBeVisible();
+    await expect(page.getByTestId("meta-hist").first()).toContainText("simulado");
+    // visão real continua vazia: dados simulados nunca se misturam com os reais
+    await page.getByTestId("meta-fonte-real").click(); await expect(page.getByTestId("meta-vazio")).toBeVisible(); await expect(page.getByTestId("meta-simulado-aviso")).toHaveCount(0);
+    await page.getByTestId("meta-fonte-sim").click(); await expect(page.getByTestId("meta-linha").first()).toBeVisible();
+    // "só divergências" nunca mostra linha que esteja dentro da tolerância
+    await page.getByTestId("meta-so-div").check(); const filtradas = page.getByTestId("meta-linha"); const n = await filtradas.count(); expect(n).toBeLessThanOrEqual(total);
+    for (let i = 0; i < n; i++) expect(["divergente", "sem_meta", "sem_interno"]).toContain(await filtradas.nth(i).getAttribute("data-status"));
+    await page.getByTestId("meta-so-div").uncheck();
+    // tolerância: salva e volta ao padrão
+    await page.getByTestId("meta-tol-pct").fill("0"); await page.getByTestId("meta-tol-abs").fill("0"); await page.getByTestId("meta-tol-salvar").click(); await expect(page.getByTestId("meta-oficial")).toContainText("Tolerância salva", { timeout: 20_000 });
+    await page.getByTestId("meta-tol-pct").fill("1"); await page.getByTestId("meta-tol-abs").fill("0,01"); await page.getByTestId("meta-tol-salvar").click();
+    await shot4(page, "desktop-1-meta-simulado", true);
+    // celular: sem rolagem horizontal da página
+    await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 30_000 }); await page.getByTestId("meta-fonte-sim").click(); await expect(page.getByTestId("meta-linha").first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await shot4(page, "390-1-meta-simulado", false); await page.setViewportSize({ width: 1440, height: 900 });
+    // limpar: só os simulados
+    await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 30_000 }); await page.getByText("Tolerância e dados de teste").click();
+    await page.getByTestId("meta-limpar-confirm").fill("LIMPAR"); await page.getByTestId("meta-sim-limpar").click(); await expect(page.getByTestId("meta-oficial")).toContainText("linhas simuladas removidas", { timeout: 20_000 });
+    await page.getByTestId("meta-fonte-sim").click(); await expect(page.getByTestId("meta-vazio")).toContainText("Nenhum dado simulado");
     expect(errs, errs.join("\n")).toEqual([]);
   });
 
