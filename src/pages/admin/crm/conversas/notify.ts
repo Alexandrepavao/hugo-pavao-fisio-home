@@ -70,11 +70,18 @@ export const playTone = (prefs: Pick<NotifyPrefs, "tone" | "volume">): boolean =
   } catch { return false; }
 };
 
-/** Notificação do navegador: só com a permissão já concedida pela pessoa. */
-export const desktopNotify = (title: string, body: string, onClick?: () => void): boolean => {
+/** PRIVACIDADE: a notificação do navegador aparece fora do Hub (tela bloqueada, outro programa) e por isso é SEMPRE genérica: sem nome, telefone, trecho da mensagem ou
+ *  qualquer dado clínico. As prévias com esses dados ficam só dentro do Hub, para quem está logado e autorizado. Esta é a única fonte de texto das notificações externas. */
+export const desktopPayload = (kind: "message" | "assigned", rel: Relevance): { title: string; body: string } => ({
+  title: kind === "assigned" ? "HP Chat — Atendimento transferido para você" : rel === "queue" ? "HP Chat — Novo atendimento na fila" : "HP Chat — Nova mensagem recebida",
+  body: "Abra o Hub para ver.",
+});
+
+/** Notificação do navegador: só com a permissão já concedida pela pessoa. Recebe apenas o texto genérico de `desktopPayload`. */
+export const desktopNotify = (payload: { title: string; body: string }, onClick?: () => void): boolean => {
   try {
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
-    const n = new Notification(title, { body, tag: "hp-chat", icon: "/favicon.ico" });
+    const n = new Notification(payload.title, { body: payload.body, tag: "hp-chat", icon: "/favicon.ico" });
     if (onClick) n.onclick = () => { window.focus(); onClick(); n.close(); };
     return true;
   } catch { return false; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, parsePrefs, previewForToast, relevanceOf, shouldNotify, titleWithCount } from "./notify";
+import { DEFAULT_PREFS, desktopPayload, parsePrefs, previewForToast, relevanceOf, shouldNotify, titleWithCount } from "./notify";
 
 describe("preferências de aviso", () => {
   it("sem nada guardado usa o padrão (som ligado, minhas e fila, sem notificação do navegador)", () => {
@@ -29,6 +29,21 @@ describe("quando avisar", () => {
     expect(shouldNotify({ ...all, scope: "off" }, "mine", false)).toBe(false);
   });
   it("não avisa da conversa que a pessoa está vendo agora", () => { expect(shouldNotify(all, "mine", true)).toBe(false); });
+});
+
+describe("notificação externa do navegador é genérica (privacidade)", () => {
+  it("usa exatamente os três textos aprovados", () => {
+    expect(desktopPayload("message", "mine").title).toBe("HP Chat — Nova mensagem recebida");
+    expect(desktopPayload("message", "queue").title).toBe("HP Chat — Novo atendimento na fila");
+    expect(desktopPayload("assigned", "mine").title).toBe("HP Chat — Atendimento transferido para você");
+  });
+  it("o corpo nunca carrega nome, telefone, trecho da mensagem ou dado clínico (a função nem recebe esses dados)", () => {
+    expect(desktopPayload.length).toBe(2);   // só (tipo, relevância): não há como passar conteúdo
+    for (const k of ["message", "assigned"] as const) for (const r of ["mine", "queue", "other"] as const) {
+      const { title, body } = desktopPayload(k, r); const all = `${title} ${body}`;
+      expect(all).not.toMatch(/\d{4}/); expect(body).toBe("Abra o Hub para ver.");
+    }
+  });
 });
 
 describe("título da aba e prévia", () => {

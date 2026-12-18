@@ -124,6 +124,41 @@ test.describe.serial("@novos Tempo real e notificações (Sprint 02.3)", () => {
     await page.getByTestId("conv-scope-queue").click(); await expect(page.getByTestId("conv-item").filter({ hasText: nameQ })).toContainText(`Silêncio ${runId}`, { timeout: 8_000 });
   });
 
+  test("Privacidade: a notificação EXTERNA do navegador é genérica (sem nome, telefone, trecho da mensagem); a prévia interna do Hub continua completa", async ({ page, context }) => {
+    await loginAs(context, QA.comercial);
+    // aba em segundo plano e Notification simulada para capturar exatamente o que sairia do Hub
+    await page.addInitScript(() => {
+      const w = window as unknown as { __notes: { title: string; body: string; all: string }[] };
+      w.__notes = [];
+      Object.defineProperty(document, "hidden", { get: () => true }); Object.defineProperty(document, "visibilityState", { get: () => "hidden" });
+      class FakeNotification {
+        static permission = "granted"; static requestPermission = async () => "granted";
+        onclick: (() => void) | null = null;
+        constructor(title: string, opts: NotificationOptions = {}) { w.__notes.push({ title, body: String(opts.body ?? ""), all: JSON.stringify([title, opts]) }); }
+        close() { /* nada */ }
+      }
+      (window as unknown as { Notification: unknown }).Notification = FakeNotification;
+    });
+    await page.goto(`/admin/crm/conversas?c=${convM}`); await expect(page.getByTestId("conv-title")).toHaveText(nameM, { timeout: 40_000 }); await live(page);
+    await page.getByTestId("conv-notify").click(); await page.getByTestId("notify-sound").uncheck();
+    if (!(await page.getByTestId("notify-desktop").isChecked())) await page.getByTestId("notify-desktop").check();
+    await page.keyboard.press("Escape");
+    const phoneQ = ((await devSql(`select pc.normalized n from public.person_contacts pc join public.people p on p.id = pc.person_id where p.full_name = '${nameQ}' and pc.type = 'phone' limit 1`)) as { n: string }[])[0]?.n ?? "";
+    const segredo = `Dor lombar crônica e laudo ${runId}`;
+    await inbound(convQ, segredo);                                                       // conversa da fila
+    await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes.length)), { timeout: 8_000 }).toBeGreaterThanOrEqual(1);
+    await inbound(convM, `Outro texto sigiloso ${runId}`);                               // conversa minha
+    await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes.length)), { timeout: 8_000 }).toBeGreaterThanOrEqual(2);
+    const notes = await page.evaluate(() => (window as unknown as { __notes: { title: string; body: string; all: string }[] }).__notes);
+    expect(notes.map((n) => n.title)).toEqual(expect.arrayContaining(["HP Chat — Novo atendimento na fila", "HP Chat — Nova mensagem recebida"]));
+    for (const n of notes) {
+      expect(n.body).toBe("Abra o Hub para ver.");
+      for (const proibido of [nameQ, nameM, nameO, "Quito", "Mara", segredo, "sigiloso", "lombar", runId, phoneQ.replace(/\D/g, "").slice(-8)]) if (proibido) expect(n.all, `notificação externa vazou: ${proibido}`).not.toContain(proibido);
+    }
+    // o aviso INTERNO (dentro do Hub) segue mostrando nome e prévia para quem está autorizado
+    await expect(page.getByTestId("conv-toast").filter({ hasText: nameQ })).toContainText(segredo);
+  });
+
   test("Atribuição em tempo real: conversa passada para o comercial gera aviso; queda de conexão se recupera sem perder mensagem", async ({ page, context }) => {
     await loginAs(context, QA.comercial); await spyAudio(page);
     await page.goto(`/admin/crm/conversas?c=${convM}`); await expect(page.getByTestId("conv-title")).toHaveText(nameM, { timeout: 40_000 }); await live(page);

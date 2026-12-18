@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { refreshConversations } from "./api";
-import { desktopNotify, playTone, previewForToast, relevanceOf, shouldNotify, type NotifyPrefs } from "./notify";
+import { desktopNotify, desktopPayload, playTone, previewForToast, relevanceOf, shouldNotify, type NotifyPrefs } from "./notify";
 
 export type LiveStatus = "connecting" | "live" | "offline";
 export interface Incoming { key: string; conversationId: string; name: string; text: string; kind: "message" | "assigned" }
@@ -44,7 +44,7 @@ export const useConversasRealtime = ({ myId, selectedId, prefs, onIncoming }: { 
       if (kind === "assigned" ? viewing(cid) || pr.current.scope === "off" : !shouldNotify(pr.current, rel, viewing(cid))) return;
       const name = d.person?.full_name ?? "Contato"; cb.current({ key, conversationId: cid, name, text, kind });
       if (pr.current.sound) playTone(pr.current);
-      if (pr.current.desktop && typeof document !== "undefined" && document.hidden) desktopNotify(kind === "assigned" ? "Conversa atribuída a você" : name, `${kind === "assigned" ? `${name}: ` : ""}${text}`);
+      if (pr.current.desktop && typeof document !== "undefined" && document.hidden) desktopNotify(desktopPayload(kind, rel));   // só texto genérico fora do Hub (ver notify.ts)
     };
 
     const ch = supabase.channel(`hp-conversas-${myId}`)
