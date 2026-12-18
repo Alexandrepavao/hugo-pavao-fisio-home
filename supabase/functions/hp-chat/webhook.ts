@@ -31,6 +31,17 @@ const digitsOf = (v: unknown) => { const d = String(v ?? "").replace(/\D/g, "");
 const epoch = (v: unknown) => (/^\d{9,11}$/.test(String(v ?? "")) ? String(v) : null);
 const KNOWN = ["image", "audio", "video", "document", "sticker", "location", "contacts", "reaction"];
 
+/** Cobrança informada pela Meta no aviso de status (objeto `pricing`). Só texto curto de vocabulário conhecido; nenhum valor monetário vem da Meta (o valor é tarifa oficial × categoria, no banco). */
+const PRICING_WORD = /^[a-z_]{1,40}$/;
+export interface PricingInfo { category: string | null; type: string | null; subtype: string | null; pricing_model: string | null; billable: boolean | null }
+export function pricingOf(p: any): PricingInfo | null {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  const w = (v: unknown) => (typeof v === "string" && PRICING_WORD.test(v.toLowerCase()) ? v.toLowerCase() : null);
+  const model = typeof p.pricing_model === "string" && /^[A-Za-z_]{1,40}$/.test(p.pricing_model) ? p.pricing_model : null;
+  const out = { category: w(p.category), type: w(p.type), subtype: w(p.subtype), pricing_model: model, billable: typeof p.billable === "boolean" ? p.billable : null };
+  return out.category || out.type || out.subtype || out.billable !== null ? out : null;
+}
+
 const MEDIA_TYPES = ["image", "audio", "video", "document", "sticker"];
 export interface InboundMedia { id: string; mime: string | null; sha256: string | null; filename: string | null; voice: boolean }
 /** Identificação do arquivo recebido (o conteúdo é baixado depois, por quem tem o token). */
@@ -69,9 +80,9 @@ export function parseEvents(payload: any): { events: ChatEvent[]; ignored: numbe
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
         const id = String(s?.id ?? ""); const st = String(s?.status ?? "");
         if (!WAMID.test(id) || !["sent", "delivered", "read", "failed"].includes(st)) { ignored++; continue; }
-        const e = Array.isArray(s?.errors) ? s.errors[0] : null; const ts = epoch(s?.timestamp);
+        const e = Array.isArray(s?.errors) ? s.errors[0] : null; const ts = epoch(s?.timestamp); const pricing = pricingOf(s?.pricing); const recipient = digitsOf(s?.recipient_id);
         events.push({ key: `s:${id}:${st}:${ts ?? "0"}`, kind: "status", phone_number_id: pn,
-          payload: { wamid: id, status: st, ts, error_code: e?.code != null ? clean(String(e.code), 20) : null, error_title: clean(e?.title ?? e?.message, 300) } });
+          payload: { wamid: id, status: st, ts, error_code: e?.code != null ? clean(String(e.code), 20) : null, error_title: clean(e?.title ?? e?.message, 300), ...(pricing ? { pricing } : {}), ...(recipient ? { recipient } : {}) } });
       }
     }
   }

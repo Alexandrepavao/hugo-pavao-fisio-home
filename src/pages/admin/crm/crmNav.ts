@@ -1,4 +1,4 @@
-import { BarChart3, CalendarClock, Contact, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, MessageSquareShare, Send, Settings, Target, Timer, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, CircleDollarSign, Contact, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, MessageSquareShare, Send, Settings, Target, Timer, Users, type LucideIcon } from "lucide-react";
 import type { AppRole } from "@/auth/AuthProvider";
 
 import type { FeatureKey } from "@/lib/release";
@@ -35,6 +35,7 @@ export const CRM_NAV: CrmNavSection[] = [
   { label: "Administração", items: [
     { to: "/admin/crm/configuracoes", label: "Configurações do CRM", icon: Settings, managerOnly: true },
     { to: "/admin/crm/hp-chat", label: "HP Chat (WhatsApp)", icon: MessageSquareShare, roles: ["manager", "ops_admin"] },
+    { to: "/admin/crm/custos", label: "Custos do HP Chat", icon: CircleDollarSign, roles: ["manager", "ops_admin"] },
   ] },
 ];
 

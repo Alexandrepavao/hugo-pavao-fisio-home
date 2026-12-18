@@ -7,6 +7,7 @@
 //   GET  /status           → o que está configurado (sem segredos), contas, modelos, fila                  [administrador]
 //   POST /test             → testa credencial, número e inscrição do webhook                               [administrador]
 //   POST /templates/sync   → atualiza o espelho dos modelos aprovados                                      [administrador]
+//   POST /billing/sync     → lê a moeda e o id de fuso da conta do WhatsApp na Meta (custos, sprint 02.6)  [administrador]
 import { ApiError } from "../marketing-ads/http.ts";
 import { redact } from "../marketing-ads/redact.ts";
 import type { Env } from "../marketing-ads/server-token.ts";
@@ -210,6 +211,16 @@ export function createHandler(deps: Deps) {
           }
         }
         return json(req, 200, { ok: true, status: checks.every((x) => x.ok) ? "connected" : "warnings", checks });
+      }
+
+      if (req.method === "POST" && route === "billing/sync") {
+        if (!sendReady(c) || !c.wabaId) return json(req, 409, { error: "not_configured", message: "Faltam credenciais ou a conta do WhatsApp nos Secrets do servidor." });
+        const j = await getJson(graph(c), c.wabaId, { fields: "currency,timezone_id" });
+        const currency = String(j?.currency ?? "").toUpperCase(); const tzId = j?.timezone_id != null && /^[A-Za-z0-9_/+-]{1,40}$/.test(String(j.timezone_id)) ? String(j.timezone_id) : null;
+        if (!/^[A-Z]{3}$/.test(currency)) return json(req, 200, { ok: false, reason: "sem_moeda", message: "A Meta não informou a moeda desta conta (confira a permissão do token)." });
+        const saved = await deps.userRpc(req, "chat_billing_meta_set", { p_currency: currency, p_meta_timezone_id: tzId });
+        if (saved.error || saved.data?.ok !== true) return json(req, 200, { ok: false, reason: "nao_gravou", message: "Não foi possível gravar a moeda lida da Meta." });
+        return json(req, 200, { ok: true, currency, meta_timezone_id: tzId });
       }
 
       if (req.method === "POST" && route === "templates/sync") {

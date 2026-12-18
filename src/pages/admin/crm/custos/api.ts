@@ -1,0 +1,68 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
+import { callFn } from "../../marketing/mktApi";
+import type { Preview, Projection } from "./format";
+
+/** Tipos do que as funções do banco devolvem (migration 259). Valores monetários em "micros" (1 R$ = 1.000.000). */
+export interface CostSum { micros: number; free: number; charged: number; unknown: number; not_charged: number; total: number }
+export interface DayRow { day: string; classificado: number; estimado: number; free: number; charged: number; unknown: number }
+export interface CategoryRow { category: string; n: number; micros: number; free: number; unknown: number }
+export interface FreeTier { account_id: string; label: string; phone: string | null; unit: string; limit: number; used: number; meta_free: number; month: string }
+export interface Overview {
+  timezone: string; currency: string; today: string; period: { from: string; to: string };
+  billing: { currency: string; currency_source: "assumida" | "meta" | "manual"; timezone: string; timezone_source: "assumida" | "meta" | "manual"; meta_timezone_id: string | null; verified_at: string | null } | null;
+  kpi: { today: CostSum; yesterday: CostSum; week: CostSum; month: CostSum; prev_month_same_days: CostSum; prev_month: CostSum };
+  budget: { amount_micros: number; spent_micros: number; balance_micros: number; percent: number; at_limit: "avisar"; alerts: { threshold: number; reached_at: string; percent: number }[] } | null;
+  projection: Projection | null; free_tier: FreeTier[]; period_totals: CostSum;
+  by_level: { estimado: { n: number; micros: number }; classificado: { n: number; micros: number }; desconhecido: { n: number }; nao_cobrada: { n: number }; conciliado: { available: false }; faturado: { available: false } };
+  by_category: CategoryRow[]; daily: DayRow[];
+  averages: { conversations: number; per_conversation: number | null; leads: number; per_lead: number | null; patients: number; per_patient: number | null };
+  issues: number; filters: { units: { id: string; name: string }[]; attendants: { id: string; name: string }[] };
+}
+export interface BreakdownRow { key: string | null; label: string; n: number; free: number; charged: number; unknown: number; micros: number; conversations: number }
+export type Dim = "attendant" | "unit" | "conversation" | "lead";
+export interface RateRow { id: string; source_id: string; currency: string; market: string; category: string; rate_type: "list" | "tier"; tier_from: number; tier_to: number | null; price_micros: number; valid_from: string; valid_to: string | null; current: boolean; future: boolean }
+export interface RateSource { id: string; kind: string; currency: string; file_name: string; sha256: string; origin_url: string | null; effective_from: string; retrieved_on: string; note: string | null }
+export interface RatesOverview { today: string; sources: RateSource[]; rates: RateRow[]; markets: { prefix: string; market: string }[] }
+export interface BudgetInfo {
+  current: { amount_micros: number; currency: string; at_limit: string; since: string } | null;
+  history: { amount_micros: number; currency: string; note: string | null; at: string; by: string | null }[];
+  recipients: { user_id: string; name: string }[]; recipients_default: boolean; candidates: { user_id: string; name: string }[];
+  alerts: { id: string; month: string; threshold: number; percent: number; spent_micros: number; budget_micros: number; reached_at: string; read: boolean }[];
+}
+export interface BillingInfo { account: { currency: string; currency_source: "assumida" | "meta" | "manual"; billing_timezone: string; timezone_source: "assumida" | "meta" | "manual"; meta_timezone_id: string | null; free_tier_monthly: number; verified_at: string | null } | null; fx: { from_currency: string; rate: number; source: string; quoted_on: string } | null }
+export interface PendingAlert { id: string; threshold: number; percent: number; spent_micros: number; budget_micros: number; reached_at: string; month: string }
+export interface Filters { from?: string; to?: string; unit?: string; user?: string }
+
+async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.rpc(name, args); if (error) throw error; return data as T;
+}
+const f = (x: Filters) => ({ p_from: x.from ?? null, p_to: x.to ?? null, p_unit: x.unit || null, p_user: x.user || null });
+
+export const useOverview = (x: Filters) => useQuery({ queryKey: ["chat-costs", "overview", x], retry: false, refetchInterval: 60_000, queryFn: () => rpc<Overview>("chat_costs_overview", f(x)) });
+export const useBreakdown = (dim: Dim, x: Filters, enabled = true) => useQuery({ queryKey: ["chat-costs", "breakdown", dim, x], enabled, retry: false, queryFn: () => rpc<BreakdownRow[]>("chat_costs_breakdown", { p_dim: dim, ...f(x) }) });
+export const useRates = (enabled = true) => useQuery({ queryKey: ["chat-costs", "rates"], enabled, retry: false, queryFn: () => rpc<RatesOverview>("chat_rates_overview") });
+export const useBudget = (enabled = true) => useQuery({ queryKey: ["chat-costs", "budget"], enabled, retry: false, queryFn: () => rpc<BudgetInfo>("chat_budget_get") });
+export const useBilling = (enabled = true) => useQuery({ queryKey: ["chat-costs", "billing"], enabled, retry: false, queryFn: () => rpc<BillingInfo>("chat_billing_get") });
+/** Prévia de custo no compositor: some em silêncio se não houver acesso (quem não é administrador, conta não configurada). */
+export const useCostPreview = (conversationId: string, kind: "text" | "template", template: string | null, enabled: boolean) =>
+  useQuery({ queryKey: ["chat-cost-preview", conversationId, kind, template], enabled, retry: false, staleTime: 30_000, queryFn: () => rpc<Preview>("chat_cost_preview", { p_conversation: conversationId, p_kind: kind, p_template: template }) });
+export const usePendingAlerts = (enabled: boolean) => useQuery({ queryKey: ["chat-costs", "alerts-pending"], enabled, retry: false, refetchInterval: 120_000, queryFn: () => rpc<PendingAlert[]>("chat_budget_alerts_pending") });
+
+type Res = { ok?: boolean; reason?: string; message?: string; [k: string]: unknown };
+/** Mutação que devolve {ok, message}: mensagem de negócio vira erro legível. */
+function useAction<A>(fn: (a: A) => Promise<Res | void>, keys: string[][]) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: async (a: A) => { const r = await fn(a); if (r && r.ok === false) throw new Error(r.message ?? "Não foi possível concluir."); return r; }, onSuccess: () => { for (const k of keys) void qc.invalidateQueries({ queryKey: k }); } });
+}
+export const useBudgetSave = () => useAction((a: { amount: number; note: string }) => rpc<Res>("chat_budget_save", { p_amount: a.amount, p_note: a.note || null }), [["chat-costs"]]);
+export const useRecipientsSave = () => useAction((users: string[]) => rpc<Res>("chat_budget_recipients_save", { p_users: users }), [["chat-costs", "budget"]]);
+export const useAlertRead = () => useAction((id: string) => rpc<void>("chat_budget_alert_read", { p_alert: id }), [["chat-costs", "alerts-pending"], ["chat-costs", "budget"]]);
+export const useBillingSave = () => useAction((a: { currency: string; timezone: string }) => rpc<Res>("chat_billing_save", { p_currency: a.currency, p_timezone: a.timezone, p_meta_timezone_id: null, p_source: "manual" }), [["chat-costs"]]);
+export const useFxSave = () => useAction((a: { from: string; rate: number; source: string; on: string }) => rpc<Res>("chat_fx_save", { p_from: a.from, p_rate: a.rate, p_source: a.source, p_quoted_on: a.on }), [["chat-costs", "billing"]]);
+export const useReprocess = () => useAction(() => rpc<Res>("chat_cost_reprocess_unknown"), [["chat-costs"]]);
+export const useMetaSync = () => useAction(async () => {
+  const r = await callFn<{ ok?: boolean; message?: string; currency?: string; error?: string }>("hp-chat", "billing/sync", "POST");
+  if (!r.ok) throw new Error(r.data?.message ?? r.data?.error ?? "Não foi possível consultar a Meta.");
+  return r.data as Res;
+}, [["chat-costs"]]);

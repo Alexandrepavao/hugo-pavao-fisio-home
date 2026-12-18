@@ -11,6 +11,9 @@ import EmojiPicker from "./EmojiPicker";
 import QuickReplyMenu, { QR_LIST_ID, qrOptionId } from "./QuickReplyMenu";
 import { applyReply, expandVars, filterReplies, slashQuery, useQuickReplies, type QuickReply } from "./quick";
 import { insertAt } from "./emoji";
+import { useAuth } from "@/auth/AuthProvider";
+import { useCostPreview } from "../custos/api";
+import { noticeFor } from "../custos/format";
 
 /** Mensagem que está sendo respondida (citação): aparece acima do texto e pode ser cancelada antes de enviar. */
 export interface QuoteDraft { id: string; who: string; text: string }
@@ -58,6 +61,9 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
   const typing = !blocked && !closedPanel && !recording && staged?.kind !== "audio";
   const qrItems = slash && typing && !slashOff ? filterReplies(quickQ.data ?? [], slash.query) : [];
   const qrOpen = !!slash && typing && !slashOff && mode !== "inbound";
+  // custo estimado ANTES de enviar: só administradores veem; fica discreto e nunca bloqueia o envio
+  const { hasRole } = useAuth(); const costOn = hasRole("manager", "ops_admin") && viaChat && mode === "outbound";
+  const cost = useCostPreview(conversationId, "text", null, costOn); const notice = costOn && !cost.isError ? noticeFor(cost.data) : null;
   const quoting = !!quote && viaChat && mode === "outbound";
   const dismissQf = sender.dismissQuoteFail; useEffect(() => { dismissQf(); }, [quote?.id, mode, conversationId]);   // eslint-disable-line react-hooks/exhaustive-deps
   const syncSlash = (value: string, caret: number | null | undefined) => { const q = slashQuery(value, caret ?? value.length); setSlash(q); if (!q) setSlashOff(false); setQrActive(0); };
@@ -171,6 +177,7 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
             <label htmlFor="conv-text" className="cv-sr">{staged ? "Legenda (opcional)" : PLACEHOLDER[mode]}</label>
             <textarea id="conv-text" ref={ta} className="cv-ta" rows={1} maxLength={staged ? 1024 : 4000} value={text} onChange={(e) => { change(e.target.value); setSlashOff(false); syncSlash(e.target.value, e.target.selectionStart); }} onKeyDown={onKey} onKeyUp={(e) => { if (e.key.startsWith("Arrow") && !qrOpen) syncSlash(text, e.currentTarget.selectionStart); }} onClick={(e) => syncSlash(text, e.currentTarget.selectionStart)} onBlur={() => setTimeout(() => setSlash(null), 120)} onPaste={onPaste} placeholder={staged ? (staged.kind === "audio" ? "Áudio não leva legenda" : "Legenda (opcional)") : PLACEHOLDER[mode]} disabled={staged?.kind === "audio"} data-testid="conv-text" role="combobox" aria-expanded={qrOpen} aria-controls={qrOpen ? QR_LIST_ID : undefined} aria-autocomplete="list" aria-activedescendant={qrOpen && qrItems[qrActive] ? qrOptionId(qrItems[qrActive].id) : undefined} />
             </>)}
+            {notice && !recording && <p className="cv-cost" data-tone={notice.tone} data-testid="chat-cost-notice" title="Estimativa antes do envio; o valor final é o que a Meta classificar.">{notice.text}</p>}
             <div className="cv-tools">
               {viaChat && !recording && (<>
                 <input ref={fileIn} type="file" accept={FILE_ACCEPT} className="cv-sr" tabIndex={-1} onChange={(e) => pick(e.target.files)} data-testid="chat-file-input" aria-label="Anexar arquivo" />
