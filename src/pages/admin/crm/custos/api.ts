@@ -91,7 +91,7 @@ type Res = { ok?: boolean; reason?: string; message?: string; [k: string]: unkno
 /** Mutação que devolve {ok, message}: mensagem de negócio vira erro legível. */
 function useAction<A>(fn: (a: A) => Promise<Res | void>, keys: string[][]) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: async (a: A) => { const r = await fn(a); if (r && r.ok === false) throw new Error(r.message ?? "Não foi possível concluir."); return r; }, onSuccess: () => { for (const k of keys) void qc.invalidateQueries({ queryKey: k }); } });
+  return useMutation({ mutationFn: async (a: A) => { const r = await fn(a); if (r && r.ok === false) throw Object.assign(new Error(r.message ?? "Não foi possível concluir."), { reason: r.reason }); return r; }, onSuccess: () => { for (const k of keys) void qc.invalidateQueries({ queryKey: k }); } });
 }
 export const useBudgetSave = () => useAction((a: { amount: number; note: string }) => rpc<Res>("chat_budget_save", { p_amount: a.amount, p_note: a.note || null }), [["chat-costs"]]);
 export const useRecipientsSave = () => useAction((users: string[]) => rpc<Res>("chat_budget_recipients_save", { p_users: users }), [["chat-costs", "budget"]]);
@@ -138,3 +138,52 @@ export const usePricingSync = () => useAction(async (a: { from: string; to: stri
 export const useMetaSimulate = () => useAction((a: { confirm: string; from: string; to: string }) => rpc<Res>("chat_meta_simulate", { p_confirm: a.confirm, p_from: a.from, p_to: a.to }), [["chat-costs", "meta"]]);
 export const useMetaSimulateClear = () => useAction((confirm: string) => rpc<Res>("chat_meta_simulate_clear", { p_confirm: confirm }), [["chat-costs", "meta"]]);
 export const useMetaSettingsSave = () => useAction((a: { auto: boolean; interval: number; pct: number; abs: number }) => rpc<Res>("chat_meta_settings_save", { p_auto: a.auto, p_interval: a.interval, p_tolerance_pct: a.pct, p_tolerance_abs_micros: a.abs }), [["chat-costs", "meta"]]);
+
+/** ---------- 02.7 · conciliação financeira (migration 263). Valores em micros, em reais (BRL), salvo onde dito. */
+export interface ReconRow { period: string; status: string; closed: boolean; estimate_micros: number; classified_micros: number; classified_coverage_pct: number | null; meta_micros: number | null; invoice_count: number; invoiced_net_micros: number; invoiced_total_micros: number; taxes_micros: number; adjustments_micros: number; remaining_micros: number | null; pending: string[]; proposal_status: string | null; closed_at: string | null; closed_by: string | null; reopened_count: number }
+export interface ReconCalc {
+  period: string; status: string; closed: boolean; review_flag: boolean; timezone: string;
+  ledger: { messages: number; estimate_micros: number; classified_micros: number; classified_messages: number; classified_coverage_pct: number | null; reference_micros: number; unknown_messages: number };
+  meta: { rows: number; cost_micros: number | null; volume: number; incomplete: boolean };
+  invoices: { count: number; numbers: string[]; original_micros: number; credits_micros: number; adjustments_micros: number; net_micros: number; taxes_micros: number; total_micros: number; covered_days: number; days: number; partial: boolean; due_date: string | null };
+  window: { messages: number; estimate_micros: number; reference_micros: number }; adjustments_micros: number; remaining_micros: number | null; tolerance_micros: number; within_tolerance: boolean; pending: string[]; closed_at?: string; closed_note?: string | null;
+}
+export interface ReconDetail { calc: ReconCalc; adjustments: { id: string; kind: string; amount_micros: number; reason: string; at: string; by: string | null }[]; events: { event: string; from: string | null; to: string | null; note: string | null; at: string; by: string | null }[] }
+export interface InvoiceRow { id: string; account: string; number: string; period_from: string; period_to: string; competence: string; issue_date: string | null; due_date: string | null; currency: string; original_micros: number; taxes_micros: number; credits_micros: number; adjustments_micros: number; total_micros: number; fx_rate: number; fx_source: string | null; fx_date: string | null; net_brl_micros: number; total_brl_micros: number; has_document: boolean; document_name: string | null; source: string; note: string | null; imported_at: string; by: string | null; proposal_status: string | null }
+export interface ProposalIssue { severity: "bloqueante" | "aviso"; code: string; text: string }
+export interface ProposalRow { id: string; invoice_id: string; invoice_number: string; period: string; supplier: string; category: string; subcategory: string; business_line: string; description: string; amount_cents: number; due_date: string | null; status: string; note: string | null; reviewed_at: string | null; reviewer: string | null; converted_at: string | null; payables: number; lines: { unit_id: string; unit: string; cost_center: string; amount_cents: number }[]; issues: ProposalIssue[] }
+export interface ReconSettings { org_id: string; tolerance_micros: number; tolerance_pct: number; conversion_enabled: boolean; can_manage: boolean }
+export const FIN_BUCKET = "chat-finance-docs"; export const FIN_DOC_MAX = 10 * 1024 * 1024; export const FIN_DOC_MIME = ["application/pdf", "text/csv", "image/png", "image/jpeg"];
+export const useReconOverview = (enabled = true) => useQuery({ queryKey: ["chat-costs", "recon", "overview"], enabled, retry: false, queryFn: () => rpc<ReconRow[]>("chat_recon_overview", { p_months: 12 }) });
+export const useReconDetail = (period: string | null) => useQuery({ queryKey: ["chat-costs", "recon", "detail", period], enabled: !!period, retry: false, queryFn: () => rpc<ReconDetail>("chat_recon_detail", { p_period: period }) });
+export const useInvoices = (enabled = true) => useQuery({ queryKey: ["chat-costs", "recon", "invoices"], enabled, retry: false, queryFn: () => rpc<InvoiceRow[]>("chat_invoice_list") });
+export const useProposals = (enabled = true) => useQuery({ queryKey: ["chat-costs", "recon", "proposals"], enabled, retry: false, queryFn: () => rpc<ProposalRow[]>("chat_expense_proposals_list") });
+export const useReconSettings = (enabled = true) => useQuery({ queryKey: ["chat-costs", "recon", "settings"], enabled, retry: false, queryFn: () => rpc<ReconSettings>("chat_recon_settings_get") });
+const RECON = [["chat-costs", "recon"]];
+export const useReconAdjust = () => useAction((a: { period: string; kind: string; amount: number; reason: string }) => rpc<Res>("chat_recon_adjust", { p_period: a.period, p_kind: a.kind, p_amount_micros: Math.round(a.amount * 1_000_000), p_reason: a.reason }), RECON);
+export const useReconReview = () => useAction((a: { period: string; on: boolean; note: string }) => rpc<Res>("chat_recon_review", { p_period: a.period, p_on: a.on, p_note: a.note || null }), RECON);
+export const useReconClose = () => useAction((a: { period: string; note: string }) => rpc<Res>("chat_recon_close", { p_period: a.period, p_note: a.note || null }), RECON);
+export const useReconReopen = () => useAction((a: { period: string; reason: string }) => rpc<Res>("chat_recon_reopen", { p_period: a.period, p_reason: a.reason }), RECON);
+export const useReconSettingsSave = () => useAction((a: { micros: number; pct: number; conversion: boolean | null }) => rpc<Res>("chat_recon_settings_save", { p_tolerance_micros: a.micros, p_tolerance_pct: a.pct, p_conversion: a.conversion }), RECON);
+export const useInvoiceImport = () => useAction((p: Record<string, unknown>) => rpc<Res>("chat_invoice_import", { p }), RECON);
+export const useProposalBuild = () => useAction((invoice: string) => rpc<Res>("chat_expense_proposal_build", { p_invoice: invoice }), RECON);
+export const useProposalReview = () => useAction((a: { id: string; action: "aprovar" | "devolver" | "descartar"; note: string }) => rpc<Res>("chat_expense_proposal_review", { p_id: a.id, p_action: a.action, p_note: a.note || null }), RECON);
+export const useChartEnsure = () => useAction(() => rpc<Res>("chat_expense_chart_ensure"), RECON);
+export const useProposalConvert = () => useAction((id: string) => rpc<Res>("chat_expense_proposal_convert", { p_id: id }), [["chat-costs", "recon"], ["payables"]]);
+export async function invoiceCheck(account: string, number: string, sha: string | null) { return rpc<{ duplicate: boolean; by?: string }>("chat_invoice_check", { p_account: account, p_number: number, p_sha256: sha }); }
+/** SHA-256 do arquivo no navegador (evita importar duas vezes o mesmo documento). */
+export async function sha256Hex(file: File): Promise<string> { const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer()); return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+/** Envia o documento ao bucket PRIVADO (pasta da organização). Devolve o caminho; o acesso depois é só por link temporário. */
+export async function uploadInvoiceDoc(orgId: string, file: File): Promise<string> {
+  const safe = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80) || "documento";
+  const path = `${orgId}/${crypto.randomUUID()}-${safe}`;
+  const { error } = await supabase.storage.from(FIN_BUCKET).upload(path, file, { contentType: file.type, upsert: false }); if (error) throw new Error("Não foi possível enviar o documento.");
+  return path;
+}
+export const removeInvoiceDoc = async (path: string) => { await supabase.storage.from(FIN_BUCKET).remove([path]); };
+/** Link temporário (60 s) para abrir o documento; o pedido fica na auditoria. */
+export async function openInvoiceDoc(invoice: string) {
+  const a = await rpc<{ ok?: boolean; path?: string }>("chat_invoice_doc_access", { p_invoice: invoice }); if (!a?.ok || !a.path) throw new Error("Esta fatura não tem documento.");
+  const { data, error } = await supabase.storage.from(FIN_BUCKET).createSignedUrl(a.path, 60); if (error || !data?.signedUrl) throw new Error("Não foi possível abrir o documento.");
+  window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+}

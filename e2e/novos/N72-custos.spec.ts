@@ -198,7 +198,7 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     expect(errs, errs.join("\n")).toEqual([]);
   });
 
-  test("02.6.2 · Conciliação em preparação, Configurações, Orçamentos e visual escuro", async ({ page, context }) => {
+  test("02.6.2 · Conciliação (aba abre), Configurações, Orçamentos e visual escuro", async ({ page, context }) => {
     test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
     const errs = collectErrors(page); await loginAs(context, QA.manager);
     await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("custos-conciliacao")).toBeVisible({ timeout: 40_000 });
@@ -253,7 +253,7 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
   test("02.6.4 · Dados oficiais da Meta: sem dados reais no Dev, simulação identificada, comparação, divergências e tolerância", async ({ page, context }) => {
     test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
     const errs = collectErrors(page); await loginAs(context, QA.manager);
-    await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 40_000 });
+    await page.goto("/admin/crm/custos?aba=conciliacao"); await page.getByTestId("conc-meta").click(); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 40_000 });
     await expect(page.getByTestId("meta-permissao")).toContainText("não altera permissões"); await expect(page.getByTestId("meta-oficial")).toContainText("não são a fatura");
     await expect(page.getByTestId("meta-vazio")).toContainText("Nenhum dado da Meta neste período");      // Dev não tem credencial do WhatsApp: nada real foi lido, e a tela não inventa números
     await expect(page.getByTestId("meta-kpis")).toHaveCount(0);
@@ -278,11 +278,11 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     await page.getByTestId("meta-tol-pct").fill("1"); await page.getByTestId("meta-tol-abs").fill("0,01"); await page.getByTestId("meta-tol-salvar").click();
     await shot4(page, "desktop-1-meta-simulado", true);
     // celular: sem rolagem horizontal da página
-    await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 30_000 }); await page.getByTestId("meta-fonte-sim").click(); await expect(page.getByTestId("meta-linha").first()).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/admin/crm/custos?aba=conciliacao"); await page.getByTestId("conc-meta").click(); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 30_000 }); await page.getByTestId("meta-fonte-sim").click(); await expect(page.getByTestId("meta-linha").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await shot4(page, "390-1-meta-simulado", false); await page.setViewportSize({ width: 1440, height: 900 });
     // limpar: só os simulados
-    await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 30_000 }); await page.getByText("Tolerância e dados de teste").click();
+    await page.goto("/admin/crm/custos?aba=conciliacao"); await page.getByTestId("conc-meta").click(); await expect(page.getByTestId("meta-oficial")).toBeVisible({ timeout: 30_000 }); await page.getByText("Tolerância e dados de teste").click();
     await page.getByTestId("meta-limpar-confirm").fill("LIMPAR"); await page.getByTestId("meta-sim-limpar").click(); await expect(page.getByTestId("meta-oficial")).toContainText("linhas simuladas removidas", { timeout: 20_000 });
     await page.getByTestId("meta-fonte-sim").click(); await expect(page.getByTestId("meta-vazio")).toContainText("Nenhum dado simulado");
     expect(errs, errs.join("\n")).toEqual([]);

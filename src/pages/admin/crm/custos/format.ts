@@ -178,3 +178,23 @@ export const signedPct = (p: number | null | undefined) => (p === null || p === 
 /** Hoje em America/Sao_Paulo (AAAA-MM-DD) e N dias antes. */
 export const todayBr = (now = Date.now()) => new Date(now - 3 * 3600_000).toISOString().slice(0, 10);
 export const daysAgoBr = (n: number, now = Date.now()) => new Date(now - 3 * 3600_000 - n * 86_400_000).toISOString().slice(0, 10);
+
+/** ---------- 02.7 · conciliação financeira */
+type Tone = "success" | "danger" | "warning" | "neutral" | "info";
+export const RECON_STATE: Record<string, { label: string; tone: Tone; hint: string }> = {
+  aguardando_dados: { label: "Aguardando dados", tone: "neutral", hint: "Ainda não há mensagens, dados da Meta nem fatura neste mês." },
+  estimado: { label: "Estimado", tone: "info", hint: "Só há a estimativa do HP." },
+  classificado: { label: "Classificado pela Meta", tone: "info", hint: "Todas as mensagens já foram classificadas pelo aviso de status da Meta." },
+  conferido_analytics: { label: "Conferido com analytics", tone: "info", hint: "A estimativa bate com os dados oficiais de preços da Meta, dentro da tolerância." },
+  aguardando_fatura: { label: "Aguardando fatura", tone: "warning", hint: "O mês já terminou e ainda não há fatura importada." },
+  conciliado: { label: "Conciliado", tone: "success", hint: "A fatura bate com o consumo, dentro da tolerância." },
+  parcialmente_conciliado: { label: "Parcialmente conciliado", tone: "warning", hint: "A fatura cobre só parte do mês, ou ainda há diferença na parte coberta." },
+  divergente: { label: "Divergente", tone: "danger", hint: "A diferença entre a fatura e o consumo passa da tolerância." },
+  em_revisao: { label: "Em revisão", tone: "warning", hint: "Marcado para conferência manual." },
+};
+export const ADJ_KIND: Record<string, string> = { arredondamento: "Arredondamento", credito: "Crédito", imposto: "Imposto", cambio: "Câmbio", taxa_meta: "Taxa da Meta", outro: "Outro" };
+export const PROPOSAL_STATE: Record<string, { label: string; tone: Tone }> = { rascunho: { label: "rascunho", tone: "neutral" }, aprovada: { label: "aprovada", tone: "info" }, devolvida: { label: "devolvida", tone: "warning" }, descartada: { label: "descartada", tone: "neutral" }, convertida: { label: "convertida em conta a pagar", tone: "success" } };
+export const EVENT_LABEL: Record<string, string> = { aberta: "Mês aberto", fatura: "Fatura importada", ajuste: "Ajuste manual", status: "Situação recalculada", revisao: "Revisão", fechada: "Mês fechado", reaberta: "Mês reaberto", proposta: "Proposta de lançamento" };
+/** "2026-11-01" → "nov/2026" */
+export const fmtMonth = (iso: string) => { const [y, m] = iso.split("-"); return `${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][+m - 1]}/${y}`; };
+export const centsToMicros = (c: number) => c * 10_000;
