@@ -14,8 +14,15 @@ Branch `feat/sprint-03-inteligencia-comercial` (empilhada sobre `fix/sprint-02-e
 | 03.5 Central | CRM → Inteligência comercial, 12 abas, filtros globais, drill-down conta → campanha → conjunto → anúncio → criativo, registros de origem, jornada | 270 | N86 31 · N87 E2E 6 |
 | 03.6 Alertas | 12 regras explicáveis com evidência, período, comparação, amostra e ação sugerida; sem ação automática | 271 | N88 SQL 23 · E2E 3 |
 | 03.7 IA/omnichannel | tabelas de agentes e atividade (vazias), leitura por agente/canal, sem integração | 272 | N89 22 |
+| Homologação: privacidade do referral | referral limpo/descartado já na fila (`chat_events_enqueue`); captura de origem desligada por padrão também no servidor | 273 | N90 24 · Vitest 16 |
+| Homologação: inteligência de criativos | biblioteca (grade/tabela), detalhe, comparação, sincronização de criativos opcional (desligada) | 274 | N91 32 · Vitest 7 |
+| Homologação: configuração dos alertas | 12 regras configuráveis por organização, histórico, restaurar padrões; sem envio | 275 | N92 56 |
+| Homologação: auditoria dos indicadores | cenários fictícios completos, SQL independente | — | N93 41 |
 
-## Regressão final (Dev)
+## Homologação final (18/12/2026)
+Detalhes em [`homologacao-final.md`](homologacao-final.md). Resumo: typecheck ok · lint 0 erros · build ok · Vitest 498/498 · SQL 102 arquivos com 0 falha (exceções N06/N07, ver o documento) · E2E N87 6, N88 3, N94 4, N71/N72/N77/N79 sem falha · rollback 72/72 · PR #89 → main e #90 → #89 conferidos. Publicação consolidada (não executada): [`estrategia-de-publicacao.md`](estrategia-de-publicacao.md). Próximas sprints (só planejamento): [`proximas-sprints-04-05-planejamento.md`](proximas-sprints-04-05-planejamento.md). White label: [`preparacao-white-label.md`](preparacao-white-label.md).
+
+## Regressão da entrega original (Dev)
 SQL: N80 31 · N81 14 · N82 29 · N83 15 · N84 30 · N85 32 · N86 31 · N88 23 · N89 22 · N63 35 · N60–N79 sem falhas. Vitest das funções: 226 passando. E2E (`--workers=1`): N87 6 · N88 3 · N72 13. `typecheck` sem erros, `lint` 0 erros (88 avisos antigos), `build` ok.
 
 ## Capturas reais
@@ -23,19 +30,19 @@ SQL: N80 31 · N81 14 · N82 29 · N83 15 · N84 30 · N85 32 · N86 31 · N88 2
 
 ## Limitações (honestas)
 - **Produção não tem dados para receita/ROAS:** 0 vendas, 0 recebíveis, 0 agendamentos e 0 conversas CTWA na auditoria; a Central mostra “sem dados” / “sem origem paga”, nunca zero. 84 das 288 oportunidades de produção ainda não têm atribuição calculada.
-- Criativos: só nome e referência; **miniatura, texto, título e botão não são sincronizados** (a tela avisa).
+- Criativos: a biblioteca existe, mas a **sincronização dos detalhes (miniatura, texto, título, botão) está desligada** (`MKT_SYNC_CREATIVES`) e nunca rodou contra a Meta real; sem ela a tela mostra "não sincronizado". Miniaturas da Meta têm endereço temporário (validade não documentada).
 - Alcance é soma diária (não aditiva); frequência só para um dia.
 - Filtros que a verba não acompanha (atendente, canal, produto…) mostram “não se aplica ao filtro”, sem ratear verba.
 - Campos do `referral` do Click-to-WhatsApp **não foram validados com um anúncio real**; por isso a captura fica desligada.
-- Limites das regras de alerta estão no código (mudar = nova migration); alertas não são enviados por e-mail/notificação.
+- Limites dos alertas agora são configuráveis (Configurações → Alertas); frequência e destinatários são **salvos, mas não há envio** por e-mail/notificação.
 - LTV projetado e CAC completo ficam indisponíveis até haver contratos/meses/churn suficientes e todos os custos monitorados.
 - A tela de “Agentes” (humano × IA) não existe: só a estrutura e a função de leitura (03.7).
 
-## Migrations 264–272 (aditivas, nenhuma destrutiva)
-264 encerramento Sprint 02 · 265 auditoria de identidade · 266 origem CTWA + `biz_commercial_settings` + `chat_apply_message` · 267 custos · 268 receita/jornada · 269 indicadores · 270 central (drill-down, quebra, registros) · 271 alertas · 272 agentes/omnichannel. Dev: aplicadas. Produção: **nenhuma** aplicada.
+## Migrations 264–275 (aditivas, nenhuma destrutiva)
+264 encerramento Sprint 02 (PR #89) · 265 auditoria de identidade · 266 origem CTWA + `biz_commercial_settings` + `chat_apply_message` · 267 custos · 268 receita/jornada · 269 indicadores · 270 central (drill-down, quebra, registros) · 271 alertas · 272 agentes/omnichannel · 273 privacidade do referral · 274 criativos · 275 configuração dos alertas. Dev: aplicadas. Produção: **nenhuma** aplicada.
 
 ## Reversão
-Frontend: reverter o PR / rollback do deploy. Banco: cada documento de etapa traz a lista do que remover; só a 266 altera função existente (`chat_apply_message`: reaplicar a definição da 262/263) e cria `chat_conversation_origin`. 265, 267–272 só criam funções/tabelas novas. O gerador `rollback-teste.mjs` cobre apenas 259–263; os rollbacks 264+ estão documentados, **não** testados como reversão automatizada.
+Operacional sem perder dados e destrutivo por migration: `docs/sprint-03/rollback/` (testado: 72 verificações, Dev idêntico antes e depois). Frontend: reverter o PR / rollback do deploy. Antes, a descrição original: só a 266 altera função existente (`chat_apply_message`: reaplicar a definição da 262/263) e cria `chat_conversation_origin`. 265, 267–272 só criam funções/tabelas novas. O gerador `rollback-teste.mjs` cobre apenas 259–263; os rollbacks 264+ estão documentados, **não** testados como reversão automatizada.
 
 ## Plano de publicação (aguarda autorização explícita)
 1. Mesclar PR #89, depois o PR da Sprint 03. 2. Backup (`npm run backup:producao`). 3. `npm run migrar:producao` (dry-run) e `-- --aplicar` das migrations 264–272, uma a uma. 4. Publicar a função `hp-chat` (webhook com `referral`) com `chat-publicar-funcao.mjs --producao`. 5. Deploy do frontend a partir da `main` (`promover.mjs`). 6. Conferir `/admin/crm/inteligencia` (gestor), a rota bloqueada para quem não é administrador e a captura **desligada**. 7. Ativar a captura CTWA só após um teste real com anúncio de teste e decisão jurídica sobre o identificador de clique.
