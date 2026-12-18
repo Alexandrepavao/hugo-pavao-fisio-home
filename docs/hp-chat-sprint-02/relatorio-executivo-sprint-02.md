@@ -60,7 +60,7 @@ Autorizar (ou não) a publicação em produção · ligar/ não a conversão em 
 Exportação completa antes de aplicar (`supabase/tools/backup-projeto.mjs`), guardada em `D:\Claude\backups-hp-group\<data>-producao-core`. Só tabelas novas são criadas; nenhuma existente é alterada além de grants/funções novas.
 
 ## 13. Plano de reversão
-- **Banco:** `rollback-263.sql`, `-262`, `-261`, `-260`, `-259` (nessa ordem), em `docs/hp-chat-sprint-02/`; os de 259–262 já foram verificados no Dev, o 263 foi escrito e confere com os objetos criados (tabelas, funções, políticas e bucket; o bucket só se remove vazio).
+- **Banco:** `rollback-263.sql`, `-262`, `-261`, `-260`, `-259` (nessa ordem), em `docs/hp-chat-sprint-02/`; **escritos, mas nenhum desta rodada (259–263) foi executado como teste de reversão** — rodar cada um no Dev antes de depender dele em produção (o bucket só se remove vazio).
 - **Frontend:** *Publish deploy* no deploy anterior da produção (02.5: `6b24ac8333315953feed7679`).
 - **Função:** republicar o `hp-chat` v11 a partir do commit da `main` anterior (`c117583`).
 
