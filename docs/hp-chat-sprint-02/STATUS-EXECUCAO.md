@@ -47,3 +47,8 @@ Dev **não tem** segredos de WhatsApp (só `META_*` do Meta Growth); a produçã
 ## Log
 - 18/12 noite: PR #83 (02.6.1) aberto; preview publicado; N72 83 OK; Vitest 183 (funções); E2E N72 7/7.
 - 19/12 madrugada: 02.6.2, 02.6.3, 02.6.4 e 02.7 concluídas no Dev; PRs #84–#87 abertos (empilhados); defeito achado pelo E2E da 02.7 e corrigido (política de apagar documento do bucket → `private.chat_doc_in_use`); lista de migrations para produção: 259–263 (ver relatório).
+
+## HOMOLOGAÇÃO FINAL (18/12/2026) — concluída, aguardando autorização para publicar
+Relatório: `relatorio-homologacao-final.md` · plano: `plano-publicacao-sprint-02.md` · auditoria financeira: `auditoria-financeira.md` · Meta/Resend: `auditoria-meta-e-resend.md` · Sprint 03 (só planejamento): `sprint-03-auditoria-e-planejamento.md` · capturas: `img-auditoria/` · rollback: `rollback/` (`node supabase/tools/rollback-teste.mjs`, 121 OK).
+Correções desta rodada: migration 263 (permissão de `chat_fin_ok` e categoria sem classificação de DRE), notify usa `EMAIL_FROM`, testes N78/N79, limpeza dos E2E N77.
+**Produção intacta. Próximo passo: o responsável autorizar a publicação (backup → migrations 259–263 → função hp-chat → `promover --pr=87` com base `main`).** Sprint 03 não iniciada.

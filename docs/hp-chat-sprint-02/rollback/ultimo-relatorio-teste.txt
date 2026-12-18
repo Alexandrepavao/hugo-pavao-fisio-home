@@ -42,7 +42,7 @@ OK=121 FALHA=0
 [OK] aprovada, mas a conversão desligada e a categoria ausente impedem o lançamento
 [OK] administrador de operações não cria categoria nem liga a conversão (mas ajusta a tolerância)
 [OK] o gestor cria a categoria uma única vez
-[OK] categoria criada como despesa operacional
+[OK] categoria criada como despesa, SEM classificação na DRE (a classificação é decisão do financeiro; criar a categoria não altera nenhum relatório)
 [OK] com tudo certo, a conversão ainda depende de estar ligada
 [OK] convertida em 2 contas a pagar (uma por unidade)
 [OK] contas EM ABERTO, soma 1,82, competência do mês da fatura, só uma com centro de custo (a outra foi avisada)

@@ -55,7 +55,7 @@ const preserved = (stage, who) => `${cnt(0, "payables")} = (select count(*) from
 const hashOk = `(select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = 'public.chat_send_accepted(uuid,text)'::regprocedure and p.prosecdef and p.proconfig = array['search_path=""']) = '${PROD_HASH.chat_send_accepted}' and (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname = 'chat_apply_status' and p.prosecdef and p.proconfig = array['search_path=""']) = '${PROD_HASH.chat_apply_status}'`;
 
 export function montar() {
-  const n76 = readFileSync(join(ROOT, "supabase/tests/novos/N76_hp_chat_s2_conciliacao.sql"), "utf8");
+  const n76 = readFileSync(join(ROOT, "supabase/tests/novos/N76_hp_chat_s2_conciliacao.sql"), "utf8").replace(/\r\n/g, "\n");
   const fim = "  raise exception 'RELATORIO_N76%', rep;\nend $$;";
   if (!n76.includes(fim)) throw new Error("final do N76 mudou: ajuste o gerador");
   const extras = `
