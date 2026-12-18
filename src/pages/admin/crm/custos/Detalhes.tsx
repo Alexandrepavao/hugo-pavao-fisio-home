@@ -48,9 +48,14 @@ const Breakdown = ({ dim, title, hint, filters, currency, onPick, link, testid }
   );
 };
 
-export const AtendimentoTab = ({ filters, currency, onUnit, onUser }: { filters: Filters; currency: string; onUnit: (id: string) => void; onUser: (id: string) => void }) => (
+export const AtendentesTab = ({ filters, currency, onUser }: { filters: Filters; currency: string; onUser: (id: string) => void }) => (
   <div className="grid gap-8" data-testid="custos-atendimento">
     <Breakdown dim="attendant" title="Por atendente" hint="Quem enviou a mensagem. Avisos automáticos e mensagens sem autor ficam em “Sem atendente”. Clique no nome para filtrar." filters={filters} currency={currency} onPick={(r) => r.key && onUser(r.key)} testid="custos-attendant" />
+  </div>
+);
+
+export const UnidadesTab = ({ filters, currency, onUnit }: { filters: Filters; currency: string; onUnit: (id: string) => void }) => (
+  <div className="grid gap-8" data-testid="custos-unidades">
     <Breakdown dim="unit" title="Por unidade" hint="Unidade da conversa que originou a mensagem. Clique no nome para filtrar." filters={filters} currency={currency} onPick={(r) => r.key && onUnit(r.key)} testid="custos-unit" />
   </div>
 );

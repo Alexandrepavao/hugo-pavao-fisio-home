@@ -23,7 +23,7 @@ const BudgetBand = ({ d, onGo }: { d: Overview; onGo: (tab: string) => void }) =
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2"><span className="text-[1.75rem] font-extrabold tabular" data-testid="custos-spent">{fmtMoney(b.spent_micros, d.currency)}</span><span className="text-sm text-muted-foreground">de {fmtMoney(b.amount_micros, d.currency)} · {fmtPct(b.percent, 1)}</span></p>
         </div>
         <div className="flex flex-wrap items-center gap-2"><Badge tone={st.tone === "ok" ? "success" : st.tone === "attention" ? "info" : st.tone === "warning" ? "warning" : "danger"}>{st.label}</Badge>
-          <button type="button" className="hp-btn hp-btn-outline" onClick={() => onGo("orcamento")}>Ajustar orçamento</button></div>
+          <button type="button" className="hp-btn hp-btn-outline" onClick={() => onGo("orcamentos")}>Ajustar orçamento</button></div>
       </div>
       <div className="relative mt-4 h-3 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="Orçamento consumido">
         <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: BAR_TONE[st.tone] }} />

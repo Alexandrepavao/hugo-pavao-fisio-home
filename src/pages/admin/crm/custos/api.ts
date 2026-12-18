@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { callFn } from "../../marketing/mktApi";
-import type { Preview, Projection } from "./format";
+import type { Preview, Projection, StatementRow } from "./format";
 
 /** Tipos do que as funções do banco devolvem (migration 259). Valores monetários em "micros" (1 R$ = 1.000.000). */
 export interface CostSum { micros: number; free: number; charged: number; unknown: number; not_charged: number; total: number }
@@ -33,14 +33,40 @@ export interface BudgetInfo {
 export interface BillingInfo { account: { currency: string; currency_source: "assumida" | "meta" | "manual"; billing_timezone: string; timezone_source: "assumida" | "meta" | "manual"; meta_timezone_id: string | null; free_tier_monthly: number; verified_at: string | null } | null; fx: { from_currency: string; rate: number; source: string; quoted_on: string } | null }
 export interface PendingAlert { id: string; threshold: number; percent: number; spent_micros: number; budget_micros: number; reached_at: string; month: string }
 export interface Filters { from?: string; to?: string; unit?: string; user?: string }
+/** Filtros completos da Central (02.6.2): valem para Consumo, Mensagens e exportação. Vazio = sem filtro. */
+export interface CostFilters extends Filters { account?: string; category?: string; charge?: string; status?: string; origin?: string }
+export interface FilterLists { units: { id: string; name: string }[]; attendants: { id: string; name: string }[]; accounts: { id: string; name: string; phone: string | null; unit_id: string }[]; origins: string[] }
+interface Cnt { micros: number; total: number; free: number; charged: number; unknown: number; not_charged: number; delivered: number; read: number; failed: number; conversations: number; leads: number; patients: number; patients_micros: number }
+export interface Consumption {
+  timezone: string; period: { from: string; to: string; days: number }; previous: { from: string; to: string };
+  current: Cnt; prev: { micros: number; total: number; charged: number; conversations: number };
+  kpi: Record<"today" | "yesterday" | "d7" | "d30" | "month" | "prev_month" | "prev_month_same_days", { micros: number; total: number; charged: number; unknown: number }>;
+  daily: { day: string; micros: number; n: number; charged: number }[];
+  month_cumulative: { month: string; days_in_month: number; budget_micros: number | null; series: { day: string; micros: number; cumulative: number; pace: number | null }[] };
+  by_hour: { hour: number; micros: number; n: number }[]; by_weekday: { dow: number; micros: number; n: number }[]; by_category: { category: string; n: number; micros: number; free: number; unknown: number }[];
+  average_per_day: number | null; average_per_charged: number | null; average_per_conversation: number | null; average_per_lead: number | null; average_per_patient: number | null;
+}
+export interface Statement { period: { from: string; to: string }; total: number; rows: StatementRow[] }
 
 async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.rpc(name, args); if (error) throw error; return data as T;
 }
+const full = (x: CostFilters) => ({ from: x.from, to: x.to, unit: x.unit || undefined, user: x.user || undefined, account: x.account || undefined, category: x.category || undefined, charge: x.charge || undefined, status: x.status || undefined, origin: x.origin || undefined });
 const f = (x: Filters) => ({ p_from: x.from ?? null, p_to: x.to ?? null, p_unit: x.unit || null, p_user: x.user || null });
 
 export const useOverview = (x: Filters) => useQuery({ queryKey: ["chat-costs", "overview", x], retry: false, refetchInterval: 60_000, queryFn: () => rpc<Overview>("chat_costs_overview", f(x)) });
 export const useBreakdown = (dim: Dim, x: Filters, enabled = true) => useQuery({ queryKey: ["chat-costs", "breakdown", dim, x], enabled, retry: false, queryFn: () => rpc<BreakdownRow[]>("chat_costs_breakdown", { p_dim: dim, ...f(x) }) });
+export const useCostFilters = () => useQuery({ queryKey: ["chat-costs", "filters"], retry: false, staleTime: 60_000, queryFn: () => rpc<FilterLists>("chat_costs_filters") });
+export const useConsumption = (x: CostFilters, enabled = true) => useQuery({ queryKey: ["chat-costs", "consumption", x], enabled, retry: false, refetchInterval: 60_000, queryFn: () => rpc<Consumption>("chat_costs_consumption", { p: full(x) }) });
+export const PAGE = 50;
+export const useStatement = (x: CostFilters, page: number, enabled = true) => useQuery({ queryKey: ["chat-costs", "statement", x, page], enabled, retry: false, placeholderData: (prev) => prev,
+  queryFn: () => rpc<Statement>("chat_costs_statement", { p: full(x), p_limit: PAGE, p_offset: page * PAGE }) });
+/** Exporta TODAS as linhas do filtro (até 20 mil) e registra a exportação na auditoria (só filtros e quantidade, nunca o conteúdo). */
+export async function exportStatement(x: CostFilters): Promise<Statement> {
+  const r = await rpc<Statement>("chat_costs_statement", { p: full(x), p_limit: 20000, p_offset: 0 });
+  await rpc<void>("chat_costs_export_log", { p: full(x), p_rows: r.rows.length });
+  return r;
+}
 export const useRates = (enabled = true) => useQuery({ queryKey: ["chat-costs", "rates"], enabled, retry: false, queryFn: () => rpc<RatesOverview>("chat_rates_overview") });
 export const useBudget = (enabled = true) => useQuery({ queryKey: ["chat-costs", "budget"], enabled, retry: false, queryFn: () => rpc<BudgetInfo>("chat_budget_get") });
 export const useBilling = (enabled = true) => useQuery({ queryKey: ["chat-costs", "billing"], enabled, retry: false, queryFn: () => rpc<BillingInfo>("chat_billing_get") });

@@ -39,8 +39,8 @@ export const LEVEL_INFO: Record<Level, { label: string; short: string; help: str
 };
 
 // ---------------------------------------------------------------- períodos (sempre em datas ISO de America/Sao_Paulo, a partir do "hoje" que o servidor informa)
-export type Preset = "hoje" | "7d" | "30d" | "mes" | "mes_anterior";
-export const PRESET_LABEL: Record<Preset, string> = { hoje: "Hoje", "7d": "Últimos 7 dias", "30d": "Últimos 30 dias", mes: "Este mês", mes_anterior: "Mês anterior" };
+export type Preset = "hoje" | "ontem" | "7d" | "30d" | "mes" | "mes_anterior";
+export const PRESET_LABEL: Record<Preset, string> = { hoje: "Hoje", ontem: "Ontem", "7d": "Últimos 7 dias", "30d": "Últimos 30 dias", mes: "Este mês", mes_anterior: "Mês anterior" };
 const pad = (n: number) => String(n).padStart(2, "0");
 const toIso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 const parse = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -49,6 +49,7 @@ export function periodFor(preset: Preset, today: string): { from: string; to: st
   const t = parse(today); const first = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
   switch (preset) {
     case "hoje": return { from: today, to: today };
+    case "ontem": return { from: addDays(today, -1), to: addDays(today, -1) };
     case "7d": return { from: addDays(today, -6), to: today };
     case "30d": return { from: addDays(today, -29), to: today };
     case "mes": return { from: toIso(first), to: today };
@@ -98,4 +99,40 @@ export function noticeFor(p: Preview | null | undefined): { tone: "free" | "char
   if (p.charge === "charged") return { tone: "charged", text: `Custo estimado ${fmtRate(p.micros ?? null, p.currency ?? "BRL")} · ${categoryLabel(p.category)}` };
   const why = p.reason === "mercado" ? "país do destino sem tarifa cadastrada" : p.reason === "tarifa" ? "tarifa não cadastrada" : "categoria não identificada";
   return { tone: "unknown", text: `Custo desconhecido (${why})` };
+}
+
+// ---------------------------------------------------------------- 02.6.2: rótulos do extrato e exportação
+export const WEEKDAY_LABEL = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
+export const CHARGE_LABEL: Record<string, string> = { gratuita: "Gratuita", tarifada: "Tarifada", desconhecida: "Custo desconhecido", nao_cobrada: "Não cobrada" };
+export const STATUS_LABEL: Record<string, string> = { queued: "Na fila", sending: "Enviando", accepted: "Aceita", sent: "Enviada", delivered: "Entregue", read: "Lida", failed: "Falhou", received: "Recebida" };
+export const RECON_LABEL: Record<string, string> = { nao_conciliado: "Não conciliado", aguardando_dados: "Aguardando dados", conferido: "Conferido com analytics", aguardando_fatura: "Aguardando fatura", conciliado: "Conciliado", parcial: "Parcialmente conciliado", divergente: "Divergente", em_revisao: "Em revisão" };
+export const CHARGE_FILTERS: [string, string][] = [["free", "Gratuitas"], ["charged", "Tarifadas"], ["unknown", "Custo desconhecido"], ["not_charged", "Não cobradas"]];
+export const STATUS_FILTERS: [string, string][] = [["sent", "Enviada"], ["delivered", "Entregue"], ["read", "Lida"], ["failed", "Falhou"]];
+export const CATEGORY_FILTERS: [string, string][] = [["marketing", "Marketing"], ["utility", "Utilidade"], ["authentication", "Autenticação"], ["authentication_international", "Autenticação internacional"], ["service", "Serviço"], ["marketing_lite", "Marketing (lite)"], ["desconhecida", "Categoria não informada"]];
+
+/** Dinheiro em micros → texto decimal exato ("0,035000"), só com inteiros: nenhum ponto flutuante entra no arquivo exportado. */
+export function microsToDecimal(micros: number | null | undefined): string {
+  if (micros === null || micros === undefined || Number.isNaN(micros)) return "";
+  const neg = micros < 0; const a = Math.abs(Math.round(micros)); const int = Math.floor(a / MICROS); const frac = String(a % MICROS).padStart(6, "0");
+  return `${neg ? "-" : ""}${int},${frac}`;
+}
+/** Célula de CSV: aspas duplicadas, e fórmulas (= + - @) neutralizadas para não executarem no Excel. */
+export function csvCell(v: unknown): string {
+  let s = v === null || v === undefined ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = `'${s}`;
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+export interface StatementRow {
+  id: string; at: string; wamid: string; contact: string | null; conversation_id: string | null; attendant: string; unit: string | null; category: string; category_source: string; charge: string; free_reason: string | null;
+  status: string; level: string; market: string | null; rate_micros: number | null; rate_valid_from: string | null; rate_source: string | null; rate_source_kind: string | null;
+  amount_micros: number | null; currency: string; billing_currency: string; info_source: string; reconciliation: string;
+}
+/** Extrato em CSV (separador ";", UTF-8 com BOM para o Excel brasileiro). Sem texto de mensagem e sem telefone completo. */
+export function statementCsv(rows: StatementRow[]): string {
+  const head = ["Data e hora (America/Sao_Paulo)", "ID da mensagem", "Contato", "Atendente", "Unidade", "Categoria", "Origem da categoria", "Tipo de cobrança", "Motivo da gratuidade", "Entrega", "Nível do dado", "Mercado", "Tarifa aplicada", "Moeda original", "Valor original", "Valor na moeda de cobrança", "Fonte da informação", "Conciliação"];
+  const when = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "medium" }).format(new Date(iso));
+  const lines = rows.map((r) => [when(r.at), r.wamid, r.contact, r.attendant, r.unit, categoryLabel(r.category), r.category_source === "meta" ? "informada pela Meta" : "estimada no envio", CHARGE_LABEL[r.charge] ?? r.charge, r.free_reason, STATUS_LABEL[r.status] ?? r.status,
+    r.level, r.market, microsToDecimal(r.rate_micros), r.currency, r.amount_micros === null ? "desconhecido" : microsToDecimal(r.amount_micros), r.amount_micros === null ? "desconhecido" : (r.currency === r.billing_currency ? microsToDecimal(r.amount_micros) : "câmbio não aplicado"),
+    r.info_source, RECON_LABEL[r.reconciliation] ?? r.reconciliation].map(csvCell).join(";"));
+  return `\uFEFF${[head.map(csvCell).join(";"), ...lines].join("\r\n")}\r\n`;
 }

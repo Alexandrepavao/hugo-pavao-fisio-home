@@ -1,6 +1,6 @@
 // HP Chat · Central de Custos (02.6.1) — regras de apresentação, com valores fictícios.
 import { describe, expect, it } from "vitest";
-import { todaySP, addDays, budgetState, categoryLabel, daysBetween, deltaPct, fmtDay, fmtMoney, fmtRate, freeTierText, noticeFor, periodFor, projectionText } from "./format";
+import { todaySP, addDays, budgetState, categoryLabel, daysBetween, deltaPct, fmtDay, fmtMoney, fmtRate, freeTierText, noticeFor, periodFor, projectionText, csvCell, microsToDecimal, statementCsv, type StatementRow } from "./format";
 
 const nb = (s: string) => s.replace(/\u00a0/g, " ");
 
@@ -68,4 +68,29 @@ describe("aviso do compositor", () => {
     expect(noticeFor({ ok: true, charge: "unknown", reason: "tarifa" })?.tone).toBe("unknown"); expect(noticeFor({ ok: true, charge: "unknown", reason: "categoria" })?.text).toContain("categoria não identificada");
   });
   it("rótulos de categoria", () => { expect(categoryLabel("utility")).toBe("Utilidade"); expect(categoryLabel(null)).toBe("Categoria não informada"); expect(categoryLabel("nova_da_meta")).toBe("nova_da_meta"); });
+});
+
+describe("02.6.2: exportação e períodos", () => {
+  it("dinheiro exportado é decimal exato, sem ponto flutuante", () => {
+    expect(microsToDecimal(35_000)).toBe("0,035000"); expect(microsToDecimal(321_700)).toBe("0,321700"); expect(microsToDecimal(1_234_567_890)).toBe("1234,567890");
+    expect(microsToDecimal(0)).toBe("0,000000"); expect(microsToDecimal(null)).toBe(""); expect(microsToDecimal(-1_500_000)).toBe("-1,500000"); expect(microsToDecimal(300_000)).toBe("0,300000");
+  });
+  it("células: aspas duplicadas e fórmulas neutralizadas (injeção em planilha)", () => {
+    expect(csvCell('Ana "A"; Lima')).toBe('"Ana ""A""; Lima"'); expect(csvCell("=HYPERLINK(\"http://x\")")).toContain("'="); expect(csvCell("+55 11")).toBe("'+55 11"); expect(csvCell("@cmd")).toBe("'@cmd");
+    expect(csvCell("-1,50")).toBe("-1,50"); expect(csvCell(null)).toBe(""); expect(csvCell("linha1\nlinha2")).toBe('"linha1\nlinha2"');
+  });
+  const row: StatementRow = { id: "1", at: "2026-12-18T15:00:00Z", wamid: "wamid.X1", contact: "Ana N. · …0001", conversation_id: null, attendant: "Gestor", unit: "Unidade A", category: "utility", category_source: "meta", charge: "tarifada", free_reason: null,
+    status: "read", level: "classificado", market: "Brazil", rate_micros: 35_000, rate_valid_from: "2026-10-01", rate_source: "t.xlsx", rate_source_kind: "lista", amount_micros: 35_000, currency: "BRL", billing_currency: "BRL", info_source: "webhook da Meta (pricing)", reconciliation: "nao_conciliado" };
+  it("extrato em CSV: BOM, separador ;, sem texto de mensagem, desconhecido nunca vira zero", () => {
+    const csv = statementCsv([row, { ...row, id: "2", wamid: "wamid.X2", amount_micros: null, rate_micros: null, charge: "desconhecida", level: "desconhecido" }]);
+    expect(csv.charCodeAt(0)).toBe(0xfeff); const lines = csv.trim().split("\r\n"); expect(lines).toHaveLength(3);
+    expect(lines[0].split(";")[1]).toBe("ID da mensagem"); expect(lines[1]).toContain("0,035000"); expect(lines[1]).toContain("Não conciliado"); expect(lines[1]).toContain("Lida"); expect(lines[1]).toContain("informada pela Meta");
+    expect(lines[2]).toContain("desconhecido"); expect(lines[2]).not.toContain("0,000000"); expect(csv).not.toMatch(/\d{12,}/);
+  });
+  it("moeda diferente da de cobrança não é convertida em silêncio", () => {
+    expect(statementCsv([{ ...row, currency: "USD" }])).toContain("câmbio não aplicado");
+  });
+  it("“ontem” e período anterior", () => {
+    expect(periodFor("ontem", "2026-12-18")).toEqual({ from: "2026-12-17", to: "2026-12-17" }); expect(periodFor("ontem", "2026-01-01")).toEqual({ from: "2025-12-31", to: "2025-12-31" });
+  });
 });

@@ -7,6 +7,8 @@ import { api, collectErrors, devSql, loginAs, QA, runId, signIn } from "../relea
 test.use({ timezoneId: "America/Sao_Paulo", locale: "pt-BR", viewport: { width: 1440, height: 900 } });
 
 const DIR = "docs/hp-chat-sprint-02/img-02-6-1";
+const DIR2 = "docs/hp-chat-sprint-02/img-02-6-2";
+const shot2 = async (page: Page, name: string, full = true) => { mkdirSync(DIR2, { recursive: true }); await page.screenshot({ path: `${DIR2}/${name}.png`, fullPage: full }); };
 const shot = async (page: Page, name: string, full = true) => { mkdirSync(DIR, { recursive: true }); await page.screenshot({ path: `${DIR}/${name}.png`, fullPage: full }); };
 const rows = (sql: string) => devSql(sql) as Promise<Record<string, unknown>[]>;
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
@@ -83,7 +85,9 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
     const errs = collectErrors(page); await loginAs(context, QA.manager);
     await page.goto("/admin/crm/custos?aba=atendimento"); await expect(page.getByTestId("custos-attendant")).toBeVisible({ timeout: 40_000 });
-    await expect(page.getByTestId("custos-attendant-row").first()).toBeVisible(); await expect(page.getByTestId("custos-unit-row").first()).toBeVisible(); await shot(page, "desktop-3-atendentes-unidades");
+    await expect(page.getByTestId("custos-attendant-row").first()).toBeVisible(); await shot(page, "desktop-3-atendentes");
+    await page.goto("/admin/crm/custos?aba=unidades"); await expect(page.getByTestId("custos-unit-row").first()).toBeVisible({ timeout: 30_000 }); await shot(page, "desktop-3b-unidades");
+    await page.goto("/admin/crm/custos?aba=atendentes"); await expect(page.getByTestId("custos-attendant-row").first()).toBeVisible({ timeout: 30_000 });
     // filtrar por atendente (clique no nome) aplica o filtro à tela
     await page.getByTestId("custos-attendant-row").first().getByRole("button").click(); await expect(page.getByTestId("custos-limpar")).toBeVisible(); await page.getByTestId("custos-limpar").click();
     await page.goto("/admin/crm/custos?aba=leads"); await expect(page.getByTestId("custos-conversation")).toBeVisible({ timeout: 40_000 });
@@ -146,6 +150,72 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     await expect(page.getByTestId("chat-template-cost")).toContainText("R$ 0,3217", { timeout: 20_000 }); await expect(page.getByTestId("chat-template-cost")).toContainText("Marketing");
     await expect(page.getByTestId("chat-send-template")).toContainText("R$ 0,3217"); await shot(page, "desktop-11-modelo-marketing", false);
     // nada foi enviado: o teste não aciona o envio
+  });
+
+  test("02.6.2 · Consumo: indicadores, gráficos, período personalizado e filtros extras", async ({ page, context }) => {
+    test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
+    const errs = collectErrors(page); await loginAs(context, QA.manager);
+    await page.goto("/admin/crm/custos"); await expect(page.getByRole("tab", { name: "Consumo" }).or(page.getByRole("button", { name: "Consumo" })).first()).toBeVisible({ timeout: 40_000 });
+    for (const nome of ["Visão geral", "Consumo", "Mensagens", "Atendentes", "Unidades", "Tarifas", "Orçamentos", "Conciliação", "Configurações"]) await expect(page.getByText(nome, { exact: true }).first()).toBeVisible();
+    await page.goto("/admin/crm/custos?aba=consumo"); await expect(page.getByTestId("custos-consumo")).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByTestId("consumo-kpis")).toContainText("Últimos 7 dias"); await expect(page.getByTestId("consumo-kpis")).toContainText("Últimos 30 dias"); await expect(page.getByTestId("consumo-periodo")).toContainText("Média por dia");
+    await expect(page.getByTestId("consumo-periodo")).toContainText("Custo por mensagem tarifada"); await expect(page.getByTestId("consumo-periodo")).toContainText("Por paciente convertido");
+    for (const g of ["Evolução diária", "Acumulado do mês × ritmo do orçamento", "Por categoria da mensagem", "Por hora do dia", "Por dia da semana", "Comparação com o período anterior"]) await expect(page.getByText(g, { exact: true }).first()).toBeVisible();
+    await expect(page.locator(".recharts-bar-rectangle").first()).toBeVisible(); await shot2(page, "desktop-1-consumo");
+    // período personalizado e filtros extras (categoria utilidade → só mensagens de utilidade)
+    await page.getByTestId("custos-periodo").selectOption("custom"); await expect(page.getByTestId("custos-de")).toBeVisible(); await expect(page.getByTestId("custos-ate")).toBeVisible();
+    await page.getByTestId("custos-de").fill("2026-12-20"); await page.getByTestId("custos-ate").fill("2026-12-01"); await expect(page.getByTestId("custos-periodo-erro")).toBeVisible();
+    await page.getByTestId("custos-limpar").click(); await page.getByTestId("custos-mais").click(); await expect(page.getByTestId("custos-mais-filtros")).toBeVisible();
+    await page.getByTestId("custos-f-categoria").selectOption("utility"); await expect(page.getByTestId("custos-mais")).toContainText("(1)");
+    await page.getByTestId("custos-f-cobranca").selectOption("charged"); await expect(page.getByTestId("custos-mais")).toContainText("(2)"); await expect(page.getByTestId("custos-consumo")).toBeVisible();
+    await shot2(page, "desktop-2-consumo-filtros", false);
+    expect(errs, errs.join("\n")).toEqual([]);
+  });
+
+  test("02.6.2 · Mensagens: extrato sem texto, contato abreviado, paginação e CSV com os filtros (auditado)", async ({ page, context }) => {
+    test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
+    const errs = collectErrors(page); await loginAs(context, QA.manager);
+    await page.goto("/admin/crm/custos?aba=mensagens"); await expect(page.getByTestId("custos-mensagens")).toBeVisible({ timeout: 40_000 });
+    await page.getByTestId("custos-periodo").selectOption("30d");
+    await expect(page.getByTestId("msg-row").first()).toBeVisible({ timeout: 30_000 }); const total = Number((await page.getByTestId("msg-total").innerText()).replace(/\D/g, "")); expect(total).toBeGreaterThan(50);
+    await expect(page.getByTestId("msg-row")).toHaveCount(50); await expect(page.getByTestId("msg-pager")).toContainText("Página 1 de");
+    const body = await page.getByTestId("custos-mensagens").innerText(); expect(body).not.toContain("5511953761060"); expect(body).not.toContain("Teste de custo"); expect(body).toContain("…1060");
+    await page.getByRole("button", { name: "Próxima" }).click(); await expect(page.getByTestId("msg-pager")).toContainText("Página 2 de");
+    await shot2(page, "desktop-3-mensagens", false);
+    // filtro por tipo de cobrança reduz o total; exportação segue os filtros
+    await page.getByTestId("custos-mais").click(); await page.getByTestId("custos-f-cobranca").selectOption("unknown");
+    await expect(page.getByTestId("msg-total")).not.toHaveText(String(total)); const antes = (await rows(`select count(*)::int n from public.audit_log where entity_type = 'chat_costs_statement' and action = 'export'`))[0].n as number;
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("msg-export").click()]);
+    const path = await dl.path(); const { readFileSync } = await import("node:fs"); const csv = readFileSync(path, "utf8");
+    expect(dl.suggestedFilename()).toMatch(/^hp-chat-custos-\d{4}-\d{2}-\d{2}_a_\d{4}-\d{2}-\d{2}\.csv$/); expect(csv.charCodeAt(0)).toBe(0xfeff); expect(csv).toContain("ID da mensagem;Contato"); expect(csv).toContain("Não conciliado");
+    expect(csv).not.toContain("5511953761060"); expect(csv).not.toContain("Teste de custo"); expect(csv.split("\r\n").filter(Boolean).length).toBeGreaterThan(1); expect(csv).toContain("desconhecido");
+    await expect.poll(async () => (await rows(`select count(*)::int n from public.audit_log where entity_type = 'chat_costs_statement' and action = 'export'`))[0].n as number).toBe(antes + 1);
+    expect(errs, errs.join("\n")).toEqual([]);
+  });
+
+  test("02.6.2 · Conciliação em preparação, Configurações, Orçamentos e visual escuro", async ({ page, context }) => {
+    test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
+    const errs = collectErrors(page); await loginAs(context, QA.manager);
+    await page.goto("/admin/crm/custos?aba=conciliacao"); await expect(page.getByTestId("custos-conciliacao")).toBeVisible({ timeout: 40_000 });
+    await page.goto("/admin/crm/custos?aba=configuracoes"); await expect(page.getByTestId("custos-conta")).toBeVisible({ timeout: 40_000 });
+    await page.goto("/admin/crm/custos?aba=consumo"); await expect(page.getByTestId("custos-consumo")).toBeVisible({ timeout: 40_000 });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; document.documentElement.dataset.skin = "dark"; });
+    await expect(page.locator(".recharts-bar-rectangle").first()).toBeVisible(); await shot2(page, "desktop-4-consumo-escuro", false);
+    await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.dataset.skin = "light"; });
+    expect(errs, errs.join("\n")).toEqual([]);
+  });
+
+  test("02.6.2 · Telas em 1366×768, 1920×1080, 390×844 e 375 px sem rolagem lateral", async ({ page, context }) => {
+    test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
+    await loginAs(context, QA.manager);
+    for (const [w, h, nome] of [[1366, 768, "1366"], [1920, 1080, "1920"], [390, 844, "390"], [375, 812, "375"]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const aba of ["visao", "consumo", "mensagens"]) {
+        await page.goto(`/admin/crm/custos?aba=${aba}`); await expect(page.getByTestId("central-custos")).toBeVisible({ timeout: 40_000 });
+        if (aba === "mensagens") await expect(page.getByTestId("msg-row").first()).toBeVisible({ timeout: 30_000 }); else if (aba === "consumo") await expect(page.getByTestId("custos-consumo")).toBeVisible({ timeout: 30_000 }); else await expect(page.getByTestId("custos-budget")).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(600); await noOverflow(page); await shot2(page, `${nome}-${aba}`, w < 600 ? false : false);
+      }
+    }
   });
 
   test("Celular (375 px): visão geral, atendentes, orçamento e compositor sem rolagem lateral", async ({ page, context }) => {
