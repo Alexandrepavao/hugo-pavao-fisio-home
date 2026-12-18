@@ -32,6 +32,7 @@ export type UserRpc = (req: Request, name: string, args: Record<string, unknown>
 export interface Deps { env: Env; fetch: typeof fetch; sleep: (ms: number) => Promise<void>; db: ChatDb; storage: ChatStorage; userRpc: UserRpc; background(work: Promise<unknown>): void; log(message: string): void }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WAMID_OK = /^[A-Za-z0-9._=+/-]{5,200}$/;
 /** Limite interno por arquivo (20 MB), sempre dentro do que a API oficial aceita por tipo. */
 export const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
 /** Tipos de arquivo recebido que o Hub guarda e mostra (o resto fica só registrado, sem baixar para exibição). */
@@ -137,6 +138,14 @@ export function createHandler(deps: Deps) {
       if (!up.ok) { await db.sendFailed(p.message_id, up.code, up.text); return json(req, 200, { ok: false, reason: up.code, message: up.text, message_id: p.message_id }); }
       outBody = mediaBody(p, up.id);
     } else outBody = buildBody(p);
+    // citação (responder a uma mensagem específica): o banco confere que a original é desta conversa; se faltar o identificador do WhatsApp, a citação fica só no Hub. Falha aqui NUNCA impede o envio.
+    if (UUID.test(String(body?.reply_to ?? "")) && kind !== "template") {
+      try {
+        const q = await deps.userRpc(req, "chat_send_reply_context", { p_message: p.message_id, p_reply_to: body.reply_to });
+        const wamid = q.data?.ok ? q.data.wamid : null;
+        if (typeof wamid === "string" && WAMID_OK.test(wamid)) outBody = { ...outBody, context: { message_id: wamid } };
+      } catch (e) { deps.log(`hp-chat: citação: ${redact(e, c.secrets).slice(0, 200)}`); }
+    }
     try { r = await sendMessage(graph(c), p.phone_number_id, outBody); }
     catch (e) { r = { ok: false as const, definite: false, code: "nao_confirmada", text: "Não foi possível confirmar se a mensagem saiu. Confira a conversa antes de tentar de novo." }; deps.log(`hp-chat: send: ${redact(e, c.secrets)}`); }
     if (r.ok) { await db.sendAccepted(p.message_id, r.wamid); return json(req, 200, { ok: true, message_id: p.message_id, status: "accepted" }); }

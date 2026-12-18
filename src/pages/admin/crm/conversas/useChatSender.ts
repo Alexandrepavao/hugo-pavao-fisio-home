@@ -13,9 +13,9 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ sig: string; id: string } | null>(null);
   const fileAttempt = useRef<{ key: string; reqId: string; mediaId?: string } | null>(null);
-  const run = async (kind: "text" | "template", payload: { text?: string; template_id?: string; variables?: string[] }, sigPart: unknown) => {
+  const run = async (kind: "text" | "template", payload: { text?: string; template_id?: string; variables?: string[]; reply_to?: string }, sigPart: unknown) => {
     if (busy) return false;
-    const sig = JSON.stringify([conversationId, kind, sigPart, payload.variables ?? []]);
+    const sig = JSON.stringify([conversationId, kind, sigPart, payload.variables ?? [], payload.reply_to ?? null]);
     if (attempt.current?.sig !== sig) attempt.current = { sig, id: crypto.randomUUID() };
     setBusy(true); let sent = false;
     try {
@@ -35,7 +35,7 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
   };
   /** Arquivo: 1) reserva (o banco confere tipo, tamanho e espaço) 2) sobe ao armazenamento privado 3) confirma 4) a função do servidor envia à Meta.
    *  Mesma tentativa (mesma `key`) reaproveita o arquivo e o identificador: se a resposta se perder, tentar de novo nunca envia duas vezes. */
-  const runFile = async (key: string, file: { blob: Blob; name: string; mime: string; voice: boolean }, caption: string) => {
+  const runFile = async (key: string, file: { blob: Blob; name: string; mime: string; voice: boolean }, caption: string, replyTo?: string) => {
     if (busy) return false;
     if (fileAttempt.current?.key !== key) fileAttempt.current = { key, reqId: crypto.randomUUID() };
     const at = fileAttempt.current; setBusy(true); let sent = false;
@@ -52,7 +52,7 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
         if (cm.error || !cd?.ok) { onMsg.err(cd?.message ?? (cm.error ? errText(cm.error) : "O arquivo não foi confirmado.")); return false; }
         at.mediaId = d.media_id;
       }
-      const r = await callFn<SendResp>("hp-chat", "send", "POST", { conversation_id: conversationId, request_id: at.reqId, kind: "media", media_id: at.mediaId, caption: caption.trim() || undefined });
+      const r = await callFn<SendResp>("hp-chat", "send", "POST", { conversation_id: conversationId, request_id: at.reqId, kind: "media", media_id: at.mediaId, caption: caption.trim() || undefined, reply_to: replyTo });
       if (r.data.ok) { fileAttempt.current = null; sent = true; onSent(); if (r.data.duplicate) onMsg.ok("Este arquivo já tinha sido enviado: nada foi repetido."); }
       else {
         if (r.data.message_id) fileAttempt.current = null;   // registrada como falha: a próxima tentativa sobe o arquivo de novo
@@ -65,7 +65,7 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
   return {
     busy,
     sendFile: runFile,
-    sendText: (text: string) => { const t = text.trim(); if (!t) { onMsg.err("Escreva a mensagem."); return Promise.resolve(false); } return run("text", { text: t }, t); },
+    sendText: (text: string, replyTo?: string) => { const t = text.trim(); if (!t) { onMsg.err("Escreva a mensagem."); return Promise.resolve(false); } return run("text", { text: t, reply_to: replyTo }, t); },
     sendTemplate: (templateId: string, variables: string[]) => run("template", { template_id: templateId, variables: variables.map((v) => v.trim()) }, templateId),
   };
 };

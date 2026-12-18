@@ -12,8 +12,10 @@ import { fetchChatState, fmtPhone, phoneOf, refreshConversations, useScheduledAc
 import { getDraft, type DraftMode } from "./drafts";
 import { windowInfo } from "./lib";
 import Composer from "./Composer";
-import MessageList from "./MessageList";
-import { useConvMedia, type ChatMedia } from "./media";
+import MessageList, { type QuoteCtx } from "./MessageList";
+import QuickRepliesDialog from "./QuickRepliesDialog";
+import type { QuoteDraft } from "./Composer";
+import { isMediaMarker, useConvMedia, type ChatMedia } from "./media";
 import { callFn } from "../../marketing/mktApi";
 import { STORAGE_ALERT, useStorageOverview } from "./storage";
 import ScheduleDialog from "./ScheduleDialog";
@@ -33,6 +35,8 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
   const [team, setTeam] = useState(false); const [scheduleOpen, setScheduleOpen] = useState(false); const [scheduleText, setScheduleText] = useState("");
   const [reschedId, setReschedId] = useState<string | null>(null); const [reschedAt, setReschedAt] = useState(""); const [limit, setLimit] = useState(PAGE);
   const [now, setNow] = useState(() => Date.now());
+  const [quote, setQuote] = useState<QuoteDraft | null>(null); const [qrOpen, setQrOpen] = useState(false);
+  useEffect(() => { setQuote(null); }, [id]);
   const [prefill, setPrefill] = useState<{ text: string; n: number }>({ text: "", n: 0 }); const [retryingId, setRetryingId] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
@@ -42,7 +46,7 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
   } });
   // as mais recentes primeiro, em páginas; “carregar anteriores” aumenta o limite (a tela inverte para a ordem de leitura)
   const msgs = useQuery({ queryKey: ["crm-msgs", id, limit], refetchInterval: 8000, placeholderData: (prev) => prev, queryFn: async () => {
-    const { data, error } = await supabase.from("crm_messages").select("id, direction, body, delivery, author_user_id, created_at, status, error_message, message_type, template_name").eq("conversation_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
+    const { data, error } = await supabase.from("crm_messages").select("id, direction, body, delivery, author_user_id, created_at, status, error_message, message_type, template_name, reply_to_id").eq("conversation_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
     if (error) throw error; return (data as ConvMessage[]).reverse();
   } });
   // HP Chat: o banco diz se esta conversa tem conta de WhatsApp oficial ativa e se ela já está liberada para quem está olhando; qualquer falha = fluxo manual de sempre
@@ -79,6 +83,27 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
   const owner = c?.participants.find((p) => p.role === "owner"); const ownerName = owner ? nameOf(owner.user_id) : "Sem atendente";
   const list = msgs.data ?? []; const lastId = list[list.length - 1]?.id;
   const win = chat.data?.enabled ? windowInfo(chat.data.window_open, chat.data.window_expires_at, now) : null;
+
+  // citação: quem foi citado e o que disse. As originais que não estão na página carregada são buscadas à parte (poucas, só os campos necessários)
+  const byId = useMemo(() => new Map(list.map((m) => [m.id, m])), [list]);
+  const missing = useMemo(() => [...new Set(list.filter((m) => m.reply_to_id && !byId.has(m.reply_to_id)).map((m) => m.reply_to_id!))].sort(), [list, byId]);
+  const quoted = useQuery({ queryKey: ["crm-quoted", id, missing.join(",")], enabled: missing.length > 0, staleTime: 60_000, queryFn: async () => {
+    const { data, error } = await supabase.from("crm_messages").select("id, direction, body, author_user_id, message_type, created_at").in("id", missing);
+    if (error) throw error; return data as unknown as Pick<ConvMessage, "id" | "direction" | "body" | "author_user_id" | "message_type" | "created_at">[];
+  } });
+  const quoteOf = (m: Pick<ConvMessage, "direction" | "body" | "author_user_id" | "message_type">) => {
+    const label = m.message_type === "image" ? "📷 Imagem" : m.message_type === "audio" ? "🎤 Áudio" : m.message_type === "video" ? "🎥 Vídeo" : m.message_type === "document" ? "📄 Documento" : m.message_type === "sticker" ? "Figurinha" : null;
+    const text = label && (isMediaMarker(m.body) || !m.body.trim()) ? label : (label ? `${label} · ` : "") + m.body.replace(/\s+/g, " ").trim();
+    return { who: m.direction === "inbound" ? (name.split(/\s+/)[0] || "Contato") : nameOf(m.author_user_id), text: text.length > 140 ? `${text.slice(0, 139)}…` : text };
+  };
+  const canQuote = !!chat.data?.enabled && !!chat.data?.window_open && !chat.data?.opted_out_at && (canAct || unassigned) && reply !== "blocked";
+  const quoteCtx: QuoteCtx = {
+    canReply: canQuote,
+    lookup: (qid) => { const m = byId.get(qid) ?? quoted.data?.find((x) => x.id === qid); return m ? quoteOf(m) : undefined; },
+    onReply: (m) => { setQuote({ id: m.id, ...quoteOf(m) }); window.setTimeout(() => document.getElementById("conv-text")?.focus({ preventScroll: true }), 0); },
+    onCopy: (m) => { const t = m.body; (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => onMsg.ok("Mensagem copiada."), () => onMsg.err("Não foi possível copiar. Selecione o texto e use Ctrl+C.")); },
+    onJump: () => onMsg.ok("A mensagem original está mais acima. Use “Carregar mensagens anteriores”."),
+  };
 
   // marcar como lida quando a conversa está aberta e chega mensagem nova
   useEffect(() => { if (!c) return; void supabase.rpc("crm_conversation_mark_read", { p_conversation: id }).then(() => { void qc.invalidateQueries({ queryKey: ["crm-inbox"] }); void qc.invalidateQueries({ queryKey: ["crm-unread"] }); void qc.invalidateQueries({ queryKey: ["crm-counts"] }); }); }, [id, lastId, !!c]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,13 +182,14 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
         </div>
       )}
 
-      <MessageList conversationId={id} messages={list} loading={msgs.isLoading} hasOlder={list.length >= limit} loadingOlder={msgs.isFetching && msgs.isPlaceholderData} onOlder={() => setLimit((n) => n + PAGE)} nameOf={nameOf} myId={myId} media={mediaCtx} />
+      <MessageList conversationId={id} messages={list} loading={msgs.isLoading} hasOlder={list.length >= limit} loadingOlder={msgs.isFetching && msgs.isPlaceholderData} onOlder={() => setLimit((n) => n + PAGE)} nameOf={nameOf} myId={myId} media={mediaCtx} quote={quoteCtx} />
 
       {isManager && storage.data && storage.data.level !== "ok" && <p className="cv-storage-alert" role="alert" data-testid="conv-storage-alert" data-level={storage.data.level}>{STORAGE_ALERT[storage.data.level]} ({storage.data.percent}%)</p>}
       <Composer key={id} prefill={prefill} conversationId={id} personId={c.person_id} name={name} chat={chat.data} canAct={canAct || unassigned} reply={reply} ownerName={ownerName} assumable={assumable} onAssume={() => void assume()} onPost={post} onSchedule={(t) => { setScheduleText(t); setScheduleOpen(true); }}
         onJoin={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}
-        onSent={() => refreshConversations(qc, id)} onChanged={() => { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); }} onMsg={onMsg} />
+        onSent={() => { setQuote(null); refreshConversations(qc, id); }} quote={quote} onClearQuote={() => setQuote(null)} agentName={staff.data?.find((u) => u.user_id === myId)?.name ?? ""} isManager={isManager} onManageReplies={() => setQrOpen(true)} onChanged={() => { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); }} onMsg={onMsg} />
 
+      {isManager && <QuickRepliesDialog open={qrOpen} onOpenChange={setQrOpen} onMsg={onMsg} />}
       <ScheduleDialog open={scheduleOpen} onOpenChange={setScheduleOpen} conversationId={id} personName={name} initialBody={scheduleText || getDraft(id, "outbound")} myId={myId} onDone={(t) => { onMsg.ok(t); }} />
       <TeamDialog open={team} onOpenChange={setTeam} events={events.data ?? []} conv={c} myId={myId} mine={mine} canAct={canAct} isManager={isManager} nameOf={nameOf} call={call} staff={staff.data ?? []} />
     </section>

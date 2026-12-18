@@ -1,0 +1,38 @@
+# HP Chat · Sprint 02.5 — Respostas rápidas, emojis e citação (preview e plano de publicação)
+
+**Status: em PREVIEW, aguardando aprovação do responsável. NÃO está em produção.** Desenvolvida em 17–18/12/2026 só no Dev. A migration 258 e a função `hp-chat` desta sprint **não** foram aplicadas/publicadas em produção.
+
+## O que muda para a equipe
+- **Respostas rápidas com “/”:** ao digitar `/` no começo da mensagem (ou depois de um espaço) abre uma lista sobre o texto, agrupada por categoria; continue digitando para filtrar (`/conf`). **↑ ↓** escolhem, **Enter** ou **Tab** inserem (Enter **não envia**), **Esc** fecha. O botão ⚡ abre a mesma lista sem digitar. Endereços (`https://…`) e datas (`10/12`) **não** abrem o menu. No celular o toque na resposta insere.
+- **Variáveis:** `{nome}` (primeiro nome do contato) e `{atendente}` (quem está atendendo); a lista já mostra o texto com elas preenchidas. A pontuação que sobrar sem a variável é removida.
+- **Personalizar (somente gestor):** menu “⋯ → Gerenciar respostas rápidas” (também no link “Gerenciar” da lista): categoria, atalho (`a-z`, `0-9`, `-`, `_`, 2 a 30 caracteres, único na organização), título e texto de até 1000 caracteres; **arquivar** em vez de excluir (nada é apagado); 5 modelos de partida que só são criados se o gestor clicar. Atendentes **usam** as respostas, mas não alteram.
+- **Emojis:** botão 🙂 no compositor, busca em português (“obrigado”, “coração”), abas por grupo, **recentes** (guardados só no navegador), inserção **na posição do cursor**.
+- **Citação:** em cada mensagem, **Responder** (e **Copiar**). A barra “Respondendo a …” aparece acima do texto; **✕** ou **Esc** cancelam antes de enviar. A mensagem enviada leva o bloco citado e, no WhatsApp do contato, aparece como resposta àquela mensagem (campo `context.message_id` da API oficial). Quando o **contato** cita uma mensagem, a conversa mostra o original; clicar na citação rola até ele e o destaca. Original muito antigo (fora das últimas mensagens carregadas) é buscado à parte.
+- **Celular:** no toque, tocar na bolha mostra **Responder / Copiar** logo abaixo (botões de 36 px+); menu e emojis cabem em 375 px, sem rolagem lateral.
+
+## Banco (migration `20261218000258_hp_chat_s2_comunicacao.sql`, aditiva)
+- `crm_messages.reply_to_id` (referência opcional à mensagem citada; `on delete set null`) + índice parcial.
+- Tabela `chat_quick_replies` (RLS: leitura por gestão/operação/unidade/comercial; **sem escrita direta**; auditoria). Função `chat_quick_reply_save` (só administrador, `manager`/`ops_admin`; valida e normaliza o atalho; arquivar = `active=false`).
+- Função `chat_send_reply_context` (só o autor da mensagem de saída; o original precisa ser da mesma conversa; grava uma vez).
+- Redefine `private.chat_apply_message` (webhook) para ler a citação feita pelo contato (`reply_to`), só dentro da mesma conversa. Todo o resto do recebimento segue igual.
+- Sem `DROP`/`DELETE`/`TRUNCATE`; nenhum dado existente é alterado. **Não muda permissões existentes, não altera o HP Growth, não liga exclusão automática.**
+
+## Função `hp-chat` (publicar junto)
+- `webhook.ts`: lê `context.id` do aviso da Meta (validado como WAMID) e entrega como `reply_to`.
+- `handler.ts`: em `/send`, se vier `reply_to` (UUID), registra o contexto pelo banco e acrescenta `context: { message_id }` ao corpo enviado à Meta. **Falha na citação nunca bloqueia o envio** (a mensagem sai sem citar; o motivo vai ao log, sem dados pessoais).
+- Já publicada no **Dev** (versão 5). Produção: `node supabase/tools/chat-publicar-funcao.mjs --producao` somente após aprovação.
+
+## Conferências (todas contra o Dev)
+- SQL `N71` **36/36** (permissões do gestor/atendente, validação e unicidade do atalho, isolamento entre organizações, anônimo sem acesso, regras de citação, recebimento com citação e idempotência). Regressão SQL N57, N64, N66, N67, N68, N69, N70: todas sem falha (88, 23, 23, 58, 7, 64, 25).
+- Vitest completo **385/385** (inclui 19 de respostas rápidas/emoji e 61 da função com citação). `tsc` sem erros; ESLint sem erros.
+- E2E `N71` **7/7** no banco real do Dev (só a chamada à Meta é simulada): criação/arquivamento de respostas, menu `/` por teclado e toque, variáveis, emojis no cursor e recentes, citação (enviar, cancelar por ✕ e Esc, exibir, ir ao original), citação recebida, celular 375 px. Capturas em [`img-02-5/`](img-02-5/).
+- **Pendência herdada, não relacionada:** o SQL `N63_meta_growth` acusa 2 falhas no Dev porque há 3 leads reais do formulário “Teste Hub” (teste real da Meta Growth) que o teste não espera; não envolve esta sprint e esses dados não foram tocados.
+- **Não testado com a Meta de verdade:** como a citação aparece no WhatsApp do contato e o recebimento de citação feito pelo celular. Isso exige o número oficial/celular do responsável e será feito só na homologação, só no número de teste.
+
+## Plano de publicação (só após aprovação)
+1. Backup da produção (`npm run backup:producao`). 2. Migration 258 (`npm run migrar:producao -- --aplicar`). 3. Merge da PR. 4. Deploy do frontend (`main`). 5. `chat-publicar-funcao.mjs --producao`. 6. Homologar no número do administrador: criar uma resposta rápida, usar `/`, emoji e citar uma mensagem; confirmar no celular como a citação aparece.
+
+## Rollback
+- **Frontend:** *Publish deploy* no deploy anterior (`6b2497699b4b2ae7112b0e78`, 02.4). **Função:** republicar a versão anterior do `hp-chat` (Git, commit `7273f89`).
+- **Banco, passo 1 (sem apagar nada):** [`rollback-258.sql`](rollback-258.sql) devolve `chat_apply_message` à definição da 02.4 em produção (hash `a8ae9299…`, conferido: o resultado no Dev é idêntico ao da produção). Coluna, tabela e funções novas ficam (inofensivas).
+- **Banco, passo 2 (destrutivo, só com autorização expressa):** comentado no mesmo arquivo.

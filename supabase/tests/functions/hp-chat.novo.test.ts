@@ -33,18 +33,20 @@ const fakeDb = (over: Partial<ChatDb> = {}) => {
   return { db, calls, enq };
 };
 const prep = (over: Record<string, unknown> = {}) => ({ ok: true, duplicate: false, message_id: MSG, to: "5511988880001", phone_number_id: PHONE_ID, kind: "text", text: "Oi", template_name: null, language: null, variables: [], ...over });
-const mk = (o: { db?: ChatDb; storage?: ChatStorage; fetch?: typeof fetch; prepared?: any; prepareError?: { code?: string; message: string }; envOver?: Record<string, string>; overview?: any } = {}) => {
+const mk = (o: { db?: ChatDb; storage?: ChatStorage; fetch?: typeof fetch; prepared?: any; prepareError?: { code?: string; message: string }; envOver?: Record<string, string>; overview?: any; reply?: any; replyThrows?: boolean } = {}) => {
   const { db, calls, enq } = o.db ? { db: o.db, calls: [] as string[], enq: [] as ChatEvent[][] } : fakeDb();
-  const fetches: { url: string; init: RequestInit }[] = []; const logs: string[] = []; const bg: Promise<unknown>[] = [];
+  const fetches: { url: string; init: RequestInit }[] = []; const logs: string[] = []; const bg: Promise<unknown>[] = []; const rpcs: { name: string; args: any }[] = [];
   const deps: Deps = {
     env: env(o.envOver), sleep: async () => undefined, db, storage: o.storage ?? { get: async () => null, put: async () => true }, log: (m) => logs.push(m), background: (w) => { bg.push(w); },
     fetch: (o.fetch ?? (async (url: any, init: any) => { fetches.push({ url: String(url), init }); return new Response(JSON.stringify({ messages: [{ id: "wamid.SENT1" }] }), { status: 200 }); })) as typeof fetch,
-    userRpc: async (_req, name) => {
+    userRpc: async (_req, name, args) => {
+      rpcs.push({ name, args });
+      if (name === "chat_send_reply_context") { if (o.replyThrows) throw new Error("falha de rede simulada"); return { data: o.reply ?? { ok: true, wamid: "wamid.ORIGINAL1" }, error: null }; }
       if (name === "chat_send_prepare" || name === "chat_send_prepare_media") return o.prepareError ? { data: null, error: o.prepareError } : { data: o.prepared ?? prep(), error: null };
       if (name === "chat_overview") return { data: o.overview ?? { accounts: [{ id: "acc1", waba_id: WABA, phone_number_id: PHONE_ID, display_phone: "+1 555 000 1111" }], events: {} }, error: null };
       return { data: null, error: { message: "rpc desconhecida" } };
     } };
-  return { handle: createHandler(deps), calls, enq, fetches, logs, bg };
+  return { handle: createHandler(deps), calls, enq, fetches, logs, bg, rpcs };
 };
 const signed = async (payload: unknown, secret = APP_SECRET) => { const raw = new TextEncoder().encode(JSON.stringify(payload)); return { raw, sig: await signBody(raw, secret) }; };
 const post = (route: string, body: BodyInit, headers: Record<string, string> = {}) => new Request(`https://projeto.supabase.co/functions/v1/hp-chat/${route}`, { method: "POST", body, headers });
@@ -396,5 +398,65 @@ describe("recebimento: processamento dos arquivos pendentes", () => {
     const r = await h.handle(new Request("https://projeto.supabase.co/functions/v1/hp-chat/media/retry", { method: "POST", body: JSON.stringify({ media_id: MEDIA_ID }), headers: { authorization: "Bearer jwt" } }));
     expect(r.status).toBe(400); expect(calls).toHaveLength(0);       // rpc desconhecida no teste = rejeitada
     expect((await h.handle(new Request("https://projeto.supabase.co/functions/v1/hp-chat/media/retry", { method: "POST", body: "{}", headers: { authorization: "Bearer jwt" } }))).status).toBe(400);
+  });
+});
+
+describe("citação (responder a uma mensagem específica)", () => {
+  const ORIG = "99999999-9999-4999-8999-999999999999";
+  it("texto: liga a mensagem à original no banco e a Meta recebe context.message_id", async () => {
+    const m = mk(); const j = await (await m.handle(sendReq({ reply_to: ORIG }))).json();
+    expect(j).toMatchObject({ ok: true, status: "accepted" });
+    expect(m.rpcs.find((r) => r.name === "chat_send_reply_context")?.args).toEqual({ p_message: MSG, p_reply_to: ORIG });
+    expect(JSON.parse(String(m.fetches[0].init.body))).toMatchObject({ type: "text", text: { body: "Oi" }, context: { message_id: "wamid.ORIGINAL1" } });
+  });
+  it("sem reply_to: nenhuma chamada de citação e nenhum context", async () => {
+    const m = mk(); await m.handle(sendReq());
+    expect(m.rpcs.some((r) => r.name === "chat_send_reply_context")).toBe(false); expect(JSON.parse(String(m.fetches[0].init.body))).not.toHaveProperty("context");
+  });
+  it("original sem identificador do WhatsApp (mensagem antiga/manual): envia normalmente, sem context", async () => {
+    const m = mk({ reply: { ok: true, wamid: null } }); const j = await (await m.handle(sendReq({ reply_to: ORIG }))).json();
+    expect(j).toMatchObject({ ok: true }); expect(JSON.parse(String(m.fetches[0].init.body))).not.toHaveProperty("context");
+  });
+  it("banco recusa a citação (outra conversa, nota): a mensagem sai mesmo assim, sem context", async () => {
+    const m = mk({ reply: { ok: false, reason: "original" } }); const j = await (await m.handle(sendReq({ reply_to: ORIG }))).json();
+    expect(j).toMatchObject({ ok: true }); expect(JSON.parse(String(m.fetches[0].init.body))).not.toHaveProperty("context");
+  });
+  it("falha ao registrar a citação NUNCA impede o envio (e não vaza segredo no log)", async () => {
+    const m = mk({ replyThrows: true }); const j = await (await m.handle(sendReq({ reply_to: ORIG }))).json();
+    expect(j).toMatchObject({ ok: true, status: "accepted" }); expect(m.fetches).toHaveLength(1); expect(m.logs.join(" ")).not.toContain(TOKEN);
+  });
+  it("reply_to que não é UUID é ignorado", async () => {
+    const m = mk(); await m.handle(sendReq({ reply_to: "wamid.QUALQUER; drop table" }));
+    expect(m.rpcs.some((r) => r.name === "chat_send_reply_context")).toBe(false); expect(JSON.parse(String(m.fetches[0].init.body))).not.toHaveProperty("context");
+  });
+  it("identificador de WhatsApp suspeito devolvido pelo banco não vira context", async () => {
+    const m = mk({ reply: { ok: true, wamid: "x y; <script>" } }); await m.handle(sendReq({ reply_to: ORIG }));
+    expect(JSON.parse(String(m.fetches[0].init.body))).not.toHaveProperty("context");
+  });
+  it("modelo (template) não leva citação", async () => {
+    const m = mk({ prepared: prep({ kind: "template", template_name: "lembrete", language: "pt_BR" }) });
+    await m.handle(post("send", JSON.stringify({ conversation_id: CONV, request_id: REQ, kind: "template", template_id: ORIG, variables: [], reply_to: ORIG }), { authorization: "Bearer jwt-do-atendente" }));
+    expect(m.rpcs.some((r) => r.name === "chat_send_reply_context")).toBe(false);
+  });
+  it("arquivo: a citação vale também para mídia", async () => {
+    const MEDIA = "55555555-5555-4555-8555-555555555555";
+    const prepared = { ok: true, duplicate: false, message_id: MSG, to: "5511988880001", phone_number_id: PHONE_ID, kind: "media", caption: null, media: { id: MEDIA, type: "image", mime: "image/png", filename: "a.png", path: "o/u/c/a.png", size: 8, voice: false } };
+    const calls: { url: string; body: any }[] = [];
+    const f = (async (url: any, init: any) => { const path = new URL(String(url)).pathname; calls.push({ url: path, body: init.body }); return new Response(JSON.stringify(path.endsWith("/media") ? { id: "987654321098" } : { messages: [{ id: "wamid.SENT2" }] }), { status: 200 }); }) as typeof fetch;
+    const m = mk({ prepared, fetch: f, storage: { get: async () => new Uint8Array([1, 2, 3]), put: async () => true } });
+    const j = await (await m.handle(post("send", JSON.stringify({ conversation_id: CONV, request_id: REQ, kind: "media", media_id: MEDIA, reply_to: ORIG }), { authorization: "Bearer jwt" }))).json();
+    expect(j).toMatchObject({ ok: true }); expect(JSON.parse(String(calls[calls.length - 1].body))).toMatchObject({ type: "image", context: { message_id: "wamid.ORIGINAL1" } });
+  });
+});
+
+describe("recebimento: citação feita pelo contato", () => {
+  it("o identificador da mensagem citada (context.id) vai para o evento como reply_to", () => {
+    const { events } = parseEvents(msgPayload({ messages: [{ from: "5511988880001", id: "wamid.HBgMAAA222", timestamp: "1766000000", type: "text", text: { body: "Pode ser terça" }, context: { from: "5511999990000", id: "wamid.QUOTED1" } }] }));
+    expect(events[0].payload).toMatchObject({ text: "Pode ser terça", reply_to: "wamid.QUOTED1" });
+  });
+  it("sem citação não há reply_to; identificador estranho é descartado", () => {
+    expect(parseEvents(msgPayload()).events[0].payload).not.toHaveProperty("reply_to");
+    const { events } = parseEvents(msgPayload({ messages: [{ from: "5511988880001", id: "wamid.HBgMAAA333", timestamp: "1766000000", type: "text", text: { body: "oi" }, context: { id: "<b>x</b> y" } }] }));
+    expect(events[0].payload).not.toHaveProperty("reply_to");
   });
 });

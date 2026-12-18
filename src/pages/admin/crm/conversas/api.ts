@@ -17,7 +17,7 @@ export interface InboxCounts { mine: number; queue: number; unread: number }
 export type ChatStatus = "queued" | "sending" | "accepted" | "sent" | "delivered" | "read" | "failed" | "received";
 export interface ConvMessage {
   id: string; direction: "inbound" | "outbound" | "note" | "system"; body: string; delivery: "registered" | "whatsapp_opened" | "whatsapp_cloud"; author_user_id: string | null; created_at: string;
-  status: ChatStatus | null; error_message: string | null; message_type: string | null; template_name: string | null;
+  status: ChatStatus | null; error_message: string | null; message_type: string | null; template_name: string | null; reply_to_id: string | null;
 }
 /** Resposta do banco para a conversa: o compositor do HP Chat só aparece quando `enabled` (conta ativa na unidade e liberada para quem está olhando). */
 export interface ChatTemplate { id: string; name: string; language: string; body_text: string; variable_count: number }

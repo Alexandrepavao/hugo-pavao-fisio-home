@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowDown, Lock } from "lucide-react";
+import { AlertCircle, ArrowDown, Copy, Lock, Reply } from "lucide-react";
 import { type ConvMessage } from "./api";
 import { TZ, startsGroup, tickOf } from "./lib";
 import { TickIcon } from "./ConversationList";
@@ -9,6 +9,9 @@ import { isMediaMarker, type ChatMedia } from "./media";
 /** Arquivos por mensagem + ações (tentar de novo, resposta pronta). */
 export interface MediaCtx { byMsg: Map<string, ChatMedia[]>; onRetry: (m: ChatMedia) => void; onQuickReply: (t: string) => void; retryingId: string | null }
 
+/** Resposta a uma mensagem específica (citação) e ações da mensagem. `lookup` devolve quem falou e o texto da original (ou nada, se ela não foi carregada). */
+export interface QuoteCtx { canReply: boolean; onReply: (m: ConvMessage) => void; onCopy: (m: ConvMessage) => void; lookup: (id: string) => { who: string; text: string } | undefined; onJump: (id: string) => void }
+
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: TZ });
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
 const dayLabel = (iso: string) => {
@@ -17,7 +20,8 @@ const dayLabel = (iso: string) => {
   return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }), timeZone: TZ });
 };
 
-const Message = ({ m, authorName, first, mine, media }: { m: ConvMessage; authorName: string; first: boolean; mine: boolean; media?: MediaCtx }) => {
+const Message = ({ m, authorName, first, mine, media, quote }: { m: ConvMessage; authorName: string; first: boolean; mine: boolean; media?: MediaCtx; quote?: QuoteCtx }) => {
+  const [acts, setActs] = useState(false);   // celular: toque na bolha mostra Responder/Copiar logo abaixo
   if (m.direction === "system") return <li className="cv-sys" data-testid="msg-system">{m.body} · {hhmm(m.created_at)}</li>;
   if (m.direction === "note") {
     return (
@@ -32,22 +36,40 @@ const Message = ({ m, authorName, first, mine, media }: { m: ConvMessage; author
   const tag = out
     ? (m.delivery === "whatsapp_opened" ? "WhatsApp aberto · sem confirmação de entrega" : m.delivery === "registered" ? "Registrada manualmente" : m.template_name ? `Modelo ${m.template_name}` : "")
     : (m.delivery === "registered" ? "Resposta registrada manualmente" : "");
+  const orig = m.reply_to_id ? quote?.lookup(m.reply_to_id) : undefined;
+  const canReplyHere = !!quote?.canReply && m.status !== "failed";
   return (
-    <li className="contents">
-      <div className="cv-m" data-testid={`msg-${m.direction}`} data-status={m.status ?? undefined} data-d={m.direction} data-first={first ? "1" : "0"} data-failed={failed ? "1" : "0"} style={{ display: "block" }}>
+    <li className="contents" data-mid={m.id}>
+      <div className="cv-m" data-testid={`msg-${m.direction}`} data-status={m.status ?? undefined} data-d={m.direction} data-first={first ? "1" : "0"} data-act={quote ? "1" : undefined} onClick={(e) => { if (!quote || (e.target as HTMLElement).closest("button, a, audio, video")) return; if (window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches) setActs((v) => !v); }} data-failed={failed ? "1" : "0"} style={{ display: "block" }}>
+        {quote && (m.direction === "inbound" || m.direction === "outbound") && (
+          <div className="cv-act" role="group" aria-label="Ações da mensagem">
+            {canReplyHere && <button type="button" onClick={() => quote.onReply(m)} aria-label="Responder a esta mensagem" title="Responder" data-testid="msg-reply"><Reply size={15} aria-hidden /></button>}
+            <button type="button" className="cv-act-copy" onClick={() => quote.onCopy(m)} aria-label="Copiar texto da mensagem" title="Copiar" data-testid="msg-copy"><Copy size={14} aria-hidden /></button>
+          </div>
+        )}
+        {m.reply_to_id && (
+          orig ? <button type="button" className="cv-quote" onClick={() => quote?.onJump(m.reply_to_id!)} data-testid="msg-quote" aria-label={`Ir para a mensagem citada de ${orig.who}`}><b>{orig.who}</b><span>{orig.text}</span></button>
+               : <p className="cv-quote cv-quote-gone" data-testid="msg-quote-missing">Mensagem anterior</p>
+        )}
         {files.map((f) => <MediaView key={f.id} m={f} onRetry={media!.onRetry} onQuickReply={media!.onQuickReply} retrying={media!.retryingId === f.id} />)}
         {(!files.length || !isMediaMarker(m.body)) && <p>{m.body}</p>}
         {tag && <p className="cv-tag">{tag}</p>}
         {failed && <p className="cv-failtxt" role="alert"><AlertCircle aria-hidden />Não enviada{m.error_message ? `: ${m.error_message}` : ""}</p>}
         <span className="cv-ft">{out && !mine && <span>{authorName.split(" ")[0]} · </span>}{hhmm(m.created_at)}{tick && tick !== "failed" && <span className={tick === "read" ? "rd" : undefined} style={{ display: "inline-flex" }}><TickIcon tick={tick} size={17} /></span>}{failed && <AlertCircle className="fl" aria-label="Não enviada" />}</span>
       </div>
+      {quote && acts && (
+        <div className="cv-actbar" data-d={m.direction} role="group" aria-label="Ações da mensagem">
+          {canReplyHere && <button type="button" onClick={() => { setActs(false); quote.onReply(m); }} data-testid="msg-reply-m"><Reply size={15} aria-hidden />Responder</button>}
+          <button type="button" onClick={() => { setActs(false); quote.onCopy(m); }} data-testid="msg-copy-m"><Copy size={14} aria-hidden />Copiar</button>
+        </div>
+      )}
     </li>
   );
 };
 
 /** Histórico da conversa: separadores de data, grupos por remetente, rolagem própria, “carregar anteriores”, botão de ir para o fim e aviso de mensagens novas enquanto a pessoa lê o passado. */
-const MessageList = ({ conversationId, messages, loading, hasOlder, loadingOlder, onOlder, nameOf, myId, media }: {
-  conversationId: string; messages: ConvMessage[]; loading: boolean; hasOlder: boolean; loadingOlder: boolean; onOlder: () => void; nameOf: (uid: string | null) => string; myId: string | null; media?: MediaCtx;
+const MessageList = ({ conversationId, messages, loading, hasOlder, loadingOlder, onOlder, nameOf, myId, media, quote }: {
+  conversationId: string; messages: ConvMessage[]; loading: boolean; hasOlder: boolean; loadingOlder: boolean; onOlder: () => void; nameOf: (uid: string | null) => string; myId: string | null; media?: MediaCtx; quote?: QuoteCtx;
 }) => {
   const box = useRef<HTMLDivElement>(null); const stick = useRef(true); const anchor = useRef<number | null>(null);
   const prev = useRef<{ conv: string; first?: string; last?: string }>({ conv: "" });
@@ -66,6 +88,11 @@ const MessageList = ({ conversationId, messages, loading, hasOlder, loadingOlder
   // conteúdo que cresce depois (imagens, fontes) não deve soltar quem está acompanhando o fim
   useEffect(() => { const el = box.current; if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => { if (stick.current) el.scrollTop = el.scrollHeight; }); ro.observe(el); return () => ro.disconnect(); }, [conversationId]);
 
+  /** Rola até a mensagem original e a destaca por um instante (só se ela estiver carregada). */
+  const jump = (id: string) => {
+    const el = box.current?.querySelector<HTMLElement>(`[data-mid="${id}"] .cv-m`); if (!el) { quote?.onJump(id); return; }
+    el.scrollIntoView({ block: "center", behavior: "smooth" }); el.setAttribute("data-flash", "1"); window.setTimeout(() => el.removeAttribute("data-flash"), 1600);
+  };
   const onScroll = () => { const el = box.current; if (!el) return; const dist = el.scrollHeight - el.scrollTop - el.clientHeight; stick.current = dist < 80; setAway(dist > 240); if (dist < 80) setFresh(0); };
   const loadOlder = () => { anchor.current = box.current ? box.current.scrollHeight - box.current.scrollTop : null; onOlder(); };
 
@@ -78,7 +105,7 @@ const MessageList = ({ conversationId, messages, loading, hasOlder, loadingOlder
           {messages.map((m, i, all) => (
             <Fragment key={m.id}>
               {(i === 0 || dayKey(all[i - 1].created_at) !== dayKey(m.created_at)) && <li className="contents"><span className="cv-day" data-testid="msg-date">{dayLabel(m.created_at)}</span></li>}
-              <Message m={m} authorName={nameOf(m.author_user_id)} mine={m.author_user_id === myId} first={startsGroup(all[i - 1], m)} media={media} />
+              <Message m={m} authorName={nameOf(m.author_user_id)} mine={m.author_user_id === myId} first={startsGroup(all[i - 1], m)} media={media} quote={quote ? { ...quote, onJump: jump } : undefined} />
             </Fragment>
           ))}
         </ol>

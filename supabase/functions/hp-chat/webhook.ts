@@ -64,7 +64,7 @@ export function parseEvents(payload: any): { events: ChatEvent[]; ignored: numbe
         const from = digitsOf(m?.from); const id = String(m?.id ?? "");
         if (!from || !WAMID.test(id)) { ignored++; continue; }
         const b = messageBody(m);
-        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null, ...(b.media ? { media: b.media } : {}) } });
+        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null, ...(b.media ? { media: b.media } : {}), ...(WAMID.test(String(m?.context?.id ?? "")) ? { reply_to: String(m.context.id) } : {}) } });   // citação feita pelo contato
       }
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
         const id = String(s?.id ?? ""); const st = String(s?.status ?? "");
