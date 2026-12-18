@@ -3,6 +3,8 @@
 //   mock  → não envia nada; devolve "simulado".
 //   teste → envia SOMENTE para o destinatário de teste configurado (nunca para o endereço real do item) e marca o assunto com [TESTE].
 //   real  → envia ao destinatário do item; exige chave do Resend, remetente verificado e confirmação explícita no ambiente.
+// Reaproveita a infraestrutura de e-mail que já existe no Hub: RESEND_API_KEY e EMAIL_FROM (domínio hpfisioterapia.com.br). Nenhum secret novo é obrigatório;
+// os disparos reais continuam DESLIGADOS: sem CHAT_NOTIFY_MODE e CHAT_NOTIFY_CONFIRM explícitos o modo é sempre "mock".
 // Segredos (chave do Resend) vêm do ambiente da função; nunca vão para o banco, para o texto do erro nem para o log.
 
 export type NotifyMode = "mock" | "teste" | "real";
@@ -16,7 +18,7 @@ export const isEmail = (v: unknown): v is string => typeof v === "string" && v.l
 /** Lê a configuração do ambiente. Qualquer valor inesperado cai em "mock" (o mais seguro). */
 export function notifyConfig(env: Record<string, string | undefined>): NotifyConfig {
   const m = (env.CHAT_NOTIFY_MODE ?? "mock").toLowerCase();
-  const apiKey = env.RESEND_API_KEY || undefined; const from = env.CHAT_NOTIFY_FROM || undefined; const testRecipient = env.CHAT_NOTIFY_TEST_RECIPIENT || undefined;
+  const apiKey = env.RESEND_API_KEY || undefined; const from = env.CHAT_NOTIFY_FROM || env.EMAIL_FROM || undefined; const testRecipient = env.CHAT_NOTIFY_TEST_RECIPIENT || undefined;
   if (m === "teste" && isEmail(testRecipient) && apiKey && from) return { mode: "teste", apiKey, from, testRecipient };
   if (m === "real" && env.CHAT_NOTIFY_CONFIRM === "ENVIAR_DE_VERDADE" && apiKey && from) return { mode: "real", apiKey, from };
   return { mode: "mock" };

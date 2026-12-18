@@ -16,6 +16,8 @@ describe("configuração", () => {
   });
   it("real exige confirmação explícita além da chave e do remetente", () => {
     const base = { CHAT_NOTIFY_MODE: "real", RESEND_API_KEY: KEY, CHAT_NOTIFY_FROM: "hp@exemplo.com" };
+    expect(notifyConfig({ CHAT_NOTIFY_MODE: "real", CHAT_NOTIFY_CONFIRM: "ENVIAR_DE_VERDADE", RESEND_API_KEY: KEY, EMAIL_FROM: "HP Group <contato@hpfisioterapia.com.br>" })).toMatchObject({ mode: "real", from: "HP Group <contato@hpfisioterapia.com.br>" });   // reaproveita EMAIL_FROM
+    expect(notifyConfig({ RESEND_API_KEY: KEY, EMAIL_FROM: "HP Group <contato@hpfisioterapia.com.br>" }).mode).toBe("mock");   // só ter a chave e o remetente do Hub NUNCA liga o envio
     expect(notifyConfig(base).mode).toBe("mock"); expect(notifyConfig({ ...base, CHAT_NOTIFY_CONFIRM: "ENVIAR_DE_VERDADE" }).mode).toBe("real");
   });
   it("e-mail válido", () => { expect(isEmail("a@b.com")).toBe(true); expect(isEmail("a@b")).toBe(false); expect(isEmail("a b@c.com")).toBe(false); expect(isEmail(null)).toBe(false); });
