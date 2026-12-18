@@ -9,11 +9,19 @@ Dev `fsvtzowcwhvwtluwrhnb` (nunca produção `wfqkjrpqkaarpavjheoj`) · migratio
 
 | Etapa | Branch / PR | Estado |
 |---|---|---|
-| 02.6.1 base de custos | `feat/hp-chat-02-6-1-custos` · PR #83 | **pronta**; preview publicado 18/12 (commit 8c13d40); acrescentado depois: estimativa de modelos fora da janela, correções pelas regras oficiais (ver abaixo) |
-| 02.6.2 Central completa | (a criar) `feat/hp-chat-02-6-2-central` | pendente |
-| 02.6.3 orçamentos e alertas | (a criar) | pendente |
-| 02.6.4 dados oficiais da Meta | (a criar) | pendente |
-| 02.7 conciliação financeira | (a criar) | pendente |
+| 02.6.1 base de custos | `feat/hp-chat-02-6-1-custos` · [PR #83](https://github.com/Alexandrepavao/hugo-pavao-fisio-home/pull/83) | **pronta** (Dev + preview) · migration 259 |
+| 02.6.2 Central completa | `feat/hp-chat-02-6-2-central` · [PR #84](https://github.com/Alexandrepavao/hugo-pavao-fisio-home/pull/84) | **pronta** · migration 260 · commit aef5087 |
+| 02.6.3 orçamentos e alertas | `feat/hp-chat-02-6-3-orcamentos` · [PR #85](https://github.com/Alexandrepavao/hugo-pavao-fisio-home/pull/85) | **pronta** · migration 261 · commit 7fbc90e |
+| 02.6.4 dados oficiais da Meta | `feat/hp-chat-02-6-4-meta` · [PR #86](https://github.com/Alexandrepavao/hugo-pavao-fisio-home/pull/86) | **pronta** · migration 262 · commit 2482b9d (dados reais indisponíveis no Dev; simulação identificada) |
+| 02.7 conciliação financeira | `feat/hp-chat-02-7-conciliacao` · [PR #87](https://github.com/Alexandrepavao/hugo-pavao-fisio-home/pull/87) | **pronta** · migration 263 · commit 00197ba |
+
+PRs empilhados (cada um sobre o anterior; o #83 é o único com base `main`). Ordem de publicação: #83 → #84 → #85 → #86 → #87, ou publicar a ponta (#87) de uma vez após mesclar a pilha. **Nada foi publicado em produção.**
+
+## Próximo passo exato
+Aguardar a decisão do responsável sobre publicar em produção (ver `relatorio-executivo-sprint-02.md`, seção Plano de publicação). Nenhuma etapa independente restante na Sprint 02. Sprint 03+ **não** iniciada.
+
+## Testes (última rodada, 18–19/12/2026)
+SQL no Dev: N57 88 · N57_site_heart 16 · N64 23 · N66 23 · N67 58 · N68 7 · N69 64 · N70 25 · N71 49 · N72 83 · N73 29 · N74 37 · N75 29 · **N76 75**, todos 0 falha. Vitest 36 arquivos / 465 testes. tsc limpo · ESLint 0 erros · build OK. E2E: N72 13/13, N77 8/8, N65+N66+N67+N68+N71 34/34.
 
 ## Auditoria: o que a 02.6.1 já entregou das etapas seguintes (não refazer)
 - 02.6.2 (parcial): Visão geral com orçamento, hoje/ontem/mês/mês anterior/projeção/franquia, níveis estimado·classificado·conciliado·faturado, gráficos (dia, categoria, gratuitas×tarifadas), filtros período/unidade/atendente, detalhe por clique no dia, tabelas por atendente/unidade/lead/conversa, tarifas (vigentes/futuras/histórico/fontes), conta de cobrança.
@@ -38,3 +46,4 @@ Dev **não tem** segredos de WhatsApp (só `META_*` do Meta Growth); a produçã
 
 ## Log
 - 18/12 noite: PR #83 (02.6.1) aberto; preview publicado; N72 83 OK; Vitest 183 (funções); E2E N72 7/7.
+- 19/12 madrugada: 02.6.2, 02.6.3, 02.6.4 e 02.7 concluídas no Dev; PRs #84–#87 abertos (empilhados); defeito achado pelo E2E da 02.7 e corrigido (política de apagar documento do bucket → `private.chat_doc_in_use`); lista de migrations para produção: 259–263 (ver relatório).
