@@ -493,7 +493,10 @@ begin
   return jsonb_build_object('ok', true, 'payables', cardinality(ids), 'note', 'Contas criadas EM ABERTO. Nenhum pagamento foi feito e a DRE (regime de caixa) não mudou.');
 end $$;
 
-revoke all on function private.chat_fin_ok(), private.chat_fin_manager(), private.chat_append_only(), private.chat_recon_settings_of(uuid), private.chat_recon_row(uuid, date), private.chat_recon_calc(uuid, date), private.chat_recon_touch(uuid, date, text, text, jsonb), private.chat_proposal_issues(uuid, uuid) from public, anon, authenticated;
+revoke all on function private.chat_fin_manager(), private.chat_append_only(), private.chat_recon_settings_of(uuid), private.chat_recon_row(uuid, date), private.chat_recon_calc(uuid, date), private.chat_recon_touch(uuid, date, text, text, jsonb), private.chat_proposal_issues(uuid, uuid) from public, anon, authenticated;
+-- chat_fin_ok NÃO entra no revoke acima: as políticas do bucket a executam com o papel de quem pediu (só devolve verdadeiro/falso). Defeito achado no teste de rollback/reaplicação: o revoke final apagava o grant do início do arquivo.
+revoke all on function private.chat_fin_ok() from public, anon;
+grant execute on function private.chat_fin_ok() to authenticated;
 revoke all on function public.chat_recon_settings_get(), public.chat_recon_settings_save(bigint, numeric, boolean), public.chat_invoice_check(text, text, text), public.chat_invoice_import(jsonb), public.chat_invoice_list(), public.chat_invoice_doc_access(uuid),
   public.chat_recon_overview(int), public.chat_recon_detail(date), public.chat_recon_adjust(date, text, bigint, text), public.chat_recon_review(date, boolean, text), public.chat_recon_close(date, text), public.chat_recon_reopen(date, text),
   public.chat_expense_proposal_build(uuid), public.chat_expense_proposals_list(), public.chat_expense_proposal_review(uuid, text, text), public.chat_expense_chart_ensure(), public.chat_expense_proposal_convert(uuid) from public, anon;

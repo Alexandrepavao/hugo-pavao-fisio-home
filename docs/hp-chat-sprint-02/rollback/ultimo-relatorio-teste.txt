@@ -1,0 +1,123 @@
+Teste de rollback 259–263 em transação descartável do Dev — 2026-12-18
+OK=121 FALHA=0
+[OK] as 7 tabelas têm RLS e ninguém acessa direto
+[OK] permissões de execução (o cálculo interno não é exposto)
+[OK] bucket de documentos é privado, com limite de 10 MB e 3 políticas
+[OK] comercial não acessa a conciliação
+[OK] papel de financeiro, sem ser administrador do HP Chat, também não acessa (o HP Chat continua restrito a administradores)
+[OK] mês atual sem dados = aguardando dados; meses passados com consumo e sem fatura = aguardando fatura
+[OK] valores do mês 1 (estimado, classificado, cobertura) e pendência “sem fatura”
+[OK] mês atual só com estimativa = estimado
+[OK] tudo classificado pela Meta = classificado
+[OK] custo da Meta incompleto (nulo) não confere o mês
+[OK] custo da Meta dentro da tolerância da estimativa = conferido com analytics
+[OK] fatura em reais, mês inteiro e dentro da tolerância → conciliado
+[OK] composição em micros inteiros: original 1,70 − créditos 0,05 = líquido 1,65; com impostos 1,82
+[OK] diferença restante de 0,0132 dentro da tolerância de 0,05; todos os dias cobertos
+[OK] importar de novo a mesma fatura (ou com caixa/espaços diferentes) é recusado
+[OK] período em dois meses, total que não confere, moeda sem câmbio, número inválido, crédito negativo e dados incompletos são recusados
+[OK] nada foi gravado pelas tentativas recusadas
+[OK] consumo de 0,3217 contra fatura de 2,00 = divergente
+[OK] fatura de 15 dias: compara só as mensagens da janela (2 de 7) e fica parcialmente conciliada
+[OK] dólar: 0,333333 × 5,1234 = 1.707.798 micros (arredondado uma vez e congelado, com a fonte do câmbio)
+[OK] valor com 7 casas decimais é aceito e arredondado para micros inteiros
+[OK] sem erro de ponto flutuante (1,0000005 → 1.000.001)
+[OK] documento inexistente ou de outra organização é recusado
+[OK] fatura com documento é importada
+[OK] o mesmo documento (pelo SHA-256) não entra duas vezes, mesmo com outro número
+[OK] bucket privado: gestor grava e lê na pasta da própria organização e não grava na de outra
+[OK] bucket privado: comercial não grava nem enxerga documentos
+[OK] bucket privado: outra organização não enxerga os documentos
+[OK] acesso ao documento devolve só o caminho (a assinatura temporária sai do bucket privado); fatura sem documento avisa
+[OK] abrir documento e importar fatura ficam na auditoria
+[OK] o razão continua só com os níveis estimado e classificado (nenhum valor individual marcado como faturado)
+[OK] tolerância inválida é recusada; a conversão nasce desligada
+[OK] tolerância zero: a diferença de 0,0132 passa a ser divergente
+[OK] tolerância padrão: volta a conciliado
+[OK] proposta: R$ 1,82 em centavos, rateada em 2 unidades
+[OK] rateio 75 + 107 = 182 (a sobra vai para a maior fração); fornecedor, categoria e subcategoria preenchidos; centro de custo por unidade
+[OK] validação contra o plano de contas: categoria ausente e conversão desligada bloqueiam; subcategoria e centros de custo ausentes só avisam
+[OK] sem aprovação humana não converte
+[OK] devolver exige motivo; ação inválida é recusada
+[OK] aprovada, mas a conversão desligada e a categoria ausente impedem o lançamento
+[OK] administrador de operações não cria categoria nem liga a conversão (mas ajusta a tolerância)
+[OK] o gestor cria a categoria uma única vez
+[OK] categoria criada como despesa operacional
+[OK] com tudo certo, a conversão ainda depende de estar ligada
+[OK] convertida em 2 contas a pagar (uma por unidade)
+[OK] contas EM ABERTO, soma 1,82, competência do mês da fatura, só uma com centro de custo (a outra foi avisada)
+[OK] nada foi pago nem cancelado (a DRE por caixa só lê contas pagas, então não muda)
+[OK] converter de novo, refazer ou descartar uma proposta convertida é recusado (sem duplicar lançamento)
+[OK] o banco também impede uma segunda proposta para a mesma fatura
+[OK] fatura parcial: proposta de 0,07 rateada só pela janela da fatura (1 unidade)
+[OK] mês parcialmente conciliado: a conversão é bloqueada pela conciliação
+[OK] nenhuma conta a mais foi criada
+[OK] não se ajusta mês sem fatura
+[OK] ajuste exige tipo, valor e justificativa
+[OK] divergente não fecha sem justificativa escrita; mês fora de conciliado/divergente não fecha
+[OK] colocar em revisão muda o estado
+[OK] sair da revisão volta ao estado calculado
+[OK] ajuste parcial reduz a diferença, que continua acima da tolerância
+[OK] ajustes justificados fecham a diferença: conciliado
+[OK] o histórico mostra quem ajustou, quando e por quê
+[OK] ajustes, eventos e faturas são registros históricos: não se altera nem se apaga
+[OK] mês conciliado fecha com retrato gravado
+[OK] mês fechado continua mostrando o retrato (mensagens novas não reescrevem o passado)
+[OK] mês fechado não aceita ajuste, revisão nem novo fechamento
+[OK] administrador de operações não reabre mês fechado
+[OK] reabertura exige justificativa e mês fechado
+[OK] o gestor reabre com justificativa
+[OK] reaberto: recalcula com a mensagem nova e o histórico guarda o fechamento e a reabertura
+[OK] contador de reaberturas e retrato anterior preservado no histórico
+[OK] fecha novamente
+[OK] divergente fecha com justificativa e o estado final fica registrado como divergente
+[OK] outra organização não vê faturas, propostas nem consumo desta
+[OK] duplicidade, documento, proposta e configuração não vazam entre organizações
+[OK] a mesma numeração em outra organização é permitida (a unicidade é por organização)
+[OK] nenhuma mensagem individual foi marcada como faturada ou conciliada
+[OK] cenário-base (N76) sem nenhuma falha
+[OK] cenário tem faturas cadastradas (chat_invoices ≥ 5)
+[OK] cenário tem custos no razão (chat_message_cost ≥ 10)
+[OK] cenário tem orçamentos por unidade/número (chat_budget_scopes ≥ 2)
+[OK] cenário tem alertas de orçamento (chat_budget_scope_alerts ≥ 1)
+[OK] cenário tem e-mails simulados na fila (chat_notify_outbox ≥ 1)
+[OK] cenário tem ajustes financeiros (chat_recon_adjustments ≥ 1)
+[OK] cenário tem propostas de despesa (chat_expense_proposals ≥ 2)
+[OK] cenário tem linhas de proposta (chat_expense_proposal_lines ≥ 1)
+[OK] cenário tem conciliações (chat_reconciliations ≥ 2)
+[OK] cenário tem eventos de conciliação (chat_recon_events ≥ 2)
+[OK] cenário tem dados Meta simulados (chat_meta_pricing ≥ 1)
+[OK] cenário tem execuções Meta (chat_meta_runs ≥ 1)
+[OK] cenário tem contas a pagar convertidas e histórico de auditoria do HP Chat
+[OK] A1: nenhum dado foi apagado (todas as tabelas com a mesma contagem; a auditoria só cresce)
+[OK] A1: conversão financeira, sincronização automática e e-mail ficam desligados
+[OK] A1: chat_send_accepted e chat_apply_status voltam EXATAMENTE às definições de produção anteriores (md5 igual)
+[OK] A1: nenhum objeto fora do HP Chat 02.6/02.7 foi alterado (esquema idêntico ao anterior, exceto as permissões das RPCs novas e as duas funções restauradas)
+[OK] A1: as RPCs novas ficam fechadas (42501) para o gestor — a funcionalidade está desativada, os dados continuam guardados
+[OK] A1: o fluxo de envio/status não toca mais o razão de custos (nenhuma mensagem nova gera custo)
+[OK] A1: o envio continua funcionando (service_role mantém EXECUTE em chat_send_accepted)
+[OK] A2: depois de reativar, o esquema e as permissões ficam IDÊNTICOS ao original (funções, colunas, índices, gatilhos, políticas)
+[OK] A2: o gestor volta a ver Conciliação, Custos e as faturas já cadastradas (nenhum dado se perdeu)
+[OK] A2: a conversão em contas a pagar NÃO é religada sozinha
+[OK] A2: os desligamentos de configuração permanecem até decisão manual
+[OK] rollback 263: todas as tabelas e funções criadas pela 263 foram removidas
+[OK] rollback 263: contas a pagar convertidas, categoria, auditoria, mensagens, eventos e números continuam intactos
+[OK] após o rollback 263: Meta (262), orçamentos (261) e custos (259) continuam funcionando
+[OK] rollback 262: todas as tabelas e funções criadas pela 262 foram removidas
+[OK] rollback 262: contas a pagar convertidas, categoria, auditoria, mensagens, eventos e números continuam intactos
+[OK] após o rollback 262: orçamentos (261), Central (260) e custos (259) continuam funcionando
+[OK] rollback 261: todas as tabelas e funções criadas pela 261 foram removidas
+[OK] rollback 261: contas a pagar convertidas, categoria, auditoria, mensagens, eventos e números continuam intactos
+[OK] após o rollback 261: orçamento global, alertas (versão da 259), Central (260) e custos continuam funcionando
+[OK] rollback 260: todas as tabelas e funções criadas pela 260 foram removidas
+[OK] rollback 260: contas a pagar convertidas, categoria, auditoria, mensagens, eventos e números continuam intactos
+[OK] após o rollback 260: custos, orçamento e faturamento (259) continuam funcionando
+[OK] rollback 259: todas as tabelas e funções criadas pela 259 foram removidas
+[OK] rollback 259: contas a pagar convertidas, categoria, auditoria, mensagens, eventos e números continuam intactos
+[OK] após o rollback 259: chat_send_accepted e chat_apply_status idênticos às definições de produção (md5)
+[OK] rollback completo: nada fora do HP Chat 02.6/02.7 foi alterado (a diferença para o original é só o que as migrations 259–263 criaram)
+[OK] rollback completo: as 36 tabelas novas e todas as funções novas sumiram
+[OK] reaplicação 259→263: o esquema fica IDÊNTICO ao original (todas as funções, colunas, índices, gatilhos, políticas e permissões)
+[OK] reaplicação: dados preexistentes preservados e valores iniciais (orçamento, código 55) recriados
+[OK] reaplicação: importar fatura volta a funcionar
+[OK] reaplicação: Conciliação, Custos, Orçamentos e Meta respondem
