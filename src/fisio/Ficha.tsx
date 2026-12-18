@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarClock, CalendarPlus, Gauge, HeartPulse, ListChecks } from "lucide-react";
@@ -9,6 +9,7 @@ import { btnDanger, btnGhost, confirmDialog, errText, Msg, useMsg } from "@/lib/
 import JourneyPanel from "@/pages/admin/JourneyPanel";
 import PlaceEditor from "@/pages/admin/route/PlaceEditor";
 import PhysioJourneyEditor from "@/portal/journey/PhysioJourneyEditor";
+const PostureTab = lazy(() => import("@/postura/PostureTab"));
 import PresentationEntry from "@/pages/apresentacao/PresentationEntry";
 import { PhysioEvolution, type EvolutionData } from "@/portal/Evolution";
 import { PrescriptionManager } from "@/portal/Training";
@@ -16,7 +17,7 @@ import { periodBounds, useHome, usePendingRecords, usePortfolio, type Portfolio 
 import { AppointmentCard, Avatar, AttentionCard, ChartCard, Empty, ErrorBox, FormSection, Kpi, KpiRow, Line, Loading, Meter, Note, Section, StatusPill, TabPanel, Tabs, dateBR, timeBR, type AttentionItem } from "./ui";
 
 export const TABS = [
-  { id: "resumo", label: "Resumo" }, { id: "avaliacao", label: "Avaliação" }, { id: "evolucao", label: "Evolução" },
+  { id: "resumo", label: "Resumo" }, { id: "avaliacao", label: "Avaliação" }, { id: "evolucao", label: "Evolução" }, { id: "postura", label: "Postura" },
   { id: "plano", label: "Plano e exercícios" }, { id: "agenda", label: "Agenda" }, { id: "apresentacao", label: "Apresentação e documentos" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -55,6 +56,7 @@ const Ficha = ({ person }: { person: string }) => {
         {tab === "resumo" && <Summary person={person} p={p} />}
         {tab === "avaliacao" && <div className="fx-stack"><Note>A <b>avaliação guiada</b> (relato, áreas, condições, medidas e plano proposto) é feita na tela própria; aqui ficam objetivos, plano de sessões e reavaliações do acompanhamento.</Note><PresentationEntry person={person} /><JourneyPanel person={person} /></div>}
         {tab === "evolucao" && <div className="fx-stack"><PhysioEvolution person={person} /><PatientRecords person={person} /></div>}
+        {tab === "postura" && <Suspense fallback={<Loading rows={2} h="4rem" />}><PostureTab person={person} name={p.name} /></Suspense>}
         {tab === "plano" && <div className="fx-stack"><PrescriptionManager person={person} /><ContentRelease person={person} /></div>}
         {tab === "agenda" && <AgendaTab person={person} unit={p.unit_id} />}
         {tab === "apresentacao" && <div className="fx-stack"><PhysioJourneyEditor person={person} firstName={firstName} /><PatientQuestions person={person} /></div>}
