@@ -1,6 +1,6 @@
 # HP Chat · Sprint 02.5 — Respostas rápidas, emojis e citação (preview e plano de publicação)
 
-**Status: aprovada pelo responsável em 18/12/2026, condicionada aos ajustes de citação abaixo (feitos e testados no Dev).** A publicação em produção está registrada no fim deste documento.
+**Status: EM PRODUÇÃO desde 18/12/2026 (UTC)**, aprovada pelo responsável em 18/12/2026 condicionada aos ajustes de citação abaixo (feitos e testados). Registro da publicação e da homologação no fim deste documento.
 
 ## Ajustes exigidos pela aprovação (citações)
 1. **Falha ao preparar a citação → nada sai, o rascunho fica e a tela pede confirmação.** A função `hp-chat` passou a conferir a citação **antes** de criar a mensagem (`chat_quote_resolve`, só leitura). Se não der (original não encontrada, nota, mensagem sem identificador do WhatsApp, erro de rede), responde `reason: "citacao"` e **não cria nem envia nada**. A tela mostra “Enviar mesmo assim, sem citar?” com **Enviar sem citação** / **Voltar**; o texto e a citação continuam no compositor. Só com a confirmação a tela reenvia com `sem_citacao: true`.
@@ -42,3 +42,22 @@
 - **Frontend:** *Publish deploy* no deploy anterior (`6b2497699b4b2ae7112b0e78`, 02.4). **Função:** republicar a versão anterior do `hp-chat` (Git, commit `7273f89`).
 - **Banco, passo 1 (sem apagar nada):** [`rollback-258.sql`](rollback-258.sql) devolve `chat_apply_message` à definição da 02.4 em produção (hash `a8ae9299…`, conferido: o resultado no Dev é idêntico ao da produção). Coluna, tabela e funções novas ficam (inofensivas).
 - **Banco, passo 2 (destrutivo, só com autorização expressa):** comentado no mesmo arquivo.
+
+## Publicação (executada em 18/12/2026, UTC)
+1. **Backup completo da produção:** `D:\Claude\backups-hp-group\2026-12-18-03-40-producao-core` (113 arquivos, 7,8 MB; a primeira tentativa caiu por reinício de conexão ANTES de qualquer alteração e foi repetida do zero).
+2. **Migration 258** aplicada (produção: 169 migrations). O aviso de “DROP/TRUNCATE/DELETE” do script foi conferido: são só ações de chave estrangeira (`on delete set null/restrict`), o gatilho de auditoria e um `revoke`; nenhum comando apaga dado.
+3. **Merge da PR #81** → `5cb08e6`. 4. **Frontend** (deploy `6b24ac8333315953feed7679`, `version.json` = `5cb08e61ecf3`, banco de produção). 5. **Função `hp-chat` v11** (`--producao`, a partir da `main`).
+6. **Conferências pós-publicação:** `/send`, `/webhook` e rota desconhecida sem credencial → 401; `media_auto_delete = false`; todas as contas do HP Chat com `rollout = admins` (acesso só de administradores); HP Growth intocado.
+7. **Rollback verificado:** frontend — deploys anteriores prontos no Netlify (02.4: `6b2497699b4b2ae7112b0e78`; 02.3: `6b247dce8567ba0dec5cb969`); função — fonte da v10 no Git (`7273f89`); banco — [`rollback-258.sql`](rollback-258.sql) (passo 1 produz exatamente a definição de produção anterior, hash `a8ae9299…`, conferido no Dev) e o backup acima.
+
+## Homologação em produção (só o número de teste do administrador e arquivos fictícios)
+| Item | Resultado |
+|---|---|
+| Gerenciar respostas rápidas (criar `/homolog025`) | **OK** em produção. |
+| Menu “/” (filtro `/homolog` + Enter insere sem enviar; `{nome}` e `{atendente}` preenchidos) | **OK**. |
+| Emoji pelo seletor | **OK**. |
+| Responder a mensagem (toque na bolha → Responder → barra “Respondendo a Você”) e enviar | **OK**: a Meta aceitou o pedido **com** `context`; a mensagem ficou com `reply_to_id` apontando para a original e o identificador do WhatsApp. |
+| Como a citação aparece no WhatsApp do celular | **Depende do celular do responsável** (não verificado por mim). |
+| Falha de preparo da citação, nota interna, mensagem sem identificador | Cobertos por teste (SQL, Vitest, E2E); **não forçados em produção** para não alterar dado real. |
+
+A resposta rápida de teste `/homolog025` continua cadastrada (visível só a quem acessa o HP Chat, hoje só administradores); arquive-a em *Gerenciar respostas rápidas* quando terminar a homologação.
