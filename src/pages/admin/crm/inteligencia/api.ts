@@ -52,6 +52,15 @@ export interface BizSettings { ctwa_origin_enabled: boolean; ctwa_click_id_enabl
 export interface OriginSummary { enabled: boolean; total: number; ads: number; posts: number; linked_to_imported_ad: number; not_linked: number; contacts: number }
 export interface Revenue { has_data: boolean; period: { from: string; to: string }; [k: string]: unknown }
 
+export type AlertSeverity = "atencao" | "positivo" | "info";
+export interface BizAlert {
+  rule: string; severity: AlertSeverity; title: string; entity: { type: "org" | "campaign" | "ad"; id?: string; name?: string }; indicator: string; current: number | null; previous: number | null; unit: string;
+  sample: number | null; min_sample: number | null; period: { from: string; to: string }; comparison_period: { from: string; to: string } | null; evidence: string[]; action: string;
+}
+export type RuleState = "disparada" | "ok" | "amostra_insuficiente" | "sem_dados";
+export interface AlertRule { rule: string; name: string; when: string; min_sample: string; severity: AlertSeverity }
+export interface Alerts { period: { from: string; to: string }; comparison_period: { from: string; to: string }; model: string; alerts: BizAlert[]; rules: Record<string, { status: RuleState; note: string }>; automatic_actions: false; note: string }
+
 async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> { const { data, error } = await supabase.rpc(name, args); if (error) throw error; return data as T; }
 const clean = (f: Filters) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== null));
 const base = (q: Query) => ({ p_from: q.from, p_to: q.to, p_model: q.model, p_filters: clean(q.filters), p_window: q.window ?? null });
@@ -78,3 +87,5 @@ export const usePeopleSearch = (term: string) => useQuery({
   queryKey: ["biz", "people", term], enabled: term.trim().length >= 2, retry: false,
   queryFn: async () => { const { data, error } = await supabase.from("people").select("id, full_name").ilike("full_name", `%${term.trim().replace(/[%_]/g, "")}%`).order("full_name").limit(10); if (error) throw error; return (data ?? []) as { id: string; full_name: string }[]; },
 });
+export const useAlerts = (q: Query) => useQuery({ queryKey: ["biz", "alerts", q], retry: false, queryFn: () => rpc<Alerts>("biz_alerts", { p_from: q.from, p_to: q.to, p_model: q.model, p_filters: clean(q.filters) }) });
+export const useAlertRules = () => useQuery({ queryKey: ["biz", "alert-rules"], retry: false, staleTime: 300_000, queryFn: () => rpc<AlertRule[]>("biz_alert_rules") });
