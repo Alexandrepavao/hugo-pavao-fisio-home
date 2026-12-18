@@ -13,6 +13,9 @@ import { getDraft, type DraftMode } from "./drafts";
 import { windowInfo } from "./lib";
 import Composer from "./Composer";
 import MessageList from "./MessageList";
+import { useConvMedia, type ChatMedia } from "./media";
+import { callFn } from "../../marketing/mktApi";
+import { STORAGE_ALERT, useStorageOverview } from "./storage";
 import ScheduleDialog from "./ScheduleDialog";
 
 interface ConvRow {
@@ -30,6 +33,7 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
   const [team, setTeam] = useState(false); const [scheduleOpen, setScheduleOpen] = useState(false); const [scheduleText, setScheduleText] = useState("");
   const [reschedId, setReschedId] = useState<string | null>(null); const [reschedAt, setReschedAt] = useState(""); const [limit, setLimit] = useState(PAGE);
   const [now, setNow] = useState(() => Date.now());
+  const [prefill, setPrefill] = useState<{ text: string; n: number }>({ text: "", n: 0 }); const [retryingId, setRetryingId] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   const conv = useQuery({ queryKey: ["crm-conv", id], queryFn: async () => {
@@ -52,6 +56,19 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
     const { data, error } = await supabase.from("crm_conversation_events").select("id, kind, from_user, to_user, actor_user, note, created_at").eq("conversation_id", id).order("created_at", { ascending: false }).limit(60);
     if (error) throw error; return data as unknown as ConvEvent[];
   } });
+  // arquivos da conversa (imagens, áudios, documentos): ligados à mensagem; o estado muda sozinho (baixando → pronto) pelo tempo real
+  const files = useConvMedia(id); const storage = useStorageOverview(isManager);
+  const mediaCtx = useMemo(() => {
+    const byMsg = new Map<string, ChatMedia[]>(); for (const f of files.data ?? []) if (f.message_id) byMsg.set(f.message_id, [...(byMsg.get(f.message_id) ?? []), f]);
+    return { byMsg, retryingId,
+      onQuickReply: (t: string) => setPrefill((p) => ({ text: t, n: p.n + 1 })),
+      onRetry: async (f: ChatMedia) => {
+        setRetryingId(f.id);
+        try { const r = await callFn<{ ok?: boolean; message?: string; done?: number }>("hp-chat", "media/retry", "POST", { media_id: f.id }); if (!r.ok || r.data.ok === false) onMsg.err(r.data.message ?? "Não foi possível tentar de novo agora."); }
+        catch { onMsg.err("Não foi possível tentar de novo agora."); }
+        setRetryingId(null); void qc.invalidateQueries({ queryKey: ["crm-conv-media", id] });
+      } };
+  }, [files.data, retryingId, id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const c = conv.data; const name = c?.person?.full_name ?? "—"; const phone = phoneOf(c?.person?.person_contacts);
   const nameOf = (uid: string | null) => (uid === myId ? "Você" : staff.data?.find((u) => u.user_id === uid)?.name ?? "Equipe");
   const mine = !!c?.participants.some((p) => p.user_id === myId);
@@ -140,9 +157,10 @@ const ConversationThread = ({ id, myId, isManager, onBack, panelOpen, onTogglePa
         </div>
       )}
 
-      <MessageList conversationId={id} messages={list} loading={msgs.isLoading} hasOlder={list.length >= limit} loadingOlder={msgs.isFetching && msgs.isPlaceholderData} onOlder={() => setLimit((n) => n + PAGE)} nameOf={nameOf} myId={myId} />
+      <MessageList conversationId={id} messages={list} loading={msgs.isLoading} hasOlder={list.length >= limit} loadingOlder={msgs.isFetching && msgs.isPlaceholderData} onOlder={() => setLimit((n) => n + PAGE)} nameOf={nameOf} myId={myId} media={mediaCtx} />
 
-      <Composer key={id} conversationId={id} personId={c.person_id} name={name} chat={chat.data} canAct={canAct || unassigned} reply={reply} ownerName={ownerName} assumable={assumable} onAssume={() => void assume()} onPost={post} onSchedule={(t) => { setScheduleText(t); setScheduleOpen(true); }}
+      {isManager && storage.data && storage.data.level !== "ok" && <p className="cv-storage-alert" role="alert" data-testid="conv-storage-alert" data-level={storage.data.level}>{STORAGE_ALERT[storage.data.level]} ({storage.data.percent}%)</p>}
+      <Composer key={id} prefill={prefill} conversationId={id} personId={c.person_id} name={name} chat={chat.data} canAct={canAct || unassigned} reply={reply} ownerName={ownerName} assumable={assumable} onAssume={() => void assume()} onPost={post} onSchedule={(t) => { setScheduleText(t); setScheduleOpen(true); }}
         onJoin={() => void call("crm_conversation_join", { p_conversation: id }, "Você entrou na conversa.")}
         onSent={() => refreshConversations(qc, id)} onChanged={() => { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); }} onMsg={onMsg} />
 

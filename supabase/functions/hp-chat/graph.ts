@@ -8,6 +8,7 @@ export interface GraphCtx { fetch: typeof fetch; sleep: (ms: number) => Promise<
 const ID = "\\d{5,30}";
 const ALLOWED: { method: string; path: RegExp }[] = [
   { method: "POST", path: new RegExp(`^/v\\d+\\.\\d+/${ID}/messages$`) },
+  { method: "POST", path: new RegExp(`^/v\\d+\\.\\d+/${ID}/media$`) },             // envio de arquivo (imagem, áudio, vídeo, documento)
   { method: "GET", path: new RegExp(`^/v\\d+\\.\\d+/${ID}$`) },
   { method: "GET", path: new RegExp(`^/v\\d+\\.\\d+/${ID}/(message_templates|subscribed_apps)$`) },
 ];
@@ -19,12 +20,13 @@ export function assertWhatsAppCall(method: string, url: string) {
 }
 
 async function call(g: GraphCtx, method: "GET" | "POST", path: string, query: Record<string, string>, body?: unknown, signal?: AbortSignal) {
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const u = new URL(path.startsWith("https://") ? path : `https://graph.facebook.com/${g.version}/${path}`);
   u.searchParams.delete("access_token");                  // o link de paginação da Meta pode trazer o token: ele só vai no cabeçalho
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
   if (g.appSecret && g.token) u.searchParams.set("appsecret_proof", await appSecretProof(g.token, g.appSecret));
   assertWhatsAppCall(method, u.toString());
-  return g.fetch(u.toString(), { method, headers: { Authorization: `Bearer ${g.token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, signal });
+  return g.fetch(u.toString(), { method, headers: { Authorization: `Bearer ${g.token}`, ...(body && !isForm ? { "Content-Type": "application/json" } : {}) }, body: body ? (isForm ? (body as FormData) : JSON.stringify(body)) : undefined, signal });
 }
 
 export interface GraphError { status: number; code: string; subcode: string | null; message: string }
@@ -33,6 +35,7 @@ const errOf = (status: number, j: any): GraphError => ({ status, code: String(j?
 /** Mensagens em português para os erros mais comuns (nada do texto original da Meta, que pode trazer número de telefone, vai para a tela). */
 export function friendlyError(e: GraphError): { code: string; text: string } {
   const c = e.code;
+  if (c === "131052" || c === "131053") return { code: "midia", text: "A Meta não aceitou este arquivo (formato ou tamanho não suportado)." };
   if (c === "131047" || c === "131051") return { code: "janela_fechada", text: "A janela de 24 horas fechou. Envie um modelo aprovado." };
   if (c === "131030") return { code: c, text: "Este número não está na lista de destinatários permitidos do número de teste da Meta." };
   if (c === "131026") return { code: c, text: "Este número não está no WhatsApp ou não pode receber a mensagem." };
@@ -104,4 +107,66 @@ export function mapTemplate(t: any): TemplateRow | null {
     }
   }
   return { name, language, category: String(t?.category ?? "").toUpperCase(), status: String(t?.status ?? "").toUpperCase(), body_text: text.slice(0, 1100), variable_count: max, supported };
+}
+
+// ------------------------------------------------------------------ arquivos (imagem, áudio, vídeo, documento)
+/** Endereços de download de arquivos recebidos (CDN da Meta). Só https e só estes domínios; nada de seguir redirecionamento para outro lugar. */
+const MEDIA_HOST = /^([a-z0-9-]+\.)*(fbsbx\.com|whatsapp\.net|fbcdn\.net|facebook\.com)$/;
+export function assertMediaUrl(url: string) {
+  const u = new URL(url);
+  if (u.protocol !== "https:" || !MEDIA_HOST.test(u.hostname)) throw new ApiError("host_not_allowed", `WhatsApp: endereço de arquivo não permitido (${u.hostname}).`);
+}
+
+export type UploadResult = { ok: true; id: string } | { ok: false; code: string; text: string };
+/** Envia o arquivo para a Meta (passo anterior ao envio da mensagem). Uma tentativa; ainda NÃO existe mensagem enviada, então toda falha aqui é definitiva. */
+export async function uploadMedia(g: GraphCtx, phoneNumberId: string, bytes: Uint8Array, mime: string, filename: string): Promise<UploadResult> {
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp"); form.set("type", mime === "audio/ogg" ? "audio/ogg; codecs=opus" : mime);   // a Meta só aceita OGG com codec Opus e quer isso escrito
+  form.set("file", new Blob([bytes as unknown as ArrayBuffer], { type: mime }), filename);
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), g.timeoutMs ?? 60_000);
+  let res: Response;
+  try { res = await call(g, "POST", `${phoneNumberId}/media`, {}, form, ctl.signal); }
+  catch (e) { if (e instanceof ApiError) return { ok: false, code: e.code, text: redact(e.message, g.secrets) };
+    return { ok: false, code: "midia_rede", text: "Não foi possível enviar o arquivo à Meta (falha de conexão). Nada foi enviado ao contato; tente de novo." }; }
+  finally { clearTimeout(timer); }
+  let j: any = null; try { j = await res.json(); } catch { /* corpo ilegível */ }
+  if (res.ok && typeof j?.id === "string" && /^\d{5,40}$/.test(j.id)) return { ok: true, id: j.id };
+  if (res.ok) return { ok: false, code: "midia", text: "A Meta não confirmou o recebimento do arquivo. Nada foi enviado ao contato; tente de novo." };
+  const f = friendlyError(errOf(res.status, j)); return { ok: false, ...f };
+}
+
+export type DownloadResult =
+  | { ok: true; bytes: Uint8Array; mime: string; sha256: string | null }
+  | { ok: false; reason: "too_large" | "failed"; text: string; size?: number; mime?: string };
+/** Baixa um arquivo recebido: 1) consulta o endereço temporário na Meta, 2) baixa com o token no cabeçalho, 3) respeita o limite de tamanho (lê aos poucos e para ao passar). */
+export async function downloadMedia(g: GraphCtx, mediaId: string, maxBytes: number): Promise<DownloadResult> {
+  let meta: any;
+  try { meta = await getJson(g, mediaId); }
+  catch (e) { return { ok: false, reason: "failed", text: e instanceof ApiError ? e.message : "Não foi possível consultar o arquivo na Meta." }; }
+  const mime = String(meta?.mime_type ?? "").slice(0, 100); const size = Number(meta?.file_size ?? 0);
+  if (size > maxBytes) return { ok: false, reason: "too_large", size, mime, text: `Arquivo de ${(size / 1048576).toFixed(1)} MB acima do limite de ${(maxBytes / 1048576).toFixed(0)} MB.` };
+  let target = String(meta?.url ?? "");
+  for (let hop = 0; hop < 3; hop++) {
+    try { assertMediaUrl(target); } catch (e) { return { ok: false, reason: "failed", text: e instanceof ApiError ? e.message : "Endereço de arquivo inválido." }; }
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), g.timeoutMs ?? 60_000);
+    try {
+      const res = await g.fetch(target, { headers: { Authorization: `Bearer ${g.token}` }, redirect: "manual", signal: ctl.signal });
+      if (res.status >= 300 && res.status < 400) { target = new URL(res.headers.get("location") ?? "", target).toString(); continue; }
+      if (!res.ok) return { ok: false, reason: "failed", text: `A Meta recusou o download do arquivo (${res.status}).` };
+      const len = Number(res.headers.get("content-length") ?? 0);
+      if (len > maxBytes) return { ok: false, reason: "too_large", size: len, mime, text: `Arquivo de ${(len / 1048576).toFixed(1)} MB acima do limite de ${(maxBytes / 1048576).toFixed(0)} MB.` };
+      const reader = res.body?.getReader(); if (!reader) return { ok: false, reason: "failed", text: "Resposta sem conteúdo." };
+      const chunks: Uint8Array[] = []; let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) { await reader.cancel().catch(() => undefined); return { ok: false, reason: "too_large", size: total, mime, text: `Arquivo acima do limite de ${(maxBytes / 1048576).toFixed(0)} MB.` }; }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(total); let off = 0; for (const c of chunks) { bytes.set(c, off); off += c.byteLength; }
+      return { ok: true, bytes, mime, sha256: typeof meta?.sha256 === "string" ? meta.sha256.slice(0, 100) : null };
+    } catch (e) { return { ok: false, reason: "failed", text: redact(e, g.secrets).slice(0, 200) || "Falha de conexão ao baixar o arquivo." }; }
+    finally { clearTimeout(timer); }
+  }
+  return { ok: false, reason: "failed", text: "Redirecionamentos demais ao baixar o arquivo." };
 }

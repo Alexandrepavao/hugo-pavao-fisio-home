@@ -1,7 +1,8 @@
 // Rotas do HP Chat (WhatsApp Cloud API). Banco, sessão e rede injetados → testável sem a Meta e sem o Supabase.
 //   GET  /webhook          → verificação inicial da Meta                                                  [público: exige o token de verificação]
 //   POST /webhook          → mensagens e status                                                            [público: exige X-Hub-Signature-256 válida]
-//   POST /send             → envia texto ou modelo (um por vez)                                            [atendente da conversa: JWT + permissões do banco]
+//   POST /send             → envia texto, modelo ou arquivo (um por vez)                                   [atendente da conversa: JWT + permissões do banco]
+//   POST /media/retry      → tenta de novo baixar um arquivo recebido que falhou                           [quem lê a conversa: JWT + permissões do banco]
 //   POST /process          → processa a fila de eventos agora                                              [administrador]
 //   GET  /status           → o que está configurado (sem segredos), contas, modelos, fila                  [administrador]
 //   POST /test             → testa credencial, número e inscrição do webhook                               [administrador]
@@ -10,7 +11,7 @@ import { ApiError } from "../marketing-ads/http.ts";
 import { redact } from "../marketing-ads/redact.ts";
 import type { Env } from "../marketing-ads/server-token.ts";
 import { publicChatConfig, readChatConfig, type ChatConfig } from "./config.ts";
-import { getJson, mapTemplate, sendMessage, type GraphCtx, type TemplateRow } from "./graph.ts";
+import { downloadMedia, getJson, mapTemplate, sendMessage, uploadMedia, type GraphCtx, type TemplateRow } from "./graph.ts";
 import { MAX_BODY_BYTES, parseEvents, verifyHandshake, verifySignature, type ChatEvent } from "./webhook.ts";
 
 export interface ChatDb {
@@ -20,12 +21,21 @@ export interface ChatDb {
   sendAccepted(messageId: string, wamid: string): Promise<void>;
   sendFailed(messageId: string, code: string, text: string): Promise<void>;
   templatesSync(accountId: string, rows: TemplateRow[]): Promise<{ synced: number }>;
+  mediaPending(limit: number): Promise<{ id: string; type: string; mime: string; provider_media_id: string; path: string; org_id: string }[]>;
+  mediaMark(id: string, status: "stored" | "too_large" | "failed" | "unsupported", o?: { size?: number | null; error?: string | null; mime?: string | null }): Promise<void>;
+  mediaQuotaOk(org: string, size: number): Promise<boolean>;
 }
+/** Armazenamento privado dos arquivos (bucket chat-media, acessado só pelo servidor com a chave de serviço). */
+export interface ChatStorage { get(path: string): Promise<Uint8Array | null>; put(path: string, bytes: Uint8Array, mime: string): Promise<boolean> }
 /** Chamada ao banco com o JWT de QUEM chamou (as regras de permissão do banco valem para ele). */
 export type UserRpc = (req: Request, name: string, args: Record<string, unknown>) => Promise<{ data: any; error: { code?: string; message: string } | null }>;
-export interface Deps { env: Env; fetch: typeof fetch; sleep: (ms: number) => Promise<void>; db: ChatDb; userRpc: UserRpc; background(work: Promise<unknown>): void; log(message: string): void }
+export interface Deps { env: Env; fetch: typeof fetch; sleep: (ms: number) => Promise<void>; db: ChatDb; storage: ChatStorage; userRpc: UserRpc; background(work: Promise<unknown>): void; log(message: string): void }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Limite interno por arquivo (20 MB), sempre dentro do que a API oficial aceita por tipo. */
+export const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
+/** Tipos de arquivo recebido que o Hub guarda e mostra (o resto fica só registrado, sem baixar para exibição). */
+export const INBOUND_MIME_OK = /^(image\/(jpeg|png|webp)|audio\/(aac|mp4|mpeg|amr|ogg|webm)|video\/(mp4|3gpp)|text\/plain|application\/(pdf|msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)))$/;
 
 export function createHandler(deps: Deps) {
   const { env, db } = deps;
@@ -51,10 +61,36 @@ export function createHandler(deps: Deps) {
     const { events } = parseEvents(payload);
     if (events.length) {
       await db.enqueue(events);                                         // PERSISTE antes de responder; se falhar → 500 e a Meta reenvia (a chave única evita duplicidade)
-      deps.background(db.drain(100).catch((e) => deps.log(`hp-chat: ${redact(e, c.secrets)}`)));
+      deps.background(db.drain(100).then(() => processMedia(c, 10)).catch((e) => deps.log(`hp-chat: ${redact(e, c.secrets)}`)));
     }
     return new Response("EVENT_RECEIVED", { status: 200 });
   }
+
+  /** Baixa da Meta os arquivos recebidos que ainda estão pendentes e guarda no armazenamento privado. Nunca derruba o webhook: cada arquivo falha sozinho (e dá para tentar de novo pela tela). */
+  async function processMedia(c: ChatConfig, limit: number): Promise<{ done: number; failed: number }> {
+    if (!sendReady(c)) return { done: 0, failed: 0 };
+    const items = await db.mediaPending(limit); let done = 0, failed = 0;
+    for (const it of items) {
+      try {
+        let r = await downloadMedia(graph(c), it.provider_media_id, MEDIA_MAX_BYTES);
+        if (!r.ok && r.reason === "failed") { await deps.sleep(800); r = await downloadMedia(graph(c), it.provider_media_id, MEDIA_MAX_BYTES); }   // uma segunda chance para falha de rede
+        if (!r.ok) { await db.mediaMark(it.id, r.reason, { size: r.size ?? null, error: r.text, mime: r.mime ?? null }); failed++; continue; }
+        const mime = r.mime.split(";")[0].trim().toLowerCase();
+        if (!INBOUND_MIME_OK.test(mime)) { await db.mediaMark(it.id, "unsupported", { size: r.bytes.byteLength, error: "Tipo de arquivo que o Hub não exibe.", mime }); failed++; continue; }
+        if (!(await db.mediaQuotaOk(it.org_id, r.bytes.byteLength))) { await db.mediaMark(it.id, "failed", { error: "Armazenamento cheio: o arquivo não foi guardado." }); failed++; continue; }
+        if (!(await deps.storage.put(it.path, r.bytes, mime))) { await db.mediaMark(it.id, "failed", { error: "Não foi possível guardar o arquivo." }); failed++; continue; }
+        await db.mediaMark(it.id, "stored", { size: r.bytes.byteLength, mime }); done++;
+      } catch (e) {
+        deps.log(`hp-chat: arquivo ${it.id}: ${redact(e, c.secrets).slice(0, 200)}`);
+        await db.mediaMark(it.id, "failed", { error: "Falha inesperada ao baixar o arquivo." }).catch(() => undefined); failed++;
+      }
+    }
+    return { done, failed };
+  }
+
+  /** Corpo da Graph API para arquivo já enviado à Meta (id devolvido pelo upload). Áudio não tem legenda; só documento leva nome. */
+  const mediaBody = (p: any, mediaId: string) => ({ messaging_product: "whatsapp", recipient_type: "individual", to: p.to, type: p.media.type,
+    [p.media.type]: { id: mediaId, ...(p.caption && p.media.type !== "audio" ? { caption: p.caption } : {}), ...(p.media.type === "document" && p.media.filename ? { filename: p.media.filename } : {}) } });
 
   /** Corpo da Graph API para texto ou modelo (o servidor do banco já validou janela, autorização e variáveis). */
   const buildBody = (p: any) => p.kind === "template"
@@ -65,10 +101,13 @@ export function createHandler(deps: Deps) {
   async function send(req: Request, c: ChatConfig, body: any): Promise<Response> {
     if (!req.headers.get("authorization")) return json(req, 401, { error: "unauthenticated" });
     if (!UUID.test(String(body?.conversation_id ?? "")) || !UUID.test(String(body?.request_id ?? ""))) return json(req, 400, { error: "invalid_request", message: "Solicitação inválida." });
-    const kind = body.kind === "template" ? "template" : "text";
+    const kind = body.kind === "template" ? "template" : body.kind === "media" ? "media" : "text";
+    if (kind === "media" && !UUID.test(String(body?.media_id ?? ""))) return json(req, 400, { error: "invalid_request", message: "Escolha um arquivo." });
     if (kind === "template" && !UUID.test(String(body?.template_id ?? ""))) return json(req, 400, { error: "invalid_request", message: "Escolha um modelo." });
     if (!sendReady(c)) return json(req, 200, { ok: false, reason: "nao_configurado", message: "O HP Chat ainda não tem as credenciais no servidor." });
-    const { data: p, error } = await deps.userRpc(req, "chat_send_prepare", { p_conversation: body.conversation_id, p_request: body.request_id, p_kind: kind,
+    const { data: p, error } = kind === "media"
+      ? await deps.userRpc(req, "chat_send_prepare_media", { p_conversation: body.conversation_id, p_request: body.request_id, p_media: body.media_id, p_caption: typeof body.caption === "string" ? body.caption : null })
+      : await deps.userRpc(req, "chat_send_prepare", { p_conversation: body.conversation_id, p_request: body.request_id, p_kind: kind,
       p_text: kind === "text" ? String(body.text ?? "") : null, p_template: kind === "template" ? body.template_id : null, p_vars: Array.isArray(body.variables) ? body.variables.map((v: unknown) => String(v ?? "")) : [] });
     if (error) return json(req, error.code === "42501" ? 403 : 400, { error: error.code === "42501" ? "forbidden" : "rejected", message: redact(error.message, c.secrets).slice(0, 200) });
     if (!p?.ok) return json(req, 200, { ok: false, reason: p?.reason ?? "bloqueado", message: p?.message ?? "Envio não permitido." });
@@ -78,7 +117,16 @@ export function createHandler(deps: Deps) {
     }
     if (!(await db.sendBegin(p.message_id))) return json(req, 200, { ok: true, duplicate: true, message_id: p.message_id });   // outra chamada já assumiu este envio
     let r;
-    try { r = await sendMessage(graph(c), p.phone_number_id, buildBody(p)); }
+    let outBody: Record<string, unknown>;
+    if (p.kind === "media") {
+      // 1) lê o arquivo do armazenamento privado  2) sobe para a Meta  3) só então envia a mensagem (a mensagem NUNCA é repetida; o upload ainda não é mensagem)
+      const bytes = await deps.storage.get(String(p.media?.path ?? "")).catch(() => null);
+      if (!bytes) { await db.sendFailed(p.message_id, "midia", "O arquivo não foi encontrado no armazenamento."); return json(req, 200, { ok: false, reason: "midia", message: "O arquivo não foi encontrado no armazenamento. Anexe de novo.", message_id: p.message_id }); }
+      const up = await uploadMedia(graph(c), p.phone_number_id, bytes, String(p.media.mime), String(p.media.filename ?? `arquivo.${String(p.media.mime).split("/")[1] ?? "bin"}`));
+      if (!up.ok) { await db.sendFailed(p.message_id, up.code, up.text); return json(req, 200, { ok: false, reason: up.code, message: up.text, message_id: p.message_id }); }
+      outBody = mediaBody(p, up.id);
+    } else outBody = buildBody(p);
+    try { r = await sendMessage(graph(c), p.phone_number_id, outBody); }
     catch (e) { r = { ok: false as const, definite: false, code: "nao_confirmada", text: "Não foi possível confirmar se a mensagem saiu. Confira a conversa antes de tentar de novo." }; deps.log(`hp-chat: send: ${redact(e, c.secrets)}`); }
     if (r.ok) { await db.sendAccepted(p.message_id, r.wamid); return json(req, 200, { ok: true, message_id: p.message_id, status: "accepted" }); }
     await db.sendFailed(p.message_id, r.code, r.text);
@@ -93,6 +141,16 @@ export function createHandler(deps: Deps) {
       if (route === "webhook") return await webhook(req, c);
       if (req.method === "POST" && route === "send") { let body: any = {}; try { body = await req.json(); } catch { body = {}; } return await send(req, c, body); }
 
+      if (req.method === "POST" && route === "media/retry") {
+        if (!req.headers.get("authorization")) return json(req, 401, { error: "unauthenticated" });
+        let b: any = {}; try { b = await req.json(); } catch { b = {}; }
+        if (!UUID.test(String(b?.media_id ?? ""))) return json(req, 400, { error: "invalid_request", message: "Arquivo inválido." });
+        const rr = await deps.userRpc(req, "chat_media_retry", { p_media: b.media_id });                  // o banco confere quem pode e se o arquivo falhou
+        if (rr.error) return json(req, rr.error.code === "42501" ? 403 : 400, { error: rr.error.code === "42501" ? "forbidden" : "rejected", message: "Sem acesso a este arquivo." });
+        if (!rr.data?.ok) return json(req, 200, rr.data);
+        return json(req, 200, { ok: true, ...(await processMedia(c, 5)) });
+      }
+
       // ---- daqui em diante: somente administrador (o banco decide: chat_overview recusa quem não é gestor/administrador operacional)
       if (!req.headers.get("authorization")) return json(req, 401, { error: "unauthenticated" });
       const ov = await deps.userRpc(req, "chat_overview", {});
@@ -100,7 +158,7 @@ export function createHandler(deps: Deps) {
       const overview = ov.data;
 
       if (req.method === "GET" && route === "status") return json(req, 200, { variables: publicChatConfig(env), webhook_url: webhookUrl(), ...overview });
-      if (req.method === "POST" && route === "process") return json(req, 200, { ok: true, ...(await db.drain(200)) });
+      if (req.method === "POST" && route === "process") return json(req, 200, { ok: true, ...(await db.drain(200)), media: await processMedia(c, 20) });
 
       if (req.method === "POST" && route === "test") {
         const checks: { key: string; label: string; ok: boolean; message: string }[] = [];

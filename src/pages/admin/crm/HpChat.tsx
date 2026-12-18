@@ -4,6 +4,7 @@ import { CheckCircle2, Copy, PlugZap, RefreshCw, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Badge, Msg, PageHead, State, btnGhost, btnPrimary, errText, useConfirm } from "@/lib/ui";
 import { callFn, useNote, when } from "../marketing/mktApi";
+import StorageCard from "./StorageCard";
 
 /** HP Chat (WhatsApp Business oficial): estado da integração, conta do número, liberação gradual, teste e fila.
  *  Nenhuma credencial passa pelo navegador: a tela só recebe "configurado / não configurado" e identificadores públicos (App ID, WABA, Phone Number ID). */
@@ -130,6 +131,8 @@ const HpChat = () => {
               <p className="text-xs text-muted-foreground mt-2">Uma conta nova nasce liberada só para administradores. Receber mensagens funciona para qualquer conta ativa: contatos que escreverem entram no CRM como lead para a equipe da unidade.</p></div>
           </form>
         </section>
+
+        <StorageCard />
       </>)}
     </div>
   );

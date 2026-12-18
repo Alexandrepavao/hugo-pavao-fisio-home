@@ -66,7 +66,7 @@ export const refreshConversations = (qc: QueryClient, id?: string | null) => {
   void qc.invalidateQueries({ queryKey: ["crm-unread"] });
   void qc.invalidateQueries({ queryKey: ["crm-counts"] });
   void qc.invalidateQueries({ queryKey: ["crm-scheduled"] });
-  if (id) { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-events", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-sched", id] }); }
+  if (id) { void qc.invalidateQueries({ queryKey: ["crm-chat-state", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-events", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv", id] }); void qc.invalidateQueries({ queryKey: ["crm-msgs", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-media", id] }); void qc.invalidateQueries({ queryKey: ["crm-conv-sched", id] }); }
   void qc.invalidateQueries({ queryKey: ["opp-hist"] }); void qc.invalidateQueries({ queryKey: ["opp-tasks"] }); void qc.invalidateQueries({ queryKey: ["crm-tasks-page"] });
 };
 
