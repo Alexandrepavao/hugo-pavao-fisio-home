@@ -156,14 +156,15 @@ export async function downloadMedia(g: GraphCtx, mediaId: string, maxBytes: numb
       const len = Number(res.headers.get("content-length") ?? 0);
       if (len > maxBytes) return { ok: false, reason: "too_large", size: len, mime, text: `Arquivo de ${(len / 1048576).toFixed(1)} MB acima do limite de ${(maxBytes / 1048576).toFixed(0)} MB.` };
       const reader = res.body?.getReader(); if (!reader) return { ok: false, reason: "failed", text: "Resposta sem conteúdo." };
-      const chunks: Uint8Array[] = []; let total = 0;
+      // grava direto num único buffer (tamanho declarado, ou cresce se faltar): evita ter a lista de pedaços E a cópia final ao mesmo tempo na memória
+      let buf = new Uint8Array(len > 0 && len <= maxBytes ? len : 256 * 1024); let total = 0;
       for (;;) {
         const { done, value } = await reader.read(); if (done) break;
-        total += value.byteLength;
-        if (total > maxBytes) { await reader.cancel().catch(() => undefined); return { ok: false, reason: "too_large", size: total, mime, text: `Arquivo acima do limite de ${(maxBytes / 1048576).toFixed(0)} MB.` }; }
-        chunks.push(value);
+        if (total + value.byteLength > maxBytes) { await reader.cancel().catch(() => undefined); return { ok: false, reason: "too_large", size: total + value.byteLength, mime, text: `Arquivo acima do limite de ${(maxBytes / 1048576).toFixed(0)} MB.` }; }
+        if (total + value.byteLength > buf.byteLength) { const bigger = new Uint8Array(Math.min(maxBytes, Math.max(buf.byteLength * 2, total + value.byteLength))); bigger.set(buf.subarray(0, total)); buf = bigger; }
+        buf.set(value, total); total += value.byteLength;
       }
-      const bytes = new Uint8Array(total); let off = 0; for (const c of chunks) { bytes.set(c, off); off += c.byteLength; }
+      const bytes = total === buf.byteLength ? buf : buf.subarray(0, total);
       return { ok: true, bytes, mime, sha256: typeof meta?.sha256 === "string" ? meta.sha256.slice(0, 100) : null };
     } catch (e) { return { ok: false, reason: "failed", text: redact(e, g.secrets).slice(0, 200) || "Falha de conexão ao baixar o arquivo." }; }
     finally { clearTimeout(timer); }

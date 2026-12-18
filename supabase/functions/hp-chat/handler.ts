@@ -66,25 +66,33 @@ export function createHandler(deps: Deps) {
     return new Response("EVENT_RECEIVED", { status: 200 });
   }
 
+  /** Uma operação pesada de arquivo por vez nesta instância (a Edge Function tem teto de 256 MB: um arquivo de 20 MB chega a ~60-110 MB de memória em trânsito).
+   *  Quem chega enquanto outra está em andamento espera a vez (ainda sem ter carregado nada na memória). */
+  let gate: Promise<void> = Promise.resolve();
+  async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const prev = gate; let release!: () => void; gate = new Promise<void>((r) => { release = r; });
+    await prev; try { return await fn(); } finally { release(); }
+  }
+
   /** Baixa da Meta os arquivos recebidos que ainda estão pendentes e guarda no armazenamento privado. Nunca derruba o webhook: cada arquivo falha sozinho (e dá para tentar de novo pela tela). */
   async function processMedia(c: ChatConfig, limit: number): Promise<{ done: number; failed: number }> {
     if (!sendReady(c)) return { done: 0, failed: 0 };
     const items = await db.mediaPending(limit); let done = 0, failed = 0;
-    for (const it of items) {
+    for (const it of items) await exclusive(async () => {
       try {
         let r = await downloadMedia(graph(c), it.provider_media_id, MEDIA_MAX_BYTES);
         if (!r.ok && r.reason === "failed") { await deps.sleep(800); r = await downloadMedia(graph(c), it.provider_media_id, MEDIA_MAX_BYTES); }   // uma segunda chance para falha de rede
-        if (!r.ok) { await db.mediaMark(it.id, r.reason, { size: r.size ?? null, error: r.text, mime: r.mime ?? null }); failed++; continue; }
+        if (!r.ok) { await db.mediaMark(it.id, r.reason, { size: r.size ?? null, error: r.text, mime: r.mime ?? null }); failed++; return; }
         const mime = r.mime.split(";")[0].trim().toLowerCase();
-        if (!INBOUND_MIME_OK.test(mime)) { await db.mediaMark(it.id, "unsupported", { size: r.bytes.byteLength, error: "Tipo de arquivo que o Hub não exibe.", mime }); failed++; continue; }
-        if (!(await db.mediaQuotaOk(it.org_id, r.bytes.byteLength))) { await db.mediaMark(it.id, "failed", { error: "Armazenamento cheio: o arquivo não foi guardado." }); failed++; continue; }
-        if (!(await deps.storage.put(it.path, r.bytes, mime))) { await db.mediaMark(it.id, "failed", { error: "Não foi possível guardar o arquivo." }); failed++; continue; }
+        if (!INBOUND_MIME_OK.test(mime)) { await db.mediaMark(it.id, "unsupported", { size: r.bytes.byteLength, error: "Tipo de arquivo que o Hub não exibe.", mime }); failed++; return; }
+        if (!(await db.mediaQuotaOk(it.org_id, r.bytes.byteLength))) { await db.mediaMark(it.id, "failed", { error: "Armazenamento cheio: o arquivo não foi guardado." }); failed++; return; }
+        if (!(await deps.storage.put(it.path, r.bytes, mime))) { await db.mediaMark(it.id, "failed", { error: "Não foi possível guardar o arquivo." }); failed++; return; }
         await db.mediaMark(it.id, "stored", { size: r.bytes.byteLength, mime }); done++;
       } catch (e) {
         deps.log(`hp-chat: arquivo ${it.id}: ${redact(e, c.secrets).slice(0, 200)}`);
         await db.mediaMark(it.id, "failed", { error: "Falha inesperada ao baixar o arquivo." }).catch(() => undefined); failed++;
       }
-    }
+    });
     return { done, failed };
   }
 
@@ -120,9 +128,12 @@ export function createHandler(deps: Deps) {
     let outBody: Record<string, unknown>;
     if (p.kind === "media") {
       // 1) lê o arquivo do armazenamento privado  2) sobe para a Meta  3) só então envia a mensagem (a mensagem NUNCA é repetida; o upload ainda não é mensagem)
-      const bytes = await deps.storage.get(String(p.media?.path ?? "")).catch(() => null);
-      if (!bytes) { await db.sendFailed(p.message_id, "midia", "O arquivo não foi encontrado no armazenamento."); return json(req, 200, { ok: false, reason: "midia", message: "O arquivo não foi encontrado no armazenamento. Anexe de novo.", message_id: p.message_id }); }
-      const up = await uploadMedia(graph(c), p.phone_number_id, bytes, String(p.media.mime), String(p.media.filename ?? `arquivo.${String(p.media.mime).split("/")[1] ?? "bin"}`));
+      const up = await exclusive(async () => {
+        const bytes = await deps.storage.get(String(p.media?.path ?? "")).catch(() => null);
+        if (!bytes) return null;
+        return uploadMedia(graph(c), p.phone_number_id, bytes, String(p.media.mime), String(p.media.filename ?? `arquivo.${String(p.media.mime).split("/")[1] ?? "bin"}`));
+      });
+      if (!up) { await db.sendFailed(p.message_id, "midia", "O arquivo não foi encontrado no armazenamento."); return json(req, 200, { ok: false, reason: "midia", message: "O arquivo não foi encontrado no armazenamento. Anexe de novo.", message_id: p.message_id }); }
       if (!up.ok) { await db.sendFailed(p.message_id, up.code, up.text); return json(req, 200, { ok: false, reason: up.code, message: up.text, message_id: p.message_id }); }
       outBody = mediaBody(p, up.id);
     } else outBody = buildBody(p);
