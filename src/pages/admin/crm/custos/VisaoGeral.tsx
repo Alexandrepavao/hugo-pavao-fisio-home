@@ -1,9 +1,9 @@
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlertTriangle, CircleDollarSign, Gift, Lock, TrendingUp } from "lucide-react";
+import { AlertTriangle, CircleDollarSign, Gift, TrendingUp } from "lucide-react";
 import { Badge, KpiGrid, StatCard } from "@/lib/ui";
 import { ChartCard, tooltipStyle } from "@/lib/IndicatorCharts";
-import type { Overview } from "./api";
-import { LEVEL_INFO, MICROS, budgetState, categoryLabel, deltaPct, fmtDay, fmtInt, fmtMoney, fmtPct, freeTierText, projectionText } from "./format";
+import { useReconOverview, type Overview } from "./api";
+import { LEVEL_INFO, MICROS, budgetState, categoryLabel, deltaPct, fmtDay, fmtInt, fmtMoney, fmtMonth, fmtPct, freeTierText, projectionText } from "./format";
 
 const NAVY = "hsl(var(--primary))"; const SLATE = "hsl(213 26% 62%)"; const GRID = "hsl(var(--chart-grid))";
 const axis = { fontSize: 11, tickLine: false, axisLine: false, tickMargin: 8 } as const;
@@ -43,6 +43,7 @@ const BudgetBand = ({ d, onGo }: { d: Overview; onGo: (tab: string) => void }) =
 const money = (v: number | null | undefined, cur: string) => fmtMoney(v ?? null, cur);
 
 const VisaoGeral = ({ d, onPickDay, onGo, periodLabel }: { d: Overview; onPickDay: (day: string) => void; onGo: (tab: string) => void; periodLabel: string }) => {
+  const recon = useReconOverview().data ?? [];                                       // o mais recente primeiro: mostra o último mês com dado da Meta / com fatura importada
   const k = d.kpi; const cur = d.currency; const t = d.period_totals;
   const vsPrev = deltaPct(k.month.micros, k.prev_month_same_days.micros);
   const free = d.free_tier[0]; const unknownN = d.by_level.desconhecido.n;
@@ -83,13 +84,18 @@ const VisaoGeral = ({ d, onPickDay, onGo, periodLabel }: { d: Overview; onPickDa
               <p className="mt-1 text-xs text-muted-foreground">{LEVEL_INFO[lv].help}</p>
             </div>
           ))}
-          {(["conciliado", "faturado"] as const).map((lv) => (
-            <div key={lv} className="hp-card p-4 opacity-80" data-level={lv} data-unavailable="1">
-              <div className="flex items-center justify-between gap-2"><b className="text-sm">{LEVEL_INFO[lv].label}</b><Badge tone="neutral"><Lock size={11} aria-hidden className="inline mr-1" />Em breve</Badge></div>
-              <p className="mt-1 text-xl font-extrabold text-muted-foreground">indisponível</p>
-              <p className="mt-1 text-xs text-muted-foreground">{LEVEL_INFO[lv].help}</p>
-            </div>
-          ))}
+          {(["conciliado", "faturado"] as const).map((lv) => {
+            const row = recon.find((r) => (lv === "conciliado" ? r.meta_micros != null : r.invoice_count > 0));
+            const v = row ? (lv === "conciliado" ? row.meta_micros : row.invoiced_net_micros) : null;
+            return (
+              <div key={lv} className="hp-card p-4" data-level={lv} data-month-based="1">
+                <div className="flex items-center justify-between gap-2"><b className="text-sm">{LEVEL_INFO[lv].label}</b><Badge tone="neutral">{row ? fmtMonth(row.period) : "por mês"}</Badge></div>
+                <p className={`mt-1 text-xl font-extrabold tabular ${v == null ? "text-muted-foreground" : ""}`}>{v == null ? "sem dados" : money(v, cur)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{LEVEL_INFO[lv].help}</p>
+                <button type="button" className="mt-1 text-xs text-accent hover:underline font-medium" onClick={() => onGo("conciliacao")} data-testid={`custos-lv-${lv}-ir`}>Abrir a Conciliação</button>
+              </div>
+            );
+          })}
         </div>
         {unknownN > 0 && <p className="mt-3 text-sm" data-testid="custos-unknown"><Badge tone="warning">{fmtInt(unknownN)} com custo desconhecido</Badge> <span className="text-muted-foreground">— sem informação suficiente (tarifa ou país não cadastrado). Não entram nos totais e nunca viram R$ 0,00. </span><button type="button" className="text-accent hover:underline font-medium" onClick={() => onGo("conta")}>Ver o que fazer</button></p>}
       </section>

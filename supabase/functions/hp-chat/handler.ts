@@ -15,6 +15,7 @@ import type { Env } from "../marketing-ads/server-token.ts";
 import { publicChatConfig, readChatConfig, type ChatConfig } from "./config.ts";
 import { downloadMedia, getJson, mapTemplate, sendMessage, uploadMedia, type GraphCtx, type TemplateRow } from "./graph.ts";
 import { RATE_LIMIT_CODES, analyticsField, chunkPeriod, dayStartUnix, daysBetween, normalizeDataPoints, retryDelay, type PricingRow } from "./pricing.ts";
+import { sameSecret } from "../marketing-ads/crypto.ts";
 import { MAX_BODY_BYTES, parseEvents, verifyHandshake, verifySignature, type ChatEvent } from "./webhook.ts";
 
 export interface ChatDb {
@@ -27,6 +28,11 @@ export interface ChatDb {
   mediaPending(limit: number): Promise<{ id: string; type: string; mime: string; provider_media_id: string; path: string; org_id: string }[]>;
   mediaMark(id: string, status: "stored" | "too_large" | "failed" | "unsupported", o?: { size?: number | null; error?: string | null; mime?: string | null }): Promise<void>;
   mediaQuotaOk(org: string, size: number): Promise<boolean>;
+  /** Sincronização automática dos custos da Meta (chave de serviço; opcionais para não quebrar testes antigos). */
+  autoSyncDue?(): Promise<{ org_id: string; from: string; to: string }[]>;
+  autoSyncStart?(org: string, from: string, to: string): Promise<string | null>;
+  autoSyncIngest?(org: string, run: string, waba: string, rows: unknown[]): Promise<boolean>;
+  autoSyncFinish?(org: string, run: string, r: { status: string; pages: number; rows: number; http: number | null; code: string | null; message: string | null; retries: number }): Promise<void>;
 }
 /** Armazenamento privado dos arquivos (bucket chat-media, acessado só pelo servidor com a chave de serviço). */
 export interface ChatStorage { get(path: string): Promise<Uint8Array | null>; put(path: string, bytes: Uint8Array, mime: string): Promise<boolean> }
@@ -171,6 +177,37 @@ export function createHandler(deps: Deps) {
     return json(req, 200, { ok: false, reason: r.code, message: r.text, message_id: p.message_id });
   }
 
+  /** Lê o pricing_analytics da Meta (SOMENTE LEITURA) e entrega cada lote a `ingest`. Compartilhado entre a sincronização manual (JWT do administrador) e a automática (servidor, chave de serviço). */
+  async function pricingSync(c: ChatConfig, ingest: (rows: PricingRow[]) => Promise<void>, from: string, to: string, gran: string) {
+    let pages = 0, rowsTotal = 0, retries = 0, status: "ok" | "parcial" | "erro" = "ok", code: string | null = null, msg: string | null = null, http: number | null = null, chunksDone = 0, chunksTotal = 0;
+    try {
+      const chunks = gran === "MONTHLY" ? [{ from, to }] : chunkPeriod(from, to, 31); chunksTotal = chunks.length;
+      for (const ch of chunks) {
+        const points: unknown[] = []; let path = c.wabaId; let query: Record<string, string> | undefined = { fields: analyticsField(dayStartUnix(ch.from)!, dayStartUnix(addDay(ch.to))!, gran) };
+        for (let page = 0; page < 20; page++) {
+          let j: any = null;
+          for (let attempt = 0; ; attempt++) {
+            try { j = await getJson(graph(c), path, query); break; }
+            catch (e) { if (e instanceof ApiError && RATE_LIMIT_CODES.has(e.code) && attempt < 3) { retries++; await deps.sleep(retryDelay(attempt)); continue; } throw e; }
+          }
+          pages++; const pa = j?.pricing_analytics;
+          for (const d of Array.isArray(pa?.data) ? pa.data : []) for (const dp of Array.isArray(d?.data_points) ? d.data_points : []) points.push(dp);
+          const next = pa?.paging?.next ?? j?.paging?.next; if (!next || typeof next !== "string") break; path = next; query = undefined;
+        }
+        const rows: PricingRow[] = normalizeDataPoints(points);
+        for (let i = 0; i < rows.length; i += 1000) {
+              await ingest(rows.slice(i, i + 1000));
+          rowsTotal += rows.slice(i, i + 1000).length;
+        }
+        chunksDone++;
+      }
+    } catch (e) {
+      const ae = e instanceof ApiError ? e : null; code = (ae?.code ?? "interno").slice(0, 40); http = ae?.status ?? null; msg = redact(e, c.secrets).slice(0, 280);
+      status = chunksDone > 0 ? "parcial" : "erro"; deps.log(`hp-chat: pricing-sync: ${code}`);
+    }
+    return { status, pages, rowsTotal, retries, code, msg, http, chunksDone, chunksTotal };
+  }
+
   return async function handle(req: Request): Promise<Response> {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     const parts = new URL(req.url).pathname.split("/").filter(Boolean); const route = parts.slice(parts.indexOf("hp-chat") + 1).join("/");
@@ -188,6 +225,24 @@ export function createHandler(deps: Deps) {
         if (!rr.data?.ok) return json(req, 200, rr.data);
         return json(req, 200, { ok: true, ...(await processMedia(c, 5)) });
       }
+
+      // ---- sincronização automática dos custos da Meta (servidor-a-servidor; pg_cron → net.http_post). Só roda se (1) o Segredo CHAT_SYNC_SECRET existe, (2) a organização ligou a sincronização
+      //      automática (padrão: DESLIGADA) e (3) o Vault do banco tem a URL e o segredo. Somente leitura na Meta.
+      if (req.method === "POST" && route === "billing/auto-sync" && req.headers.get("x-cron-secret")) {
+        const secret = env("CHAT_SYNC_SECRET"); if (!secret) return json(req, 503, { error: "not_configured" });
+        if (!sameSecret(req.headers.get("x-cron-secret")!, secret)) return json(req, 401, { error: "unauthorized" });
+        if (!db.autoSyncDue || !db.autoSyncStart || !db.autoSyncIngest || !db.autoSyncFinish) return json(req, 501, { error: "not_supported" });
+        if (!sendReady(c) || !c.wabaId) return json(req, 409, { error: "not_configured", message: "Faltam credenciais ou a conta do WhatsApp nos Secrets do servidor." });
+        const due = await db.autoSyncDue(); const out: unknown[] = [];
+        for (const o of due) {
+          const run = await db.autoSyncStart(o.org_id, o.from, o.to); if (!run) { out.push({ org: "skipped" }); continue; }
+          const r = await pricingSync(c, async (rows) => { if (!(await db.autoSyncIngest!(o.org_id, run, c.wabaId!, rows))) throw new ApiError("nao_gravou", "O banco não aceitou os dados lidos da Meta."); }, o.from, o.to, "DAILY");
+          await db.autoSyncFinish(o.org_id, run, { status: r.status, pages: r.pages, rows: r.rowsTotal, http: r.http, code: r.code, message: r.msg, retries: r.retries });
+          out.push({ status: r.status, rows: r.rowsTotal });
+        }
+        return json(req, 200, { ok: true, orgs: out.length, results: out });
+      }
+
 
       // ---- daqui em diante: somente administrador (o banco decide: chat_overview recusa quem não é gestor/administrador operacional)
       if (!req.headers.get("authorization")) return json(req, 401, { error: "unauthenticated" });
@@ -236,33 +291,11 @@ export function createHandler(deps: Deps) {
         const started = await deps.userRpc(req, "chat_meta_run_start", { p_from: from, p_to: to, p_granularity: gran, p_trigger: "manual" });
         if (started.error || typeof started.data !== "string" || !UUID.test(started.data)) return json(req, started.error?.code === "42501" ? 403 : 400, { error: "rejected", message: "Não foi possível iniciar a sincronização." });
         const run: string = started.data;
-        let pages = 0, rowsTotal = 0, retries = 0, status: "ok" | "parcial" | "erro" = "ok", code: string | null = null, msg: string | null = null, http: number | null = null, chunksDone = 0, chunksTotal = 0;
-        try {
-          const chunks = gran === "MONTHLY" ? [{ from, to }] : chunkPeriod(from, to, 31); chunksTotal = chunks.length;
-          for (const ch of chunks) {
-            const points: unknown[] = []; let path = c.wabaId; let query: Record<string, string> | undefined = { fields: analyticsField(dayStartUnix(ch.from)!, dayStartUnix(addDay(ch.to))!, gran) };
-            for (let page = 0; page < 20; page++) {
-              let j: any = null;
-              for (let attempt = 0; ; attempt++) {
-                try { j = await getJson(graph(c), path, query); break; }
-                catch (e) { if (e instanceof ApiError && RATE_LIMIT_CODES.has(e.code) && attempt < 3) { retries++; await deps.sleep(retryDelay(attempt)); continue; } throw e; }
-              }
-              pages++; const pa = j?.pricing_analytics;
-              for (const d of Array.isArray(pa?.data) ? pa.data : []) for (const dp of Array.isArray(d?.data_points) ? d.data_points : []) points.push(dp);
-              const next = pa?.paging?.next ?? j?.paging?.next; if (!next || typeof next !== "string") break; path = next; query = undefined;
-            }
-            const rows: PricingRow[] = normalizeDataPoints(points);
-            for (let i = 0; i < rows.length; i += 1000) {
-              const ing = await deps.userRpc(req, "chat_meta_ingest", { p_run: run, p_waba: c.wabaId, p_rows: rows.slice(i, i + 1000) });
-              if (ing.error || ing.data?.ok !== true) throw new ApiError("nao_gravou", "O banco não aceitou os dados lidos da Meta.");
-              rowsTotal += rows.slice(i, i + 1000).length;
-            }
-            chunksDone++;
-          }
-        } catch (e) {
-          const ae = e instanceof ApiError ? e : null; code = (ae?.code ?? "interno").slice(0, 40); http = ae?.status ?? null; msg = redact(e, c.secrets).slice(0, 280);
-          status = chunksDone > 0 ? "parcial" : "erro"; deps.log(`hp-chat: pricing-sync: ${code}`);
-        }
+        const r = await pricingSync(c, async (rows) => {
+          const ing = await deps.userRpc(req, "chat_meta_ingest", { p_run: run, p_waba: c.wabaId, p_rows: rows });
+          if (ing.error || ing.data?.ok !== true) throw new ApiError("nao_gravou", "O banco não aceitou os dados lidos da Meta.");
+        }, from, to, gran);
+        const { status, pages, rowsTotal, retries, code, msg, http, chunksDone, chunksTotal } = r;
         await deps.userRpc(req, "chat_meta_run_finish", { p_run: run, p_status: status, p_pages: pages, p_rows: rowsTotal, p_http: http, p_code: code, p_message: msg, p_retries: retries });
         const needsPermission = code === "permissao" || code === "credencial";
         return json(req, 200, { ok: status === "ok", status, run_id: run, rows: rowsTotal, pages, retries, chunks: { done: chunksDone, total: chunksTotal },

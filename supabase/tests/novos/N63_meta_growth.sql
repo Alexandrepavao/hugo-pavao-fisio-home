@@ -10,7 +10,7 @@ create or replace function pg_temp.as_user(u uuid) returns void language plpgsql
 do $$
 declare
   rep text := ''; v_org uuid; v_org2 uuid; u_mgr uuid := gen_random_uuid(); u_sales uuid := gen_random_uuid(); u_mgr2 uuid := gen_random_uuid();
-  r jsonb; r2 jsonb; t text; n int; v_lead uuid; v_person uuid; v_opp uuid; v_acc uuid; v_run uuid; v_camp uuid; l public.meta_leads; v_pipe uuid;
+  n_base int; done_base int; r jsonb; r2 jsonb; t text; n int; v_lead uuid; v_person uuid; v_opp uuid; v_acc uuid; v_run uuid; v_camp uuid; l public.meta_leads; v_pipe uuid;
   v_today date := current_date; lead jsonb; camps jsonb; rows jsonb; v_created timestamptz := now() - interval '2 hours';
 begin
   select id into v_org from public.organizations where slug = 'hp-group';
@@ -56,9 +56,11 @@ begin
   rep := rep || pg_temp.chk(jsonb_array_length(r -> 'rows') = 1 and (r #>> '{rows,0,name}') = 'Anúncio vídeo' and jsonb_array_length(r2 -> 'rows') = 0, 'filtros por nível, campanha e situação');
 
   -- ---------------- fila idempotente
+  -- o Dev pode já ter leads REAIS desta organização (teste da integração): as contagens abaixo são RELATIVAS ao estado inicial; nada real é tocado ou apagado
+  select count(*), count(*) filter (where status = 'done') into n_base, done_base from public.meta_leads where org_id = v_org;
   r := public.meta_lead_enqueue(v_org, '[{"leadgen_id":"1111100001","page_id":"555550001","form_id":"444440001","ad_id":"600001","created_time":1700000000},{"leadgen_id":"abc","page_id":"555550001"}]', 'webhook');
   r2 := public.meta_lead_enqueue(v_org, '[{"leadgen_id":"1111100001","page_id":"555550001"}]', 'backfill');
-  rep := rep || pg_temp.chk((r ->> 'new')::int = 1 and (r ->> 'invalid')::int = 1 and (r2 ->> 'duplicates')::int = 1 and (select count(*) from public.meta_leads where org_id = v_org) = 1, 'mesmo lead entra uma vez na fila; id inválido ignorado');
+  rep := rep || pg_temp.chk((r ->> 'new')::int = 1 and (r ->> 'invalid')::int = 1 and (r2 ->> 'duplicates')::int = 1 and (select count(*) from public.meta_leads where org_id = v_org) = n_base + 1, 'mesmo lead entra uma vez na fila; id inválido ignorado');
   rep := rep || pg_temp.chk((select last_webhook_at is not null from public.meta_growth_state where org_id = v_org), 'recebimento do webhook registrado');
 
   select count(*) into n from public.meta_leads_claim(v_org, 10);
@@ -118,7 +120,7 @@ begin
   perform public.meta_growth_settings_set(jsonb_build_object('tag_campaigns', false));
   reset role;
   rep := rep || pg_temp.chk(n = 1 and (select status = 'pending' and attempts = 0 from public.meta_leads where id = v_lead), 'administrador reenvia');
-  rep := rep || pg_temp.chk((r #>> '{leads,done}')::int = 4 and jsonb_array_length(r -> 'recent_leads') = 5 and not (r::text ilike '%joana%'), 'visão geral traz situação dos leads sem dados pessoais');
+  rep := rep || pg_temp.chk((r #>> '{leads,done}')::int = done_base + 4 and (select count(*) from jsonb_array_elements(r -> 'recent_leads') x where x ->> 'leadgen_id' like '11111000%') = 5 and not (r::text ilike '%joana%'), 'visão geral traz situação dos leads sem dados pessoais');
   rep := rep || pg_temp.chk((r -> 'connection' ->> 'auth_mode') = 'server' and jsonb_array_length(r -> 'runs') >= 2, 'visão geral traz conexão e histórico de execuções');
 
   -- ---------------- proteção

@@ -42,7 +42,7 @@ const MetaOficial = () => {
             <label className="grid gap-1"><span className="font-medium">De</span><input type="date" className={inputCls} value={from} max={to} onChange={(e) => setFrom(e.target.value)} data-testid="meta-de" /></label>
             <label className="grid gap-1"><span className="font-medium">Até</span><input type="date" className={inputCls} value={to} min={from} max={todayBr()} onChange={(e) => setTo(e.target.value)} data-testid="meta-ate" /></label>
             <button type="button" className={btnPrimary} disabled={!valid || sync.isPending} onClick={doSync} data-testid="meta-sincronizar"><RefreshCw size={14} aria-hidden className={`inline mr-1 ${sync.isPending ? "animate-spin" : ""}`} />{sync.isPending ? "Lendo a Meta…" : "Sincronizar com a Meta"}</button>
-            <span className="text-xs text-muted-foreground">Sincronização automática: {o.settings.auto_enabled ? "registrada, mas nenhum agendador está ligado nesta etapa" : "desligada"}. Só a manual roda.</span>
+            <span className="text-xs text-muted-foreground">Sincronização automática: {o.settings.auto_enabled ? "ligada para esta organização (o agendador só roda com a URL e o segredo cadastrados pelo responsável técnico)" : "desligada"}. A leitura manual continua disponível.</span>
           </div>
         </div>
       )}

@@ -72,7 +72,7 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     await expect(page.getByTestId("custos-budget")).toBeVisible(); await expect(page.getByTestId("custos-spent")).toContainText("R$");
     await expect(page.getByTestId("custos-projection")).toBeVisible(); await expect(page.getByTestId("custos-balance")).toContainText("R$");
     await expect(page.getByTestId("custos-levels").locator('[data-level="estimado"]')).toBeVisible(); await expect(page.getByTestId("custos-levels").locator('[data-level="classificado"]')).toBeVisible();
-    for (const lv of ["conciliado", "faturado"]) { const c = page.getByTestId("custos-levels").locator(`[data-level="${lv}"]`); await expect(c).toContainText("indisponível"); await expect(c).toContainText("Em breve"); }
+    for (const lv of ["conciliado", "faturado"]) { const c = page.getByTestId("custos-levels").locator(`[data-level="${lv}"]`); await expect(c).not.toContainText("Em breve"); await expect(c).not.toContainText("Sprint 02.7"); await expect(c.getByTestId(`custos-lv-${lv}-ir`)).toBeVisible(); await expect(c).toContainText(/sem dados|R\$/); }   // 02.7 publicada: o cartão lê a Conciliação (último mês com dado), sem “Em breve”
     await expect(page.getByTestId("custos-unknown")).toContainText("custo desconhecido");
     await expect(page.getByText("Custo por dia")).toBeVisible(); await expect(page.locator(".recharts-bar-rectangle").first()).toBeVisible();
     await expect(page.getByTestId("custos-futuro")).toContainText("OpenBot"); await expect(page.getByTestId("custos-moeda")).toContainText("Moeda");
