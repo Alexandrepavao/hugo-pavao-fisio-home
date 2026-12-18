@@ -139,7 +139,7 @@ begin
   rep := rep || pg_temp.chk((public.chat_expense_chart_ensure() ->> 'reason') = 'permissao' and (public.chat_recon_settings_save(50000, 0.5, true) ->> 'reason') = 'permissao' and (public.chat_recon_settings_save(50000, 0.5, false) ->> 'ok')::boolean,
     'administrador de operações não cria categoria nem liga a conversão (mas ajusta a tolerância)');
   perform pg_temp.as_user(u_mgr); r := public.chat_expense_chart_ensure(); rep := rep || pg_temp.chk((r ->> 'created')::boolean and not (public.chat_expense_chart_ensure() ->> 'created')::boolean, 'o gestor cria a categoria uma única vez');
-  reset role; rep := rep || pg_temp.chk((select kind = 'expense' and dre_classification = 'despesa_operacional' from public.finance_categories where org_id = v_org and name = 'Tecnologia e comunicação'), 'categoria criada como despesa operacional');
+  reset role; rep := rep || pg_temp.chk((select kind = 'expense' and dre_classification is null from public.finance_categories where org_id = v_org and name = 'Tecnologia e comunicação'), 'categoria criada como despesa, SEM classificação na DRE (a classificação é decisão do financeiro; criar a categoria não altera nenhum relatório)');
   insert into public.cost_centers (org_id, name) values (v_org, 'HP Chat · Unidade N76A'); set local role authenticated; perform pg_temp.as_user(u_mgr);
   rep := rep || pg_temp.chk((public.chat_expense_proposal_convert(pid) ->> 'reason') = 'desligada', 'com tudo certo, a conversão ainda depende de estar ligada');
   perform public.chat_recon_settings_save(50000, 0.5, true);

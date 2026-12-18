@@ -458,7 +458,8 @@ begin
   if not private.chat_fin_manager() then return jsonb_build_object('ok', false, 'reason', 'permissao', 'message', 'Só o gestor pode criar categorias no plano de contas.'); end if;
   select id into v_id from public.finance_categories where org_id = v_org and name = 'Tecnologia e comunicação' and kind = 'expense';
   if v_id is not null then return jsonb_build_object('ok', true, 'created', false); end if;
-  insert into public.finance_categories (org_id, name, kind, dre_classification) values (v_org, 'Tecnologia e comunicação', 'expense', 'despesa_operacional') returning id into v_id;
+  -- SEM classificação na DRE de propósito: criar a categoria não pode mudar nenhum relatório existente. Quem decide como ela entra na DRE é o responsável financeiro (Configurações → Categorias).
+  insert into public.finance_categories (org_id, name, kind) values (v_org, 'Tecnologia e comunicação', 'expense') returning id into v_id;
   insert into public.audit_log (org_id, actor_user_id, action, entity_type, entity_id, new_values) values (v_org, (select auth.uid()), 'insert', 'finance_category', v_id, jsonb_build_object('name', 'Tecnologia e comunicação', 'origem', 'hp_chat_conciliacao'));
   return jsonb_build_object('ok', true, 'created', true);
 end $$;
