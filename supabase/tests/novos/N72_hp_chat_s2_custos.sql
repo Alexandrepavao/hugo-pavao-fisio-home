@@ -268,5 +268,12 @@ begin
   rep := rep || pg_temp.chk(pg_temp.lv('wamid.N72R1') = 'classificado:35000' and (j ->> 'resolved')::int >= 1, 'confirmada a moeda BRL, reprocessar resolve o custo pela tarifa da data');
   rep := rep || pg_temp.chk((select count(*) from public.audit_log where entity_type = 'chat_budget_versions' and actor_user_id = u_mgr) >= 2 and (select count(*) from public.audit_log where entity_type = 'chat_rates' and action = 'insert') >= 1, 'alterações de orçamento e de tarifa ficam na auditoria');
 
+  -- regras oficiais da Meta (conferidas em 18/12/2026): Marketing Messages Lite usa a tabela de marketing; tipos "free_*" (inclui grupos) não são cobrados; categoria sem tarifa cadastrada nunca vira zero
+  perform pg_temp.sendmsg(v_org, ua, c1, acc, u_mgr, 'wamid.N72ML'); perform pg_temp.sendmsg(v_org, ua, c1, acc, u_mgr, 'wamid.N72FG'); perform pg_temp.sendmsg(v_org, ua, c1, acc, u_mgr, 'wamid.N72AI');
+  perform pg_temp.status_ev(acc, 'wamid.N72ML', 'delivered', 5, '{"category":"marketing_lite","type":"regular","billable":true}'::jsonb);
+  perform pg_temp.status_ev(acc, 'wamid.N72FG', 'delivered', 5, '{"category":"utility","type":"free_group_customer_service","billable":true}'::jsonb);
+  perform pg_temp.status_ev(acc, 'wamid.N72AI', 'delivered', 5, '{"category":"authentication_international","type":"regular","billable":true}'::jsonb);
+  rep := rep || pg_temp.chk(pg_temp.lv('wamid.N72ML') = 'classificado:321700' and pg_temp.lv('wamid.N72FG') = 'classificado:0' and pg_temp.lv('wamid.N72AI') = 'desconhecido:null',
+    'Marketing Lite cobra a tarifa de marketing; tipo free_* não é cobrado; autenticação internacional sem tarifa cadastrada fica desconhecida (nunca zero)');
   raise exception 'RELATORIO_N72%', rep;
 end $$;

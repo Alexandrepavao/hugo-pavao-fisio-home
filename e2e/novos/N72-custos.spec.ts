@@ -129,6 +129,25 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     await ctx2.close();
   });
 
+  test("Modelo fora da janela de 24 h: o valor estimado aparece ANTES de enviar, pela categoria do modelo (utilidade e marketing)", async ({ page, context }) => {
+    test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
+    await devSql(`insert into public.chat_templates (org_id, account_id, name, language, category, status, body_text, variable_count, supported)
+      select a.org_id, a.id, v.n, 'pt_BR', v.c, 'APPROVED', v.b, 1, true from public.chat_accounts a, (values ('lembrete_n72_util', 'UTILITY', 'Olá {{1}}, lembrete da sua consulta.'), ('promo_n72_mkt', 'MARKETING', 'Olá {{1}}, temos uma novidade.')) v(n, c, b) where a.phone_number_id = '${ph}'`);
+    const tpl = (await rows(`select t.id, t.name, t.language, t.body_text, t.variable_count from public.chat_templates t join public.chat_accounts a on a.id = t.account_id where a.phone_number_id = '${ph}' order by t.name`)) as { id: string; name: string }[];
+    const util = tpl.find((x) => x.name === "lembrete_n72_util")!; const mkt = tpl.find((x) => x.name === "promo_n72_mkt")!;
+    await loginAs(context, QA.manager);
+    await page.route("**/rest/v1/rpc/chat_conversation_state", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ enabled: true, rollout: "team", label: "HP Chat", is_test: false, window_open: false, window_expires_at: null, opt_in_at: new Date().toISOString(), opt_in_source: "pedido_do_contato", templates: tpl }) }));
+    await page.goto(`/admin/crm/conversas?c=${convId}`); await expect(page.getByTestId("conv-title")).toHaveText(person, { timeout: 40_000 });
+    await expect(page.getByTestId("chat-template-cost")).toHaveCount(0);                                   // sem modelo escolhido, nenhum valor
+    await page.getByTestId("chat-template").selectOption(util.id); await page.getByTestId("chat-var-1").fill("Ana");
+    await expect(page.getByTestId("chat-template-cost")).toContainText("R$ 0,035", { timeout: 20_000 }); await expect(page.getByTestId("chat-template-cost")).toContainText("Utilidade");
+    await expect(page.getByTestId("chat-send-template")).toContainText("R$ 0,035"); await shot(page, "desktop-10-modelo-utilidade", false);
+    await page.getByTestId("chat-template").selectOption(mkt.id); await page.getByTestId("chat-var-1").fill("Ana");
+    await expect(page.getByTestId("chat-template-cost")).toContainText("R$ 0,3217", { timeout: 20_000 }); await expect(page.getByTestId("chat-template-cost")).toContainText("Marketing");
+    await expect(page.getByTestId("chat-send-template")).toContainText("R$ 0,3217"); await shot(page, "desktop-11-modelo-marketing", false);
+    // nada foi enviado: o teste não aciona o envio
+  });
+
   test("Celular (375 px): visão geral, atendentes, orçamento e compositor sem rolagem lateral", async ({ page, context }) => {
     test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
     await page.setViewportSize({ width: 375, height: 812 }); await loginAs(context, QA.manager);

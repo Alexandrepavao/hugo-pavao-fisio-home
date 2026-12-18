@@ -36,7 +36,8 @@ const PRICING_WORD = /^[a-z_]{1,40}$/;
 export interface PricingInfo { category: string | null; type: string | null; subtype: string | null; pricing_model: string | null; billable: boolean | null }
 export function pricingOf(p: any): PricingInfo | null {
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
-  const w = (v: unknown) => (typeof v === "string" && PRICING_WORD.test(v.toLowerCase()) ? v.toLowerCase() : null);
+  // a Meta escreve "authentication-international": hífen vira sublinhado para caber na lista de palavras aceitas
+  const w = (v: unknown) => { if (typeof v !== "string") return null; const x = v.toLowerCase().replace(/-/g, "_"); return PRICING_WORD.test(x) ? x : null; };
   const model = typeof p.pricing_model === "string" && /^[A-Za-z_]{1,40}$/.test(p.pricing_model) ? p.pricing_model : null;
   const out = { category: w(p.category), type: w(p.type), subtype: w(p.subtype), pricing_model: model, billable: typeof p.billable === "boolean" ? p.billable : null };
   return out.category || out.type || out.subtype || out.billable !== null ? out : null;

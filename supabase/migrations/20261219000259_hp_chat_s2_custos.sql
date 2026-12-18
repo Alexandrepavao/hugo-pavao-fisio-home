@@ -328,11 +328,11 @@ begin
 
   -- classificação pelo que a Meta informou (uma vez)
   if c.meta_category is not null and c.cls_done_at is null then
-    v_free := c.meta_billable is false or coalesce(c.meta_type, '') in ('free_customer_service','free_entry_point') or coalesce(c.meta_subtype, '') in ('free_tier','paid_exempt');
+    v_free := c.meta_billable is false or coalesce(c.meta_type, '') like 'free\_%' or coalesce(c.meta_subtype, '') in ('free_tier','paid_exempt');
     if v_free then
       update public.chat_message_cost set cls_micros = 0, cls_free = true, cls_rate_id = null, cls_done_at = now() where id = c.id;
     elsif c.meta_category in ('marketing','marketing_lite','utility','authentication','authentication_international','service') and n_market is not null then
-      select r.rate_id, r.micros into v_rid, v_micros from private.chat_rate_lookup(b.currency, n_market, c.meta_category, v_day) r;
+      select r.rate_id, r.micros into v_rid, v_micros from private.chat_rate_lookup(b.currency, n_market, case when c.meta_category = 'marketing_lite' then 'marketing' else c.meta_category end, v_day) r;   -- a tabela de marketing vale também para o Marketing Messages Lite (planilha oficial)
       if v_micros is not null then update public.chat_message_cost set cls_micros = v_micros, cls_free = (v_micros = 0), cls_rate_id = v_rid, cls_done_at = now() where id = c.id; end if;
     end if;
     select * into c from public.chat_message_cost where id = c.id;

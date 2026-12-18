@@ -145,7 +145,7 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
             </div>
           </div>
         ) : closedPanel ? (
-          <ClosedWindowPanel personId={personId} name={name} chat={chat!} sender={sender} onMsg={onMsg} onChanged={onChanged} onManual={() => setManual(true)} />
+          <ClosedWindowPanel conversationId={conversationId} personId={personId} name={name} chat={chat!} sender={sender} onMsg={onMsg} onChanged={onChanged} onManual={() => setManual(true)} />
         ) : (
           <div className="cv-box">
             {note && <div className="cv-noteban"><Lock aria-hidden />Nota interna · só a equipe vê. Nada é enviado ao cliente.</div>}

@@ -29,6 +29,9 @@ describe("captura do objeto pricing no aviso de status", () => {
     expect(pricingOf({ category: "MARKETING", type: "Regular" })).toMatchObject({ category: "marketing", type: "regular" });
     expect(pricingOf({ category: "util; drop table", type: "x".repeat(60) })).toBeNull();
     expect(pricingOf({ category: "utility", type: "regular\n--" })).toMatchObject({ category: "utility", type: null });
+    // a Meta escreve "authentication-international" com hífen e há tipos de grupo
+    expect(pricingOf({ category: "authentication-international", type: "regular" })).toMatchObject({ category: "authentication_international" });
+    expect(pricingOf({ category: "marketing_lite", type: "free_group_customer_service" })).toMatchObject({ category: "marketing_lite", type: "free_group_customer_service" });
     expect(pricingOf(null)).toBeNull(); expect(pricingOf("utility")).toBeNull(); expect(pricingOf([])).toBeNull(); expect(pricingOf({})).toBeNull();
   });
   it("aviso sem pricing continua igual ao de antes (sem chave pricing); destinatário inválido é ignorado", () => {
