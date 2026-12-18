@@ -62,8 +62,20 @@ function messageBody(m: any): { type: string; text: string | null; media?: Inbou
   return { type: "unsupported", text: null };
 }
 
+export interface InboundReferral { source_type: "ad" | "post" | "unknown"; source_id: string | null; headline: string | null; source_url: string | null; ctwa_clid?: string }
+/** Origem do clique (Click-to-WhatsApp). SOMENTE campos permitidos: id e tipo da origem, título e endereço do anúncio. Nunca o texto, a imagem nem o vídeo do anúncio, nem o payload completo.
+ *  O identificador de clique (ctwa_clid) só sai se `withClickId` (variável CHAT_CAPTURE_CTWA_CLID=1 no servidor) — e o banco ainda exige a chave jurídica da organização. */
+export function referralOf(r: any, withClickId = false): InboundReferral | null {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  const id = String(r.source_id ?? ""); const t = String(r.source_type ?? "").toLowerCase();
+  const url = typeof r.source_url === "string" && /^https?:\/\//i.test(r.source_url.trim()) ? r.source_url.trim().slice(0, 600) : null;
+  const out: InboundReferral = { source_type: t === "ad" || t === "post" ? t : "unknown", source_id: /^\d{5,25}$/.test(id) ? id : null, headline: clean(r.headline, 150), source_url: url };
+  const clid = String(r.ctwa_clid ?? ""); if (withClickId && /^[A-Za-z0-9_.-]{10,255}$/.test(clid)) out.ctwa_clid = clid;
+  return out.source_id || out.headline || out.source_url ? out : null;
+}
+
 /** Extrai só o necessário (mensagens e status do campo `messages`). Conteúdo bruto do payload nunca é gravado. */
-export function parseEvents(payload: any): { events: ChatEvent[]; ignored: number } {
+export function parseEvents(payload: any, opts: { clickId?: boolean } = {}): { events: ChatEvent[]; ignored: number } {
   const events: ChatEvent[] = []; let ignored = 0;
   if (payload?.object !== "whatsapp_business_account" || !Array.isArray(payload.entry)) return { events, ignored: 1 };
   for (const entry of payload.entry) {
@@ -76,7 +88,7 @@ export function parseEvents(payload: any): { events: ChatEvent[]; ignored: numbe
         const from = digitsOf(m?.from); const id = String(m?.id ?? "");
         if (!from || !WAMID.test(id)) { ignored++; continue; }
         const b = messageBody(m);
-        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null, ...(b.media ? { media: b.media } : {}), ...(WAMID.test(String(m?.context?.id ?? "")) ? { reply_to: String(m.context.id) } : {}) } });   // citação feita pelo contato
+        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null, ...(b.media ? { media: b.media } : {}), ...(WAMID.test(String(m?.context?.id ?? "")) ? { reply_to: String(m.context.id) } : {}), ...(referralOf(m?.referral, opts.clickId) ? { referral: referralOf(m?.referral, opts.clickId) } : {}) } });   // citação feita pelo contato
       }
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
         const id = String(s?.id ?? ""); const st = String(s?.status ?? "");

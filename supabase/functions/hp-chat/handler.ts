@@ -69,7 +69,7 @@ export function createHandler(deps: Deps) {
     if (raw.byteLength > MAX_BODY_BYTES) return new Response("too large", { status: 413 });
     if (!(await verifySignature(raw, req.headers.get("x-hub-signature-256"), c.appSecret))) { deps.log("hp-chat: aviso recusado por assinatura inválida"); return new Response("invalid signature", { status: 401 }); }
     let payload: unknown; try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch { return new Response("invalid json", { status: 400 }); }
-    const { events } = parseEvents(payload);
+    const { events } = parseEvents(payload, { clickId: env("CHAT_CAPTURE_CTWA_CLID") === "1" });
     if (events.length) {
       await db.enqueue(events);                                         // PERSISTE antes de responder; se falhar → 500 e a Meta reenvia (a chave única evita duplicidade)
       deps.background(db.drain(100).then(() => processMedia(c, 10)).catch((e) => deps.log(`hp-chat: ${redact(e, c.secrets)}`)));

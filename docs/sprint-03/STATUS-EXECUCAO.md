@@ -6,7 +6,7 @@ Branch `feat/sprint-03-inteligencia-comercial` (sobre `fix/sprint-02-encerrament
 |---|---|---|---|---|
 | Encerramento Sprint 02 | pronto (PR #89) | 264 | N80 31 OK · N63 35 OK · Vitest 10 novos · E2E N72 13 | cartões, fuso 25, sync automática desligada, histórico “desconhecido” |
 | 03.0 Auditoria de dados e identidade | pronto | 265 | N81 14 OK | `docs/sprint-03/03.0-auditoria-dados-identidade.md` |
-| 03.1 Origem das conversas | a fazer | | | |
+| 03.1 Origem das conversas | pronto | 266 | N82 29 OK · Vitest +7 · regressão N57–N80 OK | captura **desligada por padrão**; `03.1-origem-das-conversas.md` |
 | 03.2 Consolidação de custos | a fazer | | | |
 | 03.3 Receita e jornada | a fazer | | | |
 | 03.4 Indicadores | a fazer | | | |
