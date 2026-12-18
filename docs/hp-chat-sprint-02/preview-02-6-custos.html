@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HP Chat · Sprint 02.6 · Maquete da Central de Custos (dados fictícios)</title>
+<style>
+/* MAQUETE — não é código de produção. TODOS os valores são fictícios e as tarifas são de exemplo (NÃO são as da Meta).
+   Parâmetros: ?tema=escuro|claro  ?aba=visao|equipe|leads|tarifas|orcamento|envio */
+html[data-theme="escuro"]{--bg:#081827;--surface:#0e2438;--surface2:#143049;--line:rgba(184,205,222,.13);--line2:rgba(184,205,222,.22);--fg:#F4F8FC;--fg2:#B8CDDE;--fg3:#8aa3b9;--brand:#247BB5;--bright:#8ACBEE;--sel:rgba(138,203,238,.11);--ok:#5ad6a0;--warn:#e8b868;--bad:#ff8f8f;--est:#6f8fb0;--cls:#8ACBEE;--free:#5ad6a0;--shadow:0 14px 40px rgba(0,0,0,.45)}
+html[data-theme="claro"]{--bg:#e7edf4;--surface:#fff;--surface2:#f1f5f9;--line:#dce5ee;--line2:#c9d6e3;--fg:#14263D;--fg2:#4b6479;--fg3:#6f859a;--brand:#1b3552;--bright:#1b3552;--sel:#e4edf6;--ok:#1c8a5a;--warn:#a4690f;--bad:#c23b3b;--est:#8ea3b8;--cls:#1b3552;--free:#1c8a5a;--shadow:0 14px 40px rgba(20,38,61,.16)}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,sans-serif}
+h1,h2,h3{margin:0;font-family:Manrope,Inter,"Segoe UI",system-ui,sans-serif}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.ban{background:rgba(232,184,104,.14);border:1px solid var(--warn);color:var(--fg);border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:14px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.top h1{font-size:22px}.top small{color:var(--fg2)}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{padding:7px 12px;border-radius:9px;font-size:14px;color:var(--fg2);min-height:36px}.seg button[aria-selected=true]{background:var(--brand);color:#fff;font-weight:600}
+.grid{display:grid;gap:12px}.k4{grid-template-columns:repeat(4,1fr)}.k2{grid-template-columns:2fr 1fr}.k3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:900px){.k4{grid-template-columns:repeat(2,1fr)}.k2,.k3{grid-template-columns:1fr}}
+@media(max-width:520px){.k4{grid-template-columns:1fr}.wrap{padding:10px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.card h3{font-size:14px;color:var(--fg2);font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.big{font:700 28px/1.1 Manrope,Inter,sans-serif}.sub{font-size:12.5px;color:var(--fg3);margin-top:4px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 8px;border:1px solid var(--line2);color:var(--fg2);white-space:nowrap}
+.tag.e{border-style:dashed}.tag.c{background:var(--sel);color:var(--bright);border-color:transparent}.tag.f{color:var(--free)}.tag.w{color:var(--warn);border-color:var(--warn)}
+.dot{width:9px;height:9px;border-radius:3px;display:inline-block}.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--fg2);margin-top:8px}
+.bar{height:12px;background:var(--surface2);border-radius:8px;position:relative;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;border-radius:8px}
+.mk{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg3)}.mkl{display:flex;justify-content:space-between;font-size:11px;color:var(--fg3);margin-top:3px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--fg3);font-weight:600;font-size:12px}
+.sc{overflow-x:auto}.hid{display:none}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chip{display:flex;gap:10px;align-items:flex-start;background:var(--surface2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font-size:13.5px}
+.chip b{display:block}.btn{background:var(--brand);color:#fff;border-radius:10px;padding:8px 14px;min-height:38px;font-weight:600}.btn.g{background:none;border:1px solid var(--line2);color:var(--fg)}
+input,select{background:var(--surface2);border:1px solid var(--line2);border-radius:10px;color:var(--fg);padding:8px 10px;font:inherit;min-height:38px}
+.hat{background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(255,255,255,.28) 3px 5px)}
+.alert{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface2);font-size:13.5px;margin-top:6px}.alert .tag{flex:none}
+.note{font-size:12.5px;color:var(--fg2);border-left:3px solid var(--bright);padding-left:10px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ban"><b>MAQUETE · Sprint 02.6 — Central de Custos, Consumo e Orçamento do HP Chat.</b> Dados <b>fictícios</b>; as tarifas mostradas são <b>de exemplo</b> e não são as da Meta. Nada aqui consulta a Meta nem o banco. Só administradores verão esta tela.</div>
+  <div class="top">
+    <div><h1>Custos do HP Chat</h1><small>Moeda da conta: BRL (a confirmar) · fuso das contas: America/Sao_Paulo (a confirmar)</small></div>
+    <div class="seg" role="tablist" id="periodo"><button role="tab" aria-selected="false" data-p="hoje">Hoje</button><button role="tab" aria-selected="false" data-p="semana">Semana</button><button role="tab" aria-selected="true" data-p="mes">Mês</button><button role="tab" aria-selected="false">Personalizado…</button></div>
+  </div>
+  <div class="seg" role="tablist" id="abas" style="margin-bottom:12px">
+    <button role="tab" data-a="visao" aria-selected="true">Visão geral</button><button role="tab" data-a="equipe" aria-selected="false">Atendentes e unidades</button><button role="tab" data-a="leads" aria-selected="false">Leads e atendimentos</button><button role="tab" data-a="tarifas" aria-selected="false">Tarifas</button><button role="tab" data-a="orcamento" aria-selected="false">Orçamento e alertas</button><button role="tab" data-a="envio" aria-selected="false">Na hora de enviar</button>
+  </div>
+
+  <!-- ================= VISÃO GERAL ================= -->
+  <section data-s="visao">
+    <div class="grid k4">
+      <div class="card"><h3>Gasto hoje <span class="tag e">estimado</span></h3><div class="big" data-v="hoje">R$ 4,20</div><div class="sub">48 tarifadas · 131 gratuitas</div></div>
+      <div class="card"><h3>Gasto na semana <span class="tag e">estimado</span></h3><div class="big" data-v="semana">R$ 31,85</div><div class="sub">92% já classificado pela Meta</div></div>
+      <div class="card"><h3>Gasto no mês <span class="tag c">classificado</span></h3><div class="big" data-v="mes">R$ 83,68</div><div class="sub">R$ 76,38 classificados · R$ 7,30 estimados (aguardando entrega)</div></div>
+      <div class="card"><h3>Projeção de fechamento <span class="tag e">estimativa</span></h3><div class="big">R$ 150,00</div><div class="sub">faixa R$ 135 – R$ 171 · base: últimos 14 dias, por dia da semana</div></div>
+    </div>
+    <div class="grid k2" style="margin-top:12px">
+      <div class="card"><h3>Consumo diário <span class="tag">últimos 30 dias</span></h3>
+        <svg viewBox="0 0 640 170" width="100%" role="img" aria-label="Gasto diário por categoria, fictício">
+          <defs><pattern id="h" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#8ACBEE"/><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(0,0,0,.35)" stroke-width="3"/></pattern></defs>
+          <g id="bars"></g><line x1="30" y1="150" x2="630" y2="150" stroke="currentColor" opacity=".25"/>
+        </svg>
+        <div class="leg"><span><i class="dot" style="background:#247BB5"></i> Utilidade</span><span><i class="dot" style="background:#8ACBEE"></i> Serviço (acima da franquia)</span><span><i class="dot" style="background:#e8b868"></i> Marketing</span><span><i class="dot" style="background:url(#h);background:repeating-linear-gradient(45deg,#8ACBEE 0 3px,#0e2438 3px 5px)"></i> Estimado (hachurado) · Classificado (cheio)</span></div></div>
+      <div class="card"><h3>Orçamento do mês</h3><div class="big">64%</div>
+        <div class="bar" style="margin:10px 0 2px"><i style="width:64%;background:var(--brand)"></i><span class="mk" style="left:50%"></span><span class="mk" style="left:75%"></span><span class="mk" style="left:90%"></span></div>
+        <div class="mkl"><span>50%</span><span style="margin-left:18%">75%</span><span style="margin-left:9%">90%</span><span>100%</span></div>
+        <div class="sub">R$ 83,68 de R$ 130,00 · a projeção (R$ 150) passa de 100% por volta do dia 26</div>
+        <div class="alert"><span class="tag w">50%</span>Alerta disparado em 12/12 (estimado)</div>
+        <div class="alert"><span class="tag">75%</span>Ainda não atingido</div></div>
+    </div>
+    <div class="grid k2" style="margin-top:12px">
+      <div class="card sc"><h3>Mensagens e custos por categoria <span class="tag">mês</span></h3>
+        <table><thead><tr><th>Categoria</th><th>Mensagens</th><th>Gratuitas</th><th>Tarifadas</th><th>Custo</th><th>Situação</th></tr></thead><tbody>
+        <tr><td>Serviço (resposta dentro de 24 h)</td><td>2.480</td><td>1.000 <span class="tag f">franquia</span></td><td>1.480</td><td>R$ 59,20</td><td><span class="tag c">classificado</span></td></tr>
+        <tr><td>Utilidade (modelo)</td><td>612</td><td>0</td><td>612</td><td>R$ 24,48</td><td><span class="tag c">classificado</span></td></tr>
+        <tr><td>Via anúncio (janela de entrada gratuita)</td><td>140</td><td>140 <span class="tag f">anúncio</span></td><td>0</td><td>R$ 0,00</td><td><span class="tag c">classificado</span></td></tr>
+        <tr><td>Marketing</td><td>0</td><td>0</td><td>0</td><td>R$ 0,00</td><td>—</td></tr>
+        <tr><td><b>Total</b></td><td><b>3.232</b></td><td><b>1.140</b></td><td><b>2.092</b></td><td><b>R$ 83,68</b></td><td></td></tr></tbody></table>
+        <div class="note">Números fictícios. “Classificado” = a Meta informou a categoria e o tipo de cobrança de cada mensagem; o valor é calculado com a tarifa oficial vigente. “Conferido” aparece quando bate com o consumo diário que a Meta publica (aproximado).</div></div>
+      <div class="card"><h3>Origem dos dados</h3>
+        <div class="alert"><span class="tag e">estimado</span>calculado no envio com a tarifa vigente e a franquia do mês</div>
+        <div class="alert"><span class="tag c">classificado</span>categoria e tipo confirmados pelo aviso de status da Meta</div>
+        <div class="alert"><span class="tag c">conferido</span>total do dia confere com a análise de preços da Meta (aproximada)</div>
+        <div class="alert"><span class="tag">faturado</span>só na 02.7: conciliação com a fatura da Meta</div>
+        <div class="note">A Meta avisa que os números de análise são aproximados e podem divergir da fatura; por isso nenhum valor é chamado de “confirmado” antes da fatura.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= EQUIPE ================= -->
+  <section data-s="equipe" class="hid"><div class="grid k2">
+    <div class="card sc"><h3>Por atendente <span class="tag e">mês · estimado+classificado</span></h3><table><thead><tr><th>Atendente</th><th>Msgs enviadas</th><th>Tarifadas</th><th>Custo</th><th>Custo médio</th></tr></thead><tbody>
+      <tr><td>Gestor QA</td><td>1.020</td><td>610</td><td>R$ 27,40</td><td>R$ 0,030</td></tr><tr><td>Comercial Um</td><td>1.340</td><td>880</td><td>R$ 33,70</td><td>R$ 0,030</td></tr><tr><td>Comercial Dois</td><td>740</td><td>420</td><td>R$ 14,88</td><td>R$ 0,026</td></tr><tr><td>Automáticas / sistema</td><td>192</td><td>192</td><td>R$ 7,70</td><td>R$ 0,040</td></tr></tbody></table></div>
+    <div class="card sc"><h3>Por unidade</h3><table><thead><tr><th>Unidade</th><th>Custo</th><th>% do total</th></tr></thead><tbody><tr><td>Sede — São Paulo</td><td>R$ 49,30</td><td>59%</td></tr><tr><td>Unidade B</td><td>R$ 34,38</td><td>41%</td></tr></tbody></table><div class="note">Visível só para administradores. A atribuição usa o autor da mensagem e a unidade da conversa.</div></div></div></section>
+
+  <!-- ================= LEADS ================= -->
+  <section data-s="leads" class="hid"><div class="grid k3">
+    <div class="card"><h3>Custo por lead <span class="tag e">mês</span></h3><div class="big">R$ 0,52</div><div class="sub">160 leads com conversa no mês · R$ 83,68 de mensagens</div></div>
+    <div class="card"><h3>Custo por atendimento</h3><div class="big">R$ 0,37</div><div class="sub">227 conversas com resposta nossa</div></div>
+    <div class="card"><h3>Atendimentos mais caros</h3><div class="sub">Os 5 maiores do mês, com o motivo (muitos modelos fora da janela, mensagens repetidas…)</div></div></div>
+    <div class="card sc" style="margin-top:12px"><h3>Maiores custos por conversa <span class="tag">fictício</span></h3><table><thead><tr><th>Contato</th><th>Origem</th><th>Mensagens</th><th>Tarifadas</th><th>Custo</th></tr></thead><tbody>
+      <tr><td>Contato exemplo A</td><td>Instagram</td><td>64</td><td>41</td><td>R$ 1,72</td></tr><tr><td>Contato exemplo B</td><td>Indicação</td><td>52</td><td>33</td><td>R$ 1,38</td></tr><tr><td>Contato exemplo C</td><td>Instagram</td><td>47</td><td>12</td><td>R$ 0,51</td></tr></tbody></table>
+      <div class="note">Este custo é só o das mensagens do WhatsApp. O gasto com anúncios continua no HP Growth, que não é alterado.</div></div></section>
+
+  <!-- ================= TARIFAS ================= -->
+  <section data-s="tarifas" class="hid"><div class="card sc"><h3>Tarifas vigentes <span class="row"><button class="btn g">Importar tabela oficial (CSV)</button></span></h3>
+    <table><thead><tr><th>País (prefixo)</th><th>Categoria</th><th>Faixa de volume</th><th>Moeda</th><th>Tarifa</th><th>Vigência</th><th>Fonte</th></tr></thead><tbody>
+      <tr><td>Brasil (+55)</td><td>Utilidade</td><td>1ª faixa</td><td>BRL</td><td>R$ 0,0400*</td><td>desde 01/10/2026</td><td>CSV oficial · arquivo e hash guardados</td></tr>
+      <tr><td>Brasil (+55)</td><td>Serviço</td><td>—</td><td>BRL</td><td>R$ 0,0400*</td><td>desde 01/10/2026</td><td>CSV oficial</td></tr>
+      <tr><td>Brasil (+55)</td><td>Marketing</td><td>—</td><td>BRL</td><td>R$ 0,3000*</td><td>desde 01/10/2026</td><td>CSV oficial</td></tr>
+      <tr><td>Brasil (+55)</td><td>Autenticação</td><td>1ª faixa</td><td>BRL</td><td>R$ 0,0400*</td><td>desde 01/10/2026</td><td>CSV oficial</td></tr></tbody></table>
+    <div class="alert"><span class="tag w">aviso</span>Existe uma tabela que passa a valer em <b>01/01/2027</b>. Importe o CSV oficial antes dessa data (as tarifas só mudam no 1º dia do trimestre, com aviso mínimo de 1 mês).</div>
+    <div class="note">*Valores de exemplo. Cada importação cria uma <b>nova vigência</b>: a anterior é encerrada, nunca apagada, e os custos passados continuam usando a tarifa da época. Mudanças ficam no histórico de auditoria.</div></div></section>
+
+  <!-- ================= ORÇAMENTO ================= -->
+  <section data-s="orcamento" class="hid"><div class="grid k2">
+    <div class="card"><h3>Orçamento mensal</h3><div class="row"><label>Valor do mês <input value="130,00" aria-label="Orçamento mensal"></label><label>Moeda <select><option>BRL</option></select></label><button class="btn">Salvar</button></div>
+      <div class="note">Alertas automáticos em <b>50%, 75%, 90% e 100%</b> do orçamento (valores fixos). Cada limite avisa uma vez por mês, só administradores, no sino do HP Chat e na tela de custos.</div>
+      <div class="alert"><span class="tag">100%</span>Ao atingir 100%: <select><option>Só avisar (recomendado)</option><option>Bloquear novos envios de modelos tarifados (exige liberação de administrador)</option></select></div></div>
+    <div class="card"><h3>Alertas do mês</h3><div class="alert"><span class="tag w">50%</span>12/12 · R$ 65,40 estimados</div><div class="alert"><span class="tag">75%</span>aguardando</div><div class="alert"><span class="tag">90%</span>aguardando</div><div class="alert"><span class="tag">100%</span>aguardando</div></div></div></section>
+
+  <!-- ================= ENVIO ================= -->
+  <section data-s="envio" class="hid"><div class="grid k3">
+    <div class="card"><h3>Resposta dentro da janela (serviço)</h3>
+      <div class="chip"><span>💬</span><div><b>Sem custo: franquia mensal</b>312 de 1.000 mensagens de serviço usadas neste número em dezembro. <span class="tag e">estimado</span></div></div>
+      <div class="chip" style="margin-top:8px"><span>💬</span><div><b>Custo estimado: R$ 0,0400</b>Franquia do mês esgotada; tarifa de serviço do Brasil. <span class="tag e">estimado</span></div></div></div>
+    <div class="card"><h3>Modelo aprovado (utilidade) fora da janela</h3>
+      <div class="chip"><span>🧾</span><div><b>Custo estimado: R$ 0,0400</b>Modelo “lembrete_consulta” · utilidade · Brasil (+55). Tarifa de lista; pode ser menor se o volume do mês entrar em faixa com desconto. <span class="tag e">estimado</span></div></div>
+      <div class="row" style="margin-top:10px"><button class="btn">Enviar modelo</button><button class="btn g">Cancelar</button></div></div>
+    <div class="card"><h3>Contato vindo de anúncio</h3>
+      <div class="chip"><span>📣</span><div><b>Pode ser gratuita</b>A conversa começou em um anúncio “Clique para o WhatsApp”. Se a janela de entrada gratuita estiver aberta, a Meta não cobra. Mostramos o custo normal e corrigimos quando a Meta classificar. <span class="tag e">estimado</span></div></div></div></div>
+    <div class="note">O aviso só aparece quando a mensagem pode ser cobrada. Quem escreve não vê tabela de preços, só “sem custo” ou “custo estimado”. Falha de entrega não é cobrada: o estimado é cancelado.</div></section>
+</div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search); if(q.get('tema')) document.documentElement.setAttribute('data-theme',q.get('tema'));
+  function aba(a){document.querySelectorAll('[data-s]').forEach(function(s){s.classList.toggle('hid',s.getAttribute('data-s')!==a)});document.querySelectorAll('#abas button').forEach(function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-a')===a))})}
+  document.querySelectorAll('#abas button').forEach(function(b){b.onclick=function(){aba(b.getAttribute('data-a'))}}); aba(q.get('aba')||'visao');
+  document.querySelectorAll('#periodo button[data-p]').forEach(function(b){b.onclick=function(){document.querySelectorAll('#periodo button').forEach(function(x){x.setAttribute('aria-selected',String(x===b))})}});
+  var g=document.getElementById('bars'),h='',seed=[3,5,4,6,2,1,0,4,5,6,7,4,2,1,5,6,6,7,8,5,2,1,6,7,6,8,9,5,3,2];
+  seed.forEach(function(v,i){var x=34+i*20,u=v*7,s=Math.max(v*3-4,0),cls=i<27;h+='<rect x="'+x+'" y="'+(150-u)+'" width="14" height="'+u+'" rx="2" fill="#247BB5"'+(cls?'':' opacity=".55"')+'/>';h+='<rect x="'+x+'" y="'+(150-u-s)+'" width="14" height="'+s+'" rx="2" fill="'+(cls?'#8ACBEE':'url(#h)')+'"/>'});
+  g.innerHTML=h;
+})();
+</script>
+</body>
+</html>
