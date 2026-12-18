@@ -12,6 +12,9 @@ import ConversationList, { type Scope } from "./conversas/ConversationList";
 import ConversationThread from "./conversas/ConversationThread";
 import LeadPanel from "./conversas/LeadPanel";
 import { phoneOf, refreshConversations, useMediaQuery, type InboxCounts, type InboxItem } from "./conversas/api";
+import NotifyMenu from "./conversas/NotifyMenu";
+import { loadPrefs, savePrefs, titleWithCount, type NotifyPrefs } from "./conversas/notify";
+import { useConversasRealtime, type Incoming } from "./conversas/useRealtime";
 
 const PANEL_KEY = "hp-conv-panel-v3";
 const PAGE = 40;
@@ -36,6 +39,13 @@ const Conversas = () => {
   const [sheet, setSheet] = useState(false);
   const myId = user?.id ?? null; const isManager = hasRole(...CRM_MANAGER_ROLES);
   const opening = useRef<string | null>(null);
+  // tempo real, avisos e som (preferências por usuário, neste navegador)
+  const [prefs, setPrefs] = useState<NotifyPrefs>(() => loadPrefs(user?.id)); const [toasts, setToasts] = useState<Incoming[]>([]);
+  useEffect(() => { setPrefs(loadPrefs(user?.id)); }, [user?.id]);
+  const changePrefs = (p: NotifyPrefs) => { setPrefs(p); savePrefs(user?.id, p); };
+  const live = useConversasRealtime({ myId: user?.id ?? null, selectedId: selected, prefs, onIncoming: (i) => {
+    setToasts((t) => [i, ...t.filter((x) => x.key !== i.key)].slice(0, 3)); setTimeout(() => setToasts((t) => t.filter((x) => x.key !== i.key)), 10000);
+  } });
   useEffect(() => { const t = setTimeout(() => setQd(q.trim()), 300); return () => clearTimeout(t); }, [q]);
 
   const inbox = useInfiniteQuery({
@@ -47,6 +57,9 @@ const Conversas = () => {
     getNextPageParam: (last) => (last.length >= PAGE ? last[last.length - 1]?.sort_at ?? undefined : undefined),
   });
   const counts = useQuery({ queryKey: ["crm-counts"], refetchInterval: 30000, queryFn: async () => { const { data, error } = await supabase.rpc("crm_conversations_counts"); if (error) throw error; return data as InboxCounts; } });
+  // número de não lidas na aba do navegador: "(3) Conversas"
+  const unreadTotal = counts.data?.unread ?? 0;
+  useEffect(() => { document.title = titleWithCount(document.title, unreadTotal); return () => { document.title = titleWithCount(document.title, 0); }; }, [unreadTotal]);
   const fetchMore = useCallback(() => { if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage(); }, [inbox]);
 
   // link de outras telas: cria (ou reaproveita) a conversa da pessoa e abre
@@ -85,8 +98,17 @@ const Conversas = () => {
           <span>{flash.text}</span><button onClick={m.clear} aria-label="Fechar aviso">×</button>
         </div>
       )}
+      {toasts.length > 0 && (
+        <div className="cv-toasts" aria-live="polite" data-testid="conv-toasts">
+          {toasts.map((t) => (
+            <button key={t.key} className="cv-toast" data-testid="conv-toast" data-kind={t.kind} onClick={() => { select(t.conversationId); setToasts((x) => x.filter((y) => y.key !== t.key)); }}>
+              <b>{t.kind === "assigned" ? "Conversa atribuída a você" : "Nova mensagem"} · {t.name}</b><span>{t.text}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <ConversationList items={items} loading={inbox.isLoading} error={!!inbox.error} scope={scope} onScope={setScope} unreadOnly={unreadOnly} onUnreadOnly={setUnreadOnly} closed={closed} onClosed={setClosed}
-        q={q} onQ={setQ} selected={selected} onSelect={select} counts={counts.data} hasMore={!!inbox.hasNextPage} loadingMore={inbox.isFetchingNextPage} onMore={fetchMore} />
+        headExtra={<NotifyMenu prefs={prefs} onPrefs={changePrefs} live={live} />} q={q} onQ={setQ} selected={selected} onSelect={select} counts={counts.data} hasMore={!!inbox.hasNextPage} loadingMore={inbox.isFetchingNextPage} onMore={fetchMore} />
       {selected
         ? <ConversationThread key={selected} id={selected} myId={myId} isManager={isManager} onBack={() => select(null)} panelOpen={wide ? panelOpen : sheet} onTogglePanel={togglePanel} onMsg={m} />
         : <section className="cv-chat cv-welcome" aria-label="Nenhuma conversa aberta"><div><MessageCircle size={34} aria-hidden /><strong>Escolha uma conversa</strong><span>As mensagens e a ficha do contato aparecem aqui.</span></div></section>}

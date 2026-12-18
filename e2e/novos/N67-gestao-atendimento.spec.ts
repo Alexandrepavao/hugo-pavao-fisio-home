@@ -73,6 +73,7 @@ test.describe.serial("@novos Gestão de atendimento (Sprint 02.2)", () => {
 
   test("Tela desatualizada: se outro gestor assumiu antes, o servidor recusa e a tela avisa (sem sobrescrever)", async ({ page, context }) => {
     await loginAs(context, QA.manager); const errors = collectErrors(page);
+    await page.routeWebSocket(/realtime/, (ws) => { void ws.close(); });   // sem tempo real a tela fica desatualizada (a Sprint 02.3 a atualiza sozinha); o servidor continua sendo quem decide
     await page.goto(`/admin/crm/conversas?c=${convA}`); await expect(page.getByTestId("conv-assume-bar")).toContainText("Esta conversa está com", { timeout: 40_000 });   // a tela do gestor 1 mostra o responsável atual (gestor de unidade)
     // enquanto a tela está aberta, o comercial assume de volta pela API (o responsável muda por trás)
     const ges = await signIn(QA.gestorUnidade); const com = await signIn(QA.comercial);
