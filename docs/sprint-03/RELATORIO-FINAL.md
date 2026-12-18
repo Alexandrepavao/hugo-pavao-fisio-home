@@ -20,7 +20,7 @@ Branch `feat/sprint-03-inteligencia-comercial` (empilhada sobre `fix/sprint-02-e
 | Homologação: auditoria dos indicadores | cenários fictícios completos, SQL independente | — | N93 41 |
 
 ## Homologação final (18/12/2026)
-Detalhes em [`homologacao-final.md`](homologacao-final.md). Resumo: typecheck ok · lint 0 erros · build ok · Vitest 498/498 · SQL 102 arquivos com 0 falha (exceções N06/N07, ver o documento) · E2E N87 6, N88 3, N94 4, N71/N72/N77/N79 sem falha · rollback 72/72 · PR #89 → main e #90 → #89 conferidos. Publicação consolidada (não executada): [`estrategia-de-publicacao.md`](estrategia-de-publicacao.md). Próximas sprints (só planejamento): [`proximas-sprints-04-05-planejamento.md`](proximas-sprints-04-05-planejamento.md). White label: [`preparacao-white-label.md`](preparacao-white-label.md).
+Detalhes em [`homologacao-final.md`](homologacao-final.md). Resumo: typecheck ok · lint 0 erros · build ok · Vitest 498/498 · SQL 104 arquivos: 102 com 0 falha e 2 com falha (N06/N07, ver o documento) · E2E N87 6, N88 3, N94 4, N71/N72/N77/N79 sem falha · rollback 72/72 · PR #89 → main e #90 → #89 conferidos. Publicação consolidada (não executada): [`estrategia-de-publicacao.md`](estrategia-de-publicacao.md). Próximas sprints (só planejamento): [`proximas-sprints-04-05-planejamento.md`](proximas-sprints-04-05-planejamento.md). White label: [`preparacao-white-label.md`](preparacao-white-label.md).
 
 ## Regressão da entrega original (Dev)
 SQL: N80 31 · N81 14 · N82 29 · N83 15 · N84 30 · N85 32 · N86 31 · N88 23 · N89 22 · N63 35 · N60–N79 sem falhas. Vitest das funções: 226 passando. E2E (`--workers=1`): N87 6 · N88 3 · N72 13. `typecheck` sem erros, `lint` 0 erros (88 avisos antigos), `build` ok.

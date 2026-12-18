@@ -14,3 +14,17 @@ Branch `feat/sprint-03-inteligencia-comercial` (sobre `fix/sprint-02-encerrament
 | 03.6 Alertas e recomendações | pronto | 271 | N88 SQL 23 OK · E2E 3 | 12 regras explicáveis, amostra mínima, nenhuma ação automática; `03.6-alertas-e-recomendacoes.md` |
 | 03.7 Preparação IA/omnichannel | pronto | 272 | N89 22 OK | só estrutura vazia + leitura; Sprints 04/05 não iniciadas; `03.7-preparacao-ia-e-omnichannel.md` |
 | Relatório final | pronto | 264–272 | regressão completa | `RELATORIO-FINAL.md` |
+
+## Homologação final (18/12/2026)
+
+| Item | Estado | Migration | Testes | Documento |
+|---|---|---|---|---|
+| Auditoria de rollback | pronto | — | ferramenta 72 OK | `rollback/LEIAME.md` |
+| Privacidade do referral | pronto | 273 | N90 24 · Vitest 16 | `auditoria-privacidade-referral.md` |
+| Inteligência de criativos | pronto (sincronização real desligada) | 274 | N91 32 · Vitest 7 | `inteligencia-de-criativos.md` |
+| Configuração dos alertas | pronto (sem envio) | 275 | N92 56 | `configuracao-dos-alertas.md` |
+| Auditoria dos indicadores | pronto | — | N93 41 | `auditoria-dos-indicadores.md` |
+| Auditoria visual (12 abas, desktop e celular) | pronto | — | E2E N94 4 | `img-03-homologacao/` |
+| White label | documento | — | — | `preparacao-white-label.md` |
+| Sprints 04/05 | só planejamento | — | — | `proximas-sprints-04-05-planejamento.md` |
+| Homologação final | feita; pendências N06/N07 e R21 registradas | — | ver relatório | `homologacao-final.md`, `estrategia-de-publicacao.md` |

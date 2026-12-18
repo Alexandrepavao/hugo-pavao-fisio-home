@@ -6,7 +6,7 @@
 | `npm run lint` | 0 erros (88 avisos antigos) |
 | `npm run build` | ok |
 | Vitest completo (frontend + funções) | **498/498** em 39 arquivos |
-| SQL novos + release (`supabase/tests/novos/N*.sql` e `release/S*.sql`, 105 arquivos) | **102 com 0 falha** — N80–N93 (Sprint 03), N57–N78 (HP Chat/Meta Growth), S01–S41 (release: isolamento, vendas/financeiro, agenda…) |
+| SQL novos + release (`supabase/tests/novos/N*.sql` e `release/S*.sql`, 104 arquivos) | **102 com 0 falha, 2 com falha (N06, N07)** — N80–N93 (Sprint 03), N57–N78 (HP Chat/Meta Growth), S01–S41 (release: isolamento, vendas/financeiro, agenda…) |
 | E2E (`--workers=1`) Central/alertas/visual | N87 6 ✔ · N88 3 ✔ · **N94 4 ✔** (12 abas desktop e celular, criativos, configuração de alertas) |
 | E2E HP Chat custos/conciliação | N71, N72, N77, N79 sem falha |
 | E2E release (financeiro por linha, central de conversas, permissões) | R02, R08, R19: ✔ · **R21: 1 falha** (ver abaixo) — 28 passaram |
