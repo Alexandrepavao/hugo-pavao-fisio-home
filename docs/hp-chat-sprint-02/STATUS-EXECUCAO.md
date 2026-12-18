@@ -52,3 +52,7 @@ Dev **não tem** segredos de WhatsApp (só `META_*` do Meta Growth); a produçã
 Relatório: `relatorio-homologacao-final.md` · plano: `plano-publicacao-sprint-02.md` · auditoria financeira: `auditoria-financeira.md` · Meta/Resend: `auditoria-meta-e-resend.md` · Sprint 03 (só planejamento): `sprint-03-auditoria-e-planejamento.md` · capturas: `img-auditoria/` · rollback: `rollback/` (`node supabase/tools/rollback-teste.mjs`, 121 OK).
 Correções desta rodada: migration 263 (permissão de `chat_fin_ok` e categoria sem classificação de DRE), notify usa `EMAIL_FROM`, testes N78/N79, limpeza dos E2E N77.
 **Produção intacta. Próximo passo: o responsável autorizar a publicação (backup → migrations 259–263 → função hp-chat → `promover --pr=87` com base `main`).** Sprint 03 não iniciada.
+
+## PUBLICADO EM PRODUÇÃO (18/12/2026) — Sprint 02 completa
+Commit `cd0c7fd` · função hp-chat v12 · migrations 259–263 · deploy `6b25525fe51368b33158fc2d`. Relatório: `relatorio-publicacao-sprint-02.md`. Backup: `D:\Claude\backups-hp-group\2026-12-18-15-25-producao-core`. Meta real: moeda BRL confirmada, fuso id 25 (= America/Sao_Paulo pela lista oficial), `pricing_analytics` disponível.
+Sprint 03: planejamento consolidado e maquete entregues (`sprint-03-auditoria-e-planejamento.md`, `maquete-inteligencia-comercial.html`); **não implementar até aprovação**.
