@@ -42,6 +42,7 @@ A ordem abaixo difere do plano do relatório anterior em **um ponto**: a funçã
 | 2 | **Migrations 259→263** (aditivas; sem DROP/TRUNCATE/DELETE de dados) | `npm run migrar:producao` (simulação) e depois `npm run migrar:producao -- --aplicar` | Sim (ver §4) |
 | 3 | **Função `hp-chat`** (v12) | `node supabase/tools/chat-publicar-funcao.mjs --producao` | Sim: republicar a v11 do commit `c117583` |
 | 4 | **Merge + deploy do frontend** | `node supabase/tools/promover.mjs --pr=87` (migrations já aplicadas ⇒ "nenhuma pendente"; merge `--merge`; deploy a partir da `main`; confere `version.json`) | Sim: *Publish deploy* no deploy anterior |
+| 4b | Atenção (worktree) | `promover.mjs` não termina dentro de um worktree (o passo de produção faz `git checkout main`). Rodar `--ate-preview` aqui e fazer o resto pelo fluxo manual validado em 16/12: `gh pr edit 87 --base main` → `gh pr merge 87 --merge` → `git checkout --detach origin/main` → apagar `.env.local` → `netlify deploy --build --prod --context production --site 324307d8-7697-4f3a-907f-95e572b5b77d` (com `APPDATA`/`GH_CONFIG_DIR` contornando o EXDEV) → conferir `version.json` | — |
 | 5 | **Validação pós-publicação** | §5 | — |
 | 6 | **Homologação controlada** | §6 | — |
 
