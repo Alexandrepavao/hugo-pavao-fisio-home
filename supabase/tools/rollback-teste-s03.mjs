@@ -108,6 +108,9 @@ end $$;`;
   for (const n of nums) {
     p.push(`-- ===== rollback destrutivo ${n}\n` + strip(readFileSync(join(RB, `rollback-destrutivo-${n}.sql`), "utf8")));
     p.push(ck(goneFns(n) + goneTbl(n), `rollback ${n}: todas as funções${(manifest.tables[n] ?? []).length ? " e tabelas" : ""} criadas pela ${n} foram removidas`));
+    if (n === 275) {
+      p.push(ck(`(select prosrc not like '%biz_alert_cfg%' and prosrc not like '%biz_alerts_eval%' from pg_proc where oid = 'public.biz_alerts(date,date,text,jsonb)'::regprocedure) and (select prosrc not like '%biz_alert_cfg%' from pg_proc where oid = 'public.biz_alert_rules()'::regprocedure)`, 'rollback 275: biz_alerts e biz_alert_rules voltam às definições da 271 (limites fixos, sem leitura de configuração)'));
+    }
     if (n === 273) {
       p.push(ck(`${hashOf("public.chat_events_enqueue(jsonb)")} = ${lit(PROD_HASH["public.chat_events_enqueue(jsonb)"])} and ${aclOf("public.chat_events_enqueue(jsonb)")} = '{postgres=X/postgres,service_role=X/postgres}' and ${hashOf("private.chat_apply_message(public.chat_events)")} = ${lit(H266_ESPERADO)}`, 'rollback 273: chat_events_enqueue volta EXATAMENTE à produção (md5 e permissões) e chat_apply_message volta à versão da 266 (md5 do corpo igual ao arquivo)'));
     }

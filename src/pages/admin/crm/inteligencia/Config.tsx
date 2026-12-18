@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge, Msg, State, errText, inputCls, useMsg } from "@/lib/ui";
 import { useBizSettings, useOriginSummary, useSaveCtwa } from "./api";
+import AlertasConfig from "./AlertasConfig";
 import { MODEL_LABEL, fmtDate, fmtNum } from "./fmt";
 
 /** Configurações da Central: modelo de atribuição padrão, captura da origem dos anúncios (Click-to-WhatsApp) e identificador de clique (desligado até validação jurídica). */
@@ -10,7 +11,7 @@ const Config = () => {
   const apply = (origin: boolean, clickId: boolean) => save.mutate({ origin, clickId, legalNote: note }, { onSuccess: (r) => (r.ok ? m.ok("Configuração salva.") : m.err(r.message ?? "Não foi possível salvar.")), onError: (e) => m.err(errText(e as Error)) });
   if (s.isLoading || s.error || !d) return <State loading={s.isLoading} error={s.error} />;
   return (
-    <div className="space-y-5 max-w-3xl" data-testid="biz-config">
+    <div className="space-y-5 max-w-5xl" data-testid="biz-config">
       <section className="hp-card p-4 space-y-2" aria-label="Atribuição">
         <h3 className="font-semibold">Atribuição</h3>
         <p className="text-sm">Modelo padrão: <b>{MODEL_LABEL[d.attribution_model] ?? d.attribution_model}</b> · janela de <b>{d.attribution_window_days} dias</b>.</p>
@@ -37,6 +38,7 @@ const Config = () => {
         {o.data && !o.data.enabled && <p className="text-sm text-muted-foreground">Captura desligada: nenhuma origem é guardada. Antes de ligar em produção, valide os campos com um anúncio de teste real.</p>}
         {o.data && o.data.not_linked > 0 && <p className="text-sm text-muted-foreground">{o.data.not_linked} conversa(s) de anúncio ainda não ligadas a um anúncio importado (o ID não foi encontrado na conta conectada).</p>}
       </section>
+      <section aria-label="Alertas"><AlertasConfig /></section>
       <p className="text-sm text-muted-foreground">Custos do HP Chat, orçamento e conciliação: <Link className="text-accent hover:underline" to="/admin/crm/custos">Central de Custos</Link>.</p>
     </div>
   );

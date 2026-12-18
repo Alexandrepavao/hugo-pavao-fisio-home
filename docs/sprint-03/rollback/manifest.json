@@ -66,6 +66,16 @@
    "public.biz_creatives",
    "public.mkt_creatives_ingest",
    "private.biz_meta_url"
+  ],
+  "275": [
+   "public.biz_alert_config_get",
+   "public.biz_alert_config_save",
+   "public.biz_alert_config_reset",
+   "public.biz_alert_config_history",
+   "private.biz_alerts_eval",
+   "private.biz_alert_text",
+   "private.biz_alert_cfg",
+   "private.biz_alert_catalog"
   ]
  },
  "tables": {
@@ -82,6 +92,10 @@
   ],
   "274": [
    "mkt_creatives"
+  ],
+  "275": [
+   "biz_alert_config",
+   "biz_alert_config_history"
   ]
  },
  "replaced": {
@@ -94,6 +108,10 @@
   "273": [
    "public.chat_events_enqueue",
    "private.chat_apply_message"
+  ],
+  "275": [
+   "public.biz_alerts",
+   "public.biz_alert_rules"
   ]
  },
  "altered": {
@@ -108,6 +126,10 @@
  },
  "public_rpcs": [
   "public.biz_agent_summary",
+  "public.biz_alert_config_get",
+  "public.biz_alert_config_history",
+  "public.biz_alert_config_reset",
+  "public.biz_alert_config_save",
   "public.biz_alert_rules",
   "public.biz_alerts",
   "public.biz_breakdown",

@@ -55,10 +55,10 @@ export interface Revenue { has_data: boolean; period: { from: string; to: string
 export type AlertSeverity = "atencao" | "positivo" | "info";
 export interface BizAlert {
   rule: string; severity: AlertSeverity; title: string; entity: { type: "org" | "campaign" | "ad"; id?: string; name?: string }; indicator: string; current: number | null; previous: number | null; unit: string;
-  sample: number | null; min_sample: number | null; period: { from: string; to: string }; comparison_period: { from: string; to: string } | null; evidence: string[]; action: string;
+  sample: number | null; min_sample: number | null; period: { from: string; to: string }; comparison_period: { from: string; to: string } | null; evidence: string[]; action: string; priority?: "alta" | "media" | "baixa";
 }
-export type RuleState = "disparada" | "ok" | "amostra_insuficiente" | "sem_dados";
-export interface AlertRule { rule: string; name: string; when: string; min_sample: string; severity: AlertSeverity }
+export type RuleState = "disparada" | "ok" | "amostra_insuficiente" | "sem_dados" | "desativada";
+export interface AlertRule { rule: string; name: string; when: string; min_sample: string; severity: AlertSeverity; enabled?: boolean; priority?: Priority; window_days?: number | null }
 export interface Alerts { period: { from: string; to: string }; comparison_period: { from: string; to: string }; model: string; alerts: BizAlert[]; rules: Record<string, { status: RuleState; note: string }>; automatic_actions: false; note: string }
 
 async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> { const { data, error } = await supabase.rpc(name, args); if (error) throw error; return data as T; }
@@ -97,5 +97,16 @@ export interface CreativeLink { id: string; name: string; status: string | null;
 export interface CreativeDetail { found: boolean; creative?: CreativeRow; campaigns?: CreativeLink[]; adsets?: CreativeLink[]; currency?: string; period?: { from: string; to: string }; model?: string; notes?: string[] }
 export const useCreatives = (q: Query) => useQuery({ queryKey: ["biz", "creatives", q], retry: false, queryFn: () => rpc<Creatives>("biz_creatives", base(q)) });
 export const useCreativeDetail = (key: string | null, q: Query) => useQuery({ queryKey: ["biz", "creative", key, q], enabled: !!key, retry: false, queryFn: () => rpc<CreativeDetail>("biz_creative_detail", { p_key: key, ...base(q) }) });
+// ---- Configuração dos alertas (migration 275)
+export type Priority = "alta" | "media" | "baixa"; export type Frequency = "sempre" | "diaria" | "semanal";
+export interface AlertParam { key: string; label: string; unit: "n" | "brl" | "pct" | "pp" | "h" | "min"; min: number; max: number; def: number; value: number }
+export interface AlertCfgRule { rule: string; name: string; severity: AlertSeverity; default_priority: Priority; when: string; min_sample: string; enabled: boolean; priority: Priority; frequency: Frequency; window_days: number | null; recipients: string[]; is_default: boolean; params: AlertParam[]; updated_at: string | null; updated_by: string | null }
+export interface AlertConfig { rules: AlertCfgRule[]; admins: { id: string; name: string }[]; windows: number[]; delivery: { active: boolean; note: string }; note: string }
+export interface AlertHistoryRow { id: number; rule: string; name: string | null; action: "update" | "reset"; changed_at: string; changed_by: string | null; old: Record<string, unknown> | null; new: Record<string, unknown> | null }
+export const useAlertConfig = () => useQuery({ queryKey: ["biz", "alert-config"], retry: false, queryFn: () => rpc<AlertConfig>("biz_alert_config_get") });
+export const useAlertHistory = (rule: string | null) => useQuery({ queryKey: ["biz", "alert-history", rule], retry: false, queryFn: () => rpc<AlertHistoryRow[]>("biz_alert_config_history", { p_rule: rule, p_limit: 50 }) });
+const refreshAlerts = (qc: ReturnType<typeof useQueryClient>) => { for (const k of ["alert-config", "alert-history", "alerts", "alert-rules"]) void qc.invalidateQueries({ queryKey: ["biz", k] }); };
+export const useSaveAlertConfig = () => { const qc = useQueryClient(); return useMutation({ mutationFn: (v: { rule: string; cfg: Record<string, unknown> }) => rpc<{ ok: boolean; changed: boolean }>("biz_alert_config_save", { p_rule: v.rule, p_cfg: v.cfg }), onSuccess: () => refreshAlerts(qc) }); };
+export const useResetAlertConfig = () => { const qc = useQueryClient(); return useMutation({ mutationFn: (rule: string | null) => rpc<{ ok: boolean; restored: number }>("biz_alert_config_reset", { p_rule: rule }), onSuccess: () => refreshAlerts(qc) }); };
 export const useAlerts = (q: Query) => useQuery({ queryKey: ["biz", "alerts", q], retry: false, queryFn: () => rpc<Alerts>("biz_alerts", { p_from: q.from, p_to: q.to, p_model: q.model, p_filters: clean(q.filters) }) });
 export const useAlertRules = () => useQuery({ queryKey: ["biz", "alert-rules"], retry: false, staleTime: 300_000, queryFn: () => rpc<AlertRule[]>("biz_alert_rules") });

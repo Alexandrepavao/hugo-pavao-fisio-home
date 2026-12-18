@@ -7,6 +7,10 @@ grant execute on function public.biz_alerts(p_from date, p_to date, p_model text
 grant execute on function public.biz_breakdown(p_dim text, p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) to authenticated;
 grant execute on function public.biz_creative_detail(p_key text, p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) to authenticated;
 grant execute on function public.biz_creatives(p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) to authenticated;
+grant execute on function public.biz_alert_config_get() to authenticated;
+grant execute on function public.biz_alert_config_save(p_rule text, p_cfg jsonb) to authenticated;
+grant execute on function public.biz_alert_config_reset(p_rule text) to authenticated;
+grant execute on function public.biz_alert_config_history(p_rule text, p_limit integer) to authenticated;
 grant execute on function public.biz_costs(p_from date, p_to date) to authenticated;
 grant execute on function public.biz_ctwa_settings_save(p_origin boolean, p_click_id boolean, p_legal_note text) to authenticated;
 grant execute on function public.biz_drilldown(p_level text, p_parent uuid, p_from date, p_to date, p_model text, p_filters jsonb, p_window integer) to authenticated;
