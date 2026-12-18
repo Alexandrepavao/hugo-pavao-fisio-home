@@ -33,9 +33,11 @@ test.describe.serial("@novos Comunicação no HP Chat (Sprint 02.5)", () => {
   const fakeSend = async (page: Page) => {
     await page.route("**/functions/v1/hp-chat/send", async (route) => {
       const b = route.request().postDataJSON() as Record<string, unknown>; sends.push(b);
+      const quoted = !!b.reply_to && b.sem_citacao !== true;
+      if (quoted) { const q = await api(mgr).rpc("chat_quote_resolve", { p_conversation: b.conversation_id, p_reply_to: b.reply_to }); if (q.status >= 300 || !q.body.ok) return json(route, { ok: false, reason: "citacao", quote_failed: true, message: q.body?.message ?? "Não foi possível preparar a citação." }); }
       const p = await api(mgr).rpc("chat_send_prepare", { p_conversation: b.conversation_id, p_request: b.request_id, p_kind: "text", p_text: b.text, p_template: null, p_vars: [] });
       if (p.status >= 300) return json(route, { error: "rejected", message: p.body?.message ?? "recusado" }, 400);
-      if (p.body.ok && b.reply_to) await api(mgr).rpc("chat_send_reply_context", { p_message: p.body.message_id, p_reply_to: b.reply_to });
+      if (p.body.ok && quoted) await api(mgr).rpc("chat_send_reply_context", { p_message: p.body.message_id, p_reply_to: b.reply_to });
       return json(route, p.body.ok ? { ok: true, message_id: p.body.message_id, status: "accepted", duplicate: p.body.duplicate } : p.body);
     });
   };
@@ -152,6 +154,37 @@ test.describe.serial("@novos Comunicação no HP Chat (Sprint 02.5)", () => {
     // copiar
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin }).catch(() => null);
     await inbound.hover(); await inbound.getByTestId("msg-copy").click(); await expect(page.getByText("Mensagem copiada.")).toBeVisible({ timeout: 10_000 });
+    expect(errors.filter((e) => !/An unknown error occurred when fetching the script/.test(e))).toEqual([]);
+  });
+
+  test("Citação que não pode ser preparada: nada é enviado, o rascunho fica e a tela pede confirmação antes de enviar sem citar; nota nunca é citável", async ({ page, context }) => {
+    const errors = collectErrors(page); sends = []; await loginAs(context, QA.manager); await fakeSend(page);
+    await devSql(`insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider, status, message_type)
+      select c.org_id, c.unit_id, c.id, 'inbound', 'Sem identificador ${runId}', 'whatsapp_cloud', 'whatsapp_cloud', 'received', 'text' from public.crm_conversations c where c.id = '${convId}'`);
+    await devSql(`insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, author_user_id)
+      select c.org_id, c.unit_id, c.id, 'note', 'Nota interna ${runId}', 'registered', '${mgr.user.id}' from public.crm_conversations c where c.id = '${convId}'`);
+    await open(page); const orig = page.getByTestId("msg-inbound").filter({ hasText: `Sem identificador ${runId}` });
+    // a nota interna não tem botão de responder
+    const note = page.getByTestId("msg-note").filter({ hasText: `Nota interna ${runId}` }); await expect(note).toBeVisible(); await expect(note.getByTestId("msg-reply")).toHaveCount(0);
+    const ta = page.getByTestId("conv-text"); const typed = `Texto que não pode se perder ${runId}`;
+    await orig.hover(); await orig.getByTestId("msg-reply").click(); await expect(page.getByTestId("chat-quotebar")).toBeVisible();
+    // em modo nota a citação não vale (a barra some e nada é citado)
+    await page.getByTestId("mode-note").click(); await expect(page.getByTestId("chat-quotebar")).toHaveCount(0); await page.getByTestId("mode-outbound").click(); await expect(page.getByTestId("chat-quotebar")).toBeVisible();
+    await ta.fill(typed); await page.getByTestId("chat-send-text").click();
+    const bar = page.getByTestId("chat-quotefail"); await expect(bar).toBeVisible({ timeout: 30_000 }); await expect(bar).toContainText("Enviar mesmo assim, sem citar?"); await shot(page, "09-citacao-nao-preparada");
+    expect(sends).toHaveLength(1); expect(sends[0].reply_to).toBeTruthy(); expect(sends[0].sem_citacao).toBeUndefined();
+    await expect(ta).toHaveValue(typed); await expect(page.getByTestId("chat-quotebar")).toBeVisible();   // rascunho e citação intactos
+    expect((await rows(`select count(*)::int n from public.crm_messages where body = '${typed}'`))[0].n).toBe(0);   // nada foi criado
+    await expect(page.getByTestId("msg-outbound").filter({ hasText: typed })).toHaveCount(0);
+    // Voltar: fecha o aviso e mantém tudo
+    await page.getByTestId("chat-quotefail-back").click(); await expect(bar).toHaveCount(0); await expect(ta).toHaveValue(typed); await expect(page.getByTestId("chat-quotebar")).toBeVisible();
+    // tenta de novo e confirma o envio sem citação
+    await page.getByTestId("chat-send-text").click(); await expect(bar).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("chat-quotefail-send").click();
+    const sent = page.getByTestId("msg-outbound").filter({ hasText: typed }); await expect(sent).toBeVisible({ timeout: 30_000 });
+    await expect(sent.getByTestId("msg-quote")).toHaveCount(0); await expect(page.getByTestId("chat-quotebar")).toHaveCount(0); await expect(bar).toHaveCount(0); await expect(ta).toHaveValue("");
+    const last = sends[sends.length - 1]; expect(last.sem_citacao).toBe(true); expect(last.reply_to).toBeUndefined();
+    expect((await rows(`select reply_to_id from public.crm_messages where body = '${typed}'`))[0].reply_to_id).toBeNull();
     expect(errors.filter((e) => !/An unknown error occurred when fetching the script/.test(e))).toEqual([]);
   });
 

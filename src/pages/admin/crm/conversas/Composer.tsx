@@ -59,6 +59,7 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
   const qrItems = slash && typing && !slashOff ? filterReplies(quickQ.data ?? [], slash.query) : [];
   const qrOpen = !!slash && typing && !slashOff && mode !== "inbound";
   const quoting = !!quote && viaChat && mode === "outbound";
+  const dismissQf = sender.dismissQuoteFail; useEffect(() => { dismissQf(); }, [quote?.id, mode, conversationId]);   // eslint-disable-line react-hooks/exhaustive-deps
   const syncSlash = (value: string, caret: number | null | undefined) => { const q = slashQuery(value, caret ?? value.length); setSlash(q); if (!q) setSlashOff(false); setQrActive(0); };
   const chooseReply = (r: QuickReply) => {
     if (!slash) return; const el = ta.current; const caret = el?.selectionStart ?? text.length;
@@ -77,10 +78,10 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
   useEffect(() => { if (!closedPanel) ta.current?.focus({ preventScroll: true }); }, [conversationId, mode, closedPanel]);
   useLayoutEffect(() => { const el = ta.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 152)}px`; }, [text, mode, closedPanel]);
 
-  const submit = async (e?: FormEvent) => {
+  const submit = async (e?: FormEvent, withoutQuote = false) => {
     e?.preventDefault(); if ((!trimmed && !staged) || working || recording) return;
-    if (staged && viaChat) { const ok = await sender.sendFile(staged.key, staged, staged.voice ? "" : trimmed, quoting ? quote!.id : undefined); if (ok) { clearStaged(); setText(""); setDraft(conversationId, "outbound", ""); } return; }
-    if (viaChat) { await sender.sendText(trimmed, quoting ? quote!.id : undefined); return; }
+    if (staged && viaChat) { const ok = await sender.sendFile(staged.key, staged, staged.voice ? "" : trimmed, quoting ? quote!.id : undefined, withoutQuote); if (ok) { clearStaged(); setText(""); setDraft(conversationId, "outbound", ""); } return; }
+    if (viaChat) { await sender.sendText(trimmed, quoting ? quote!.id : undefined, withoutQuote); return; }
     setBusy(true); const ok = await onPost(mode, trimmed); setBusy(false);
     if (ok) { setText(""); setDraft(conversationId, mode, ""); if (mode === "inbound") switchMode("outbound"); }
   };
@@ -152,6 +153,13 @@ const Composer = ({ conversationId, personId, name, chat, canAct, reply, ownerNa
             {quoting && (
               <div className="cv-quotebar" data-testid="chat-quotebar"><div className="q"><b>Respondendo a {quote!.who}</b><span>{quote!.text}</span></div>
                 <button type="button" className="cv-ib" onClick={onClearQuote} aria-label="Cancelar resposta" title="Cancelar (Esc)" data-testid="chat-quote-cancel"><X size={16} aria-hidden /></button></div>
+            )}
+            {sender.quoteFail && quoting && (
+              <div className="cv-quotefail" role="alertdialog" aria-labelledby="cv-qf-t" data-testid="chat-quotefail">
+                <p id="cv-qf-t"><b>A citação não foi enviada e a mensagem também não.</b> {sender.quoteFail} Seu texto continua aqui. Enviar mesmo assim, sem citar?</p>
+                <div><button type="button" className="cv-btn" onClick={() => void submit(undefined, true)} disabled={working} data-testid="chat-quotefail-send">Enviar sem citação</button>
+                  <button type="button" className="cv-btn ghost" onClick={sender.dismissQuoteFail} data-testid="chat-quotefail-back">Voltar</button></div>
+              </div>
             )}
             {qrOpen && <QuickReplyMenu preview={(b) => expandVars(b, { nome: name, atendente: agentName })} items={qrItems} active={Math.min(qrActive, Math.max(qrItems.length - 1, 0))} query={slash!.query} loading={quickQ.isLoading} error={!!quickQ.error} isManager={!!isManager} onPick={chooseReply} onHover={setQrActive} onManage={() => onManageReplies?.()} />}
             {recording ? (

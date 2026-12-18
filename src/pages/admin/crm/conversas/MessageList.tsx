@@ -37,7 +37,7 @@ const Message = ({ m, authorName, first, mine, media, quote }: { m: ConvMessage;
     ? (m.delivery === "whatsapp_opened" ? "WhatsApp aberto · sem confirmação de entrega" : m.delivery === "registered" ? "Registrada manualmente" : m.template_name ? `Modelo ${m.template_name}` : "")
     : (m.delivery === "registered" ? "Resposta registrada manualmente" : "");
   const orig = m.reply_to_id ? quote?.lookup(m.reply_to_id) : undefined;
-  const canReplyHere = !!quote?.canReply && m.status !== "failed";
+  const canReplyHere = !!quote?.canReply && m.status !== "failed" && m.delivery !== "registered" && m.delivery !== "whatsapp_opened";   // só mensagens que passaram pelo WhatsApp têm identificador para citar
   return (
     <li className="contents" data-mid={m.id}>
       <div className="cv-m" data-testid={`msg-${m.direction}`} data-status={m.status ?? undefined} data-d={m.direction} data-first={first ? "1" : "0"} data-act={quote ? "1" : undefined} onClick={(e) => { if (!quote || (e.target as HTMLElement).closest("button, a, audio, video")) return; if (window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches) setActs((v) => !v); }} data-failed={failed ? "1" : "0"} style={{ display: "block" }}>

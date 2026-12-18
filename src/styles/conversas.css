@@ -279,3 +279,5 @@ button.cv-quote { cursor: pointer; } button.cv-quote:hover { filter: brightness(
 .emoji-tab[aria-selected="true"] { background: rgba(120, 140, 165, .24); } .emoji-tab:hover { background: rgba(120, 140, 165, .16); }
 .emoji-btn { height: 2.25rem; border-radius: .5rem; font-size: 1.375rem; line-height: 1; display: grid; place-items: center; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .emoji-btn:hover, .emoji-btn:focus-visible { background: rgba(120, 140, 165, .22); outline: none; }
+.cv-quotefail { margin: .5rem .625rem 0; padding: .625rem .75rem; border-radius: .75rem; border: 1px solid var(--cv-warn, #d9a441); background: color-mix(in srgb, var(--cv-warn, #d9a441) 14%, transparent); font-size: .84375rem; line-height: 1.4; color: var(--cv-fg); }
+.cv-quotefail p { margin: 0 0 .5rem; } .cv-quotefail div { display: flex; flex-wrap: wrap; gap: .5rem; } .cv-quotefail .cv-btn { min-height: 2.25rem; }

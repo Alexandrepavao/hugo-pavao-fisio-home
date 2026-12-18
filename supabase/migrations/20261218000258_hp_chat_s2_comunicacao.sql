@@ -57,6 +57,25 @@ begin
 end $$;
 
 -- ---------- citação: liga a mensagem que acaba de ser registrada (de saída, minha) à mensagem original e devolve o identificador do WhatsApp da original (para a Meta mostrar a citação)
+-- Confere a citação ANTES de criar a mensagem: só mensagens de WhatsApp (recebidas ou enviadas) da MESMA conversa, com identificador da Meta.
+-- Nota interna, aviso do sistema ou mensagem sem identificador NUNCA viram citação para o paciente. Não grava nada.
+create or replace function public.chat_quote_resolve(p_conversation uuid, p_reply_to uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v_me uuid := (select auth.uid()); c public.crm_conversations; q public.crm_messages;
+begin
+  if v_me is null then raise exception 'sem acesso' using errcode = '42501'; end if;
+  select * into c from public.crm_conversations where id = p_conversation and org_id = private.current_org();
+  if c.id is null or not private.conv_can_reply(c.id) then raise exception 'sem acesso' using errcode = '42501'; end if;
+  select * into q from public.crm_messages where id = p_reply_to and conversation_id = c.id;
+  if q.id is null then return jsonb_build_object('ok', false, 'reason', 'original', 'message', 'A mensagem original não foi encontrada nesta conversa.'); end if;
+  if q.direction not in ('inbound', 'outbound') then return jsonb_build_object('ok', false, 'reason', 'nota', 'message', 'Notas internas e avisos do sistema não podem ser citados em mensagem para o paciente.'); end if;
+  if q.provider_message_id is null or q.provider_message_id !~ '^[A-Za-z0-9._=+/-]{5,200}$' then
+    return jsonb_build_object('ok', false, 'reason', 'sem_identificador', 'message', 'Esta mensagem não tem o identificador do WhatsApp (foi registrada à mão ou não chegou a sair), então não dá para citá-la no WhatsApp do paciente.');
+  end if;
+  return jsonb_build_object('ok', true, 'wamid', q.provider_message_id);
+end $$;
+
+-- Grava a citação na mensagem de saída (só o autor, uma vez), depois que a função montou o pedido à Meta COM o contexto. Mesmas travas da resolução.
 create or replace function public.chat_send_reply_context(p_message uuid, p_reply_to uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_me uuid := (select auth.uid()); m public.crm_messages; q public.crm_messages;
@@ -64,8 +83,10 @@ begin
   if v_me is null then raise exception 'sem acesso' using errcode = '42501'; end if;
   select * into m from public.crm_messages where id = p_message and direction = 'outbound' and author_user_id = v_me;
   if m.id is null then raise exception 'sem acesso' using errcode = '42501'; end if;
-  select * into q from public.crm_messages where id = p_reply_to and conversation_id = m.conversation_id and direction in ('inbound', 'outbound');
+  select * into q from public.crm_messages where id = p_reply_to and conversation_id = m.conversation_id;
   if q.id is null or q.id = m.id then return jsonb_build_object('ok', false, 'reason', 'original'); end if;
+  if q.direction not in ('inbound', 'outbound') then return jsonb_build_object('ok', false, 'reason', 'nota'); end if;
+  if q.provider_message_id is null or q.provider_message_id !~ '^[A-Za-z0-9._=+/-]{5,200}$' then return jsonb_build_object('ok', false, 'reason', 'sem_identificador'); end if;
   update public.crm_messages set reply_to_id = q.id where id = m.id and reply_to_id is null;
   return jsonb_build_object('ok', true, 'wamid', q.provider_message_id);
 end $$;
@@ -129,7 +150,7 @@ begin
   end if;
 
   -- citação feita pelo contato: só vale se a mensagem citada é desta mesma conversa
-  v_reply := (select m.id from public.crm_messages m where m.conversation_id = v_conv and m.provider_message_id = nullif(left(coalesce(pl ->> 'reply_to', ''), 200), '') limit 1);
+  v_reply := (select m.id from public.crm_messages m where m.conversation_id = v_conv and m.direction in ('inbound', 'outbound') and m.provider_message_id = nullif(left(coalesce(pl ->> 'reply_to', ''), 200), '') limit 1);
   insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider, provider_message_id, status, status_at, message_type, chat_account_id, created_at, reply_to_id)
     select c.org_id, c.unit_id, c.id, 'inbound', v_body, 'whatsapp_cloud', 'whatsapp_cloud', v_wamid, 'received', v_at, v_type, a.id, v_at, v_reply from public.crm_conversations c where c.id = v_conv;
   -- arquivo recebido (imagem, áudio, vídeo, documento, figurinha): registra os metadados e deixa PENDENTE; a função hp-chat baixa e guarda no armazenamento privado
@@ -162,6 +183,6 @@ begin
 end $$;
 
 -- ---------- permissões
-revoke all on function public.chat_quick_reply_save(uuid, text, text, text, text, boolean), public.chat_send_reply_context(uuid, uuid) from public, anon;
-grant execute on function public.chat_quick_reply_save(uuid, text, text, text, text, boolean), public.chat_send_reply_context(uuid, uuid) to authenticated;
+revoke all on function public.chat_quick_reply_save(uuid, text, text, text, text, boolean), public.chat_send_reply_context(uuid, uuid), public.chat_quote_resolve(uuid, uuid) from public, anon;
+grant execute on function public.chat_quick_reply_save(uuid, text, text, text, text, boolean), public.chat_send_reply_context(uuid, uuid), public.chat_quote_resolve(uuid, uuid) to authenticated;
 revoke all on function private.chat_apply_message(public.chat_events) from public, anon, authenticated;

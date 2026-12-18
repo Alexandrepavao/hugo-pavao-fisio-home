@@ -4,7 +4,7 @@ create or replace function pg_temp.err(sql text) returns text language plpgsql a
 create or replace function pg_temp.as_user(u uuid) returns void language plpgsql as $$ begin perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true); end $$;
 do $$
 declare
-  v_org uuid; v_org2 uuid; ua uuid; acc uuid; r jsonb; rep text := ''; p1 uuid; p2 uuid; c1 uuid; c2 uuid; q1 uuid; q2 uuid; mo uuid; mi uuid; mn uuid; mx uuid; mo2 uuid; ev public.chat_events; k uuid;
+  v_org uuid; v_org2 uuid; ua uuid; acc uuid; r jsonb; rep text := ''; p1 uuid; p2 uuid; c1 uuid; c2 uuid; q1 uuid; q2 uuid; mo uuid; mi uuid; mn uuid; mx uuid; mo2 uuid; ev public.chat_events; k uuid; mnw uuid; msy uuid; mman uuid;
   u_mgr uuid := gen_random_uuid(); u_s1 uuid := gen_random_uuid(); u_s2 uuid := gen_random_uuid(); u_mgr2 uuid := gen_random_uuid(); u_none uuid := gen_random_uuid(); u_um uuid := gen_random_uuid();
 begin
   select id into v_org from public.organizations where slug = 'hp-group';
@@ -70,20 +70,38 @@ begin
   insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider, provider_message_id, status, message_type) values (v_org, ua, c2, 'inbound', 'Outra conversa', 'whatsapp_cloud', 'whatsapp_cloud', 'wamid.N71IN2', 'received', 'text') returning id into mx;
   insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider, provider_message_id, status, message_type, author_user_id) values (v_org, ua, c1, 'outbound', 'Resposta citando', 'whatsapp_cloud', 'whatsapp_cloud', 'wamid.N71OUT2', 'accepted', 'text', u_s1) returning id into mo2;
   insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider_message_id, author_user_id) select org_id, unit_id, conversation_id, 'outbound', 'a', 'registered', null, u_s1 from public.crm_messages where id = mo returning id into k;
+  -- nota interna e aviso do sistema com identificador de WhatsApp forjado (para provar que a direção é o que decide), e mensagem recebida registrada à mão (sem identificador)
+  insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider_message_id, author_user_id) values (v_org, ua, c1, 'note', 'Nota com id forjado', 'registered', 'wamid.N71NOTE', u_s1) returning id into mnw;
+  insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery, provider_message_id) values (v_org, ua, c1, 'system', 'Aviso do sistema', 'registered', 'wamid.N71SYS') returning id into msy;
+  insert into public.crm_messages (org_id, unit_id, conversation_id, direction, body, delivery) values (v_org, ua, c1, 'inbound', 'Resposta registrada à mão', 'registered') returning id into mman;
   rep := rep || pg_temp.chk((select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'crm_messages' and column_name = 'reply_to_id') = 1, 'crm_messages ganhou reply_to_id');
   set local role authenticated; perform pg_temp.as_user(u_s1);
   r := public.chat_send_reply_context(mo2, mi);
   rep := rep || pg_temp.chk((r ->> 'ok')::boolean and r ->> 'wamid' = 'wamid.N71IN1', 'autor liga a sua mensagem à original e recebe o identificador do WhatsApp dela');
   rep := rep || pg_temp.chk((select reply_to_id = mi from public.crm_messages where id = mo2), 'a mensagem fica apontando para a original');
   rep := rep || pg_temp.chk(public.chat_send_reply_context(mo2, mo) ->> 'ok' = 'true' and (select reply_to_id = mi from public.crm_messages where id = mo2), 'a citação já definida não é trocada por uma segunda chamada');
-  rep := rep || pg_temp.chk(public.chat_send_reply_context(k, mn) ->> 'reason' = 'original', 'nota interna não pode ser citada');
+  rep := rep || pg_temp.chk(public.chat_send_reply_context(k, mn) ->> 'reason' = 'nota', 'nota interna não pode ser citada');
+  rep := rep || pg_temp.chk(public.chat_send_reply_context(k, mnw) ->> 'reason' = 'nota' and public.chat_send_reply_context(k, msy) ->> 'reason' = 'nota', 'nota/aviso NÃO viram citação nem com identificador de WhatsApp forjado');
+  rep := rep || pg_temp.chk(public.chat_send_reply_context(k, mman) ->> 'reason' = 'sem_identificador', 'mensagem registrada à mão (sem identificador) não pode ser citada');
+  rep := rep || pg_temp.chk((select reply_to_id is null from public.crm_messages where id = k), 'nada foi gravado quando a citação foi recusada');
   rep := rep || pg_temp.chk(public.chat_send_reply_context(k, mx) ->> 'reason' = 'original', 'mensagem de OUTRA conversa não pode ser citada');
   rep := rep || pg_temp.chk(public.chat_send_reply_context(k, k) ->> 'reason' = 'original', 'não cita a si mesma');
   rep := rep || pg_temp.chk(public.chat_send_reply_context(k, gen_random_uuid()) ->> 'reason' = 'original', 'original inexistente é recusado com motivo');
+  -- resolução PREVIA (não grava nada): é o que a função do servidor consulta antes de criar a mensagem
+  r := public.chat_quote_resolve(c1, mi);
+  rep := rep || pg_temp.chk((r ->> 'ok')::boolean and r ->> 'wamid' = 'wamid.N71IN1', 'resolução: mensagem recebida do contato pode ser citada');
+  rep := rep || pg_temp.chk(public.chat_quote_resolve(c1, mo) ->> 'wamid' = 'wamid.N71OUT1', 'resolução: mensagem nossa enviada pode ser citada');
+  rep := rep || pg_temp.chk(public.chat_quote_resolve(c1, mn) ->> 'reason' = 'nota' and not (public.chat_quote_resolve(c1, mn) ->> 'ok')::boolean, 'resolução: nota interna é recusada');
+  rep := rep || pg_temp.chk(public.chat_quote_resolve(c1, mnw) ->> 'reason' = 'nota' and public.chat_quote_resolve(c1, msy) ->> 'reason' = 'nota', 'resolução: nota/aviso com identificador forjado continuam recusados');
+  rep := rep || pg_temp.chk(public.chat_quote_resolve(c1, mman) ->> 'reason' = 'sem_identificador' and public.chat_quote_resolve(c1, k) ->> 'reason' = 'sem_identificador', 'resolução: registrada à mão ou sem identificador é recusada, com mensagem para a pessoa');
+  rep := rep || pg_temp.chk(public.chat_quote_resolve(c1, mx) ->> 'reason' = 'original' and public.chat_quote_resolve(c1, gen_random_uuid()) ->> 'reason' = 'original', 'resolução: mensagem de outra conversa ou inexistente é recusada');
+  rep := rep || pg_temp.chk((select count(*) from public.crm_messages where reply_to_id is not null and id in (mn, mnw, msy, mman, k)) = 0, 'a resolução não gravou nada');
+  rep := rep || pg_temp.chk(pg_temp.err(format($q$select public.chat_quote_resolve(%L, %L)$q$, c2, mx)) like '42501%', 'resolução: quem não participa da conversa não tem acesso');
   perform pg_temp.as_user(u_s2);
   rep := rep || pg_temp.chk(pg_temp.err(format($q$select public.chat_send_reply_context(%L, %L)$q$, mo, mi)) like '42501%', 'outro atendente não altera mensagem alheia');
   reset role;
   set local role anon;
+  rep := rep || pg_temp.chk(pg_temp.err(format($q$select public.chat_quote_resolve(%L, %L)$q$, c1, mi)) like '42501%', 'resolução sem login: sem acesso');
   rep := rep || pg_temp.chk(pg_temp.err(format($q$select public.chat_send_reply_context(%L, %L)$q$, mo, mi)) like '42501%', 'sem login: sem acesso');
   reset role;
   -- quem lê a conversa vê a citação (leitura por RLS); fora da unidade não
@@ -100,6 +118,9 @@ begin
   insert into public.chat_events (event_key, account_id, kind, payload) values ('m:wamid.N71REPLY2', acc, 'message', jsonb_build_object('wamid','wamid.N71REPLY2','from','5511988710001','ts', extract(epoch from now())::bigint::text,'type','text','text','Citando algo desconhecido','reply_to','wamid.NAOEXISTE')) returning * into ev;
   perform private.chat_apply_message(ev);
   rep := rep || pg_temp.chk((select reply_to_id is null and body = 'Citando algo desconhecido' from public.crm_messages where provider_message_id = 'wamid.N71REPLY2'), 'citação de mensagem desconhecida: a mensagem entra normalmente, sem citação');
+  insert into public.chat_events (event_key, account_id, kind, payload) values ('m:wamid.N71REPLY4', acc, 'message', jsonb_build_object('wamid','wamid.N71REPLY4','from','5511988710001','ts', extract(epoch from now())::bigint::text,'type','text','text','Citando nota forjada','reply_to','wamid.N71NOTE')) returning * into ev;
+  perform private.chat_apply_message(ev);
+  rep := rep || pg_temp.chk((select reply_to_id is null and direction = 'inbound' from public.crm_messages where provider_message_id = 'wamid.N71REPLY4'), 'o contato não consegue ligar a resposta a uma nota interna (nem com identificador forjado)');
   insert into public.chat_events (event_key, account_id, kind, payload) values ('m:wamid.N71REPLY3', acc, 'message', jsonb_build_object('wamid','wamid.N71REPLY3','from','5511988710001','ts', extract(epoch from now())::bigint::text,'type','text','text','Citando outra conversa','reply_to','wamid.N71IN2')) returning * into ev;
   perform private.chat_apply_message(ev);
   rep := rep || pg_temp.chk((select reply_to_id is null from public.crm_messages where provider_message_id = 'wamid.N71REPLY3'), 'citação de mensagem de OUTRA conversa é ignorada');

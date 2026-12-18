@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { errText } from "@/lib/ui";
 import { callFn } from "../../marketing/mktApi";
 
-interface SendResp { ok?: boolean; duplicate?: boolean; message_id?: string; status?: string; reason?: string; message?: string; error?: string }
+interface SendResp { ok?: boolean; duplicate?: boolean; message_id?: string; status?: string; reason?: string; message?: string; error?: string; quote_failed?: boolean }
 type Notify = { ok: (t: string) => void; err: (t: string) => void };
 
 /** Envio pelo HP Chat (WhatsApp oficial). Quem decide é o banco e a função do servidor; a tela só reflete:
@@ -11,11 +11,14 @@ type Notify = { ok: (t: string) => void; err: (t: string) => void };
  *  quem pediu para parar nunca recebe. O mesmo clique nunca envia duas vezes (um identificador por tentativa). */
 export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { conversationId: string; onSent: () => void; onChanged: () => void; onMsg: Notify }) => {
   const [busy, setBusy] = useState(false);
+  /** A citação não pôde ser preparada: NADA foi enviado, o rascunho fica e a tela pede a confirmação de “enviar sem citação”. */
+  const [quoteFail, setQuoteFail] = useState<string | null>(null);
   const attempt = useRef<{ sig: string; id: string } | null>(null);
   const fileAttempt = useRef<{ key: string; reqId: string; mediaId?: string } | null>(null);
-  const run = async (kind: "text" | "template", payload: { text?: string; template_id?: string; variables?: string[]; reply_to?: string }, sigPart: unknown) => {
+  const run = async (kind: "text" | "template", payload: { text?: string; template_id?: string; variables?: string[]; reply_to?: string; sem_citacao?: boolean }, sigPart: unknown) => {
     if (busy) return false;
-    const sig = JSON.stringify([conversationId, kind, sigPart, payload.variables ?? [], payload.reply_to ?? null]);
+    setQuoteFail(null);
+    const sig = JSON.stringify([conversationId, kind, sigPart, payload.variables ?? [], payload.reply_to ?? null, payload.sem_citacao ?? false]);
     if (attempt.current?.sig !== sig) attempt.current = { sig, id: crypto.randomUUID() };
     setBusy(true); let sent = false;
     try {
@@ -25,7 +28,8 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
         if (r.data.duplicate) onMsg.ok("Esta mensagem já tinha sido enviada: nada foi repetido.");   // envio normal não gera aviso: o estado aparece na própria mensagem
       } else {
         if (r.data.message_id) attempt.current = null;   // o servidor já registrou essa tentativa (com falha): um novo clique é uma nova tentativa
-        onMsg.err(r.data.message ?? (r.status === 403 ? "Sem permissão para enviar nesta conversa." : `O envio não foi concluído (${r.status}).`));
+        if (r.data.quote_failed || r.data.reason === "citacao") setQuoteFail(r.data.message ?? "Não foi possível preparar a citação.");
+        else onMsg.err(r.data.message ?? (r.status === 403 ? "Sem permissão para enviar nesta conversa." : `O envio não foi concluído (${r.status}).`));
       }
     } catch {
       // sem resposta: pode ter saído ou não — o identificador fica, então tentar de novo é seguro, mas peça para conferir antes
@@ -35,8 +39,9 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
   };
   /** Arquivo: 1) reserva (o banco confere tipo, tamanho e espaço) 2) sobe ao armazenamento privado 3) confirma 4) a função do servidor envia à Meta.
    *  Mesma tentativa (mesma `key`) reaproveita o arquivo e o identificador: se a resposta se perder, tentar de novo nunca envia duas vezes. */
-  const runFile = async (key: string, file: { blob: Blob; name: string; mime: string; voice: boolean }, caption: string, replyTo?: string) => {
+  const runFile = async (key: string, file: { blob: Blob; name: string; mime: string; voice: boolean }, caption: string, replyTo?: string, withoutQuote?: boolean) => {
     if (busy) return false;
+    setQuoteFail(null);
     if (fileAttempt.current?.key !== key) fileAttempt.current = { key, reqId: crypto.randomUUID() };
     const at = fileAttempt.current; setBusy(true); let sent = false;
     try {
@@ -52,20 +57,21 @@ export const useChatSender = ({ conversationId, onSent, onChanged, onMsg }: { co
         if (cm.error || !cd?.ok) { onMsg.err(cd?.message ?? (cm.error ? errText(cm.error) : "O arquivo não foi confirmado.")); return false; }
         at.mediaId = d.media_id;
       }
-      const r = await callFn<SendResp>("hp-chat", "send", "POST", { conversation_id: conversationId, request_id: at.reqId, kind: "media", media_id: at.mediaId, caption: caption.trim() || undefined, reply_to: replyTo });
+      const r = await callFn<SendResp>("hp-chat", "send", "POST", { conversation_id: conversationId, request_id: at.reqId, kind: "media", media_id: at.mediaId, caption: caption.trim() || undefined, reply_to: replyTo, sem_citacao: withoutQuote ? true : undefined });
       if (r.data.ok) { fileAttempt.current = null; sent = true; onSent(); if (r.data.duplicate) onMsg.ok("Este arquivo já tinha sido enviado: nada foi repetido."); }
       else {
         if (r.data.message_id) fileAttempt.current = null;   // registrada como falha: a próxima tentativa sobe o arquivo de novo
-        onMsg.err(r.data.message ?? (r.status === 403 ? "Sem permissão para enviar nesta conversa." : `O envio não foi concluído (${r.status}).`));
+        if (r.data.quote_failed || r.data.reason === "citacao") setQuoteFail(r.data.message ?? "Não foi possível preparar a citação.");
+        else onMsg.err(r.data.message ?? (r.status === 403 ? "Sem permissão para enviar nesta conversa." : `O envio não foi concluído (${r.status}).`));
       }
     } catch { onMsg.err("Não foi possível confirmar se o arquivo saiu. Confira a conversa antes de tentar de novo."); }
     finally { setBusy(false); onChanged(); }
     return sent;
   };
   return {
-    busy,
+    busy, quoteFail, dismissQuoteFail: () => setQuoteFail(null),
     sendFile: runFile,
-    sendText: (text: string, replyTo?: string) => { const t = text.trim(); if (!t) { onMsg.err("Escreva a mensagem."); return Promise.resolve(false); } return run("text", { text: t, reply_to: replyTo }, t); },
+    sendText: (text: string, replyTo?: string, withoutQuote?: boolean) => { const t = text.trim(); if (!t) { onMsg.err("Escreva a mensagem."); return Promise.resolve(false); } return run("text", { text: t, reply_to: withoutQuote ? undefined : replyTo, sem_citacao: withoutQuote ? true : undefined }, t); },
     sendTemplate: (templateId: string, variables: string[]) => run("template", { template_id: templateId, variables: variables.map((v) => v.trim()) }, templateId),
   };
 };

@@ -103,6 +103,7 @@ commit;
 -- begin;
 --   drop function if exists public.chat_quick_reply_save(uuid, text, text, text, text, boolean);
 --   drop function if exists public.chat_send_reply_context(uuid, uuid);
+--   drop function if exists public.chat_quote_resolve(uuid, uuid);
 --   drop table if exists public.chat_quick_replies;
 --   drop index if exists public.crm_messages_reply_idx;
 --   alter table public.crm_messages drop column if exists reply_to_id;
