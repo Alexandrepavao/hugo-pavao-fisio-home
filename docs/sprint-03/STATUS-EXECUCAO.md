@@ -8,7 +8,7 @@ Branch `feat/sprint-03-inteligencia-comercial` (sobre `fix/sprint-02-encerrament
 | 03.0 Auditoria de dados e identidade | pronto | 265 | N81 14 OK | `docs/sprint-03/03.0-auditoria-dados-identidade.md` |
 | 03.1 Origem das conversas | pronto | 266 | N82 29 OK · Vitest +7 · regressão N57–N80 OK | captura **desligada por padrão**; `03.1-origem-das-conversas.md` |
 | 03.2 Consolidação de custos | pronto | 267 | N83 15 OK | sem duplicar níveis; desconhecido ≠ 0; `03.2-consolidacao-de-custos.md` |
-| 03.3 Receita e jornada | a fazer | | | |
+| 03.3 Receita e jornada | pronto | 268 | N84 30 OK | classes de venda; visões separadas; jornada sem dado clínico; `03.3-receita-e-jornada.md` |
 | 03.4 Indicadores | a fazer | | | |
 | 03.5 Central de Inteligência Comercial | a fazer | | | |
 | 03.6 Alertas e recomendações | a fazer | | | |
