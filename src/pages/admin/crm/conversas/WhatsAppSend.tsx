@@ -3,20 +3,26 @@ import { Clock, Lock, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { fmtDateTime } from "@/lib/format";
 import { errText } from "@/lib/ui";
+import { useAuth } from "@/auth/AuthProvider";
+import { useCostPreview } from "../custos/api";
+import { noticeFor } from "../custos/format";
 import { useChatSender } from "./useChatSender";
 import { CHAT_OPT_IN_SOURCES, type ChatState } from "./api";
 
 type Notify = { ok: (t: string) => void; err: (t: string) => void };
 
 /** Janela de 24 h encerrada (ou contato que pediu para parar): autorização do contato e modelos aprovados. Substitui o campo de texto livre. */
-const ClosedWindowPanel = ({ personId, name, chat, sender, onMsg, onChanged, onManual }: {
-  personId: string; name: string; chat: ChatState; sender: ReturnType<typeof useChatSender>; onMsg: Notify; onChanged: () => void; onManual: () => void;
+const ClosedWindowPanel = ({ conversationId, personId, name, chat, sender, onMsg, onChanged, onManual }: {
+  conversationId: string; personId: string; name: string; chat: ChatState; sender: ReturnType<typeof useChatSender>; onMsg: Notify; onChanged: () => void; onManual: () => void;
 }) => {
   const [tplId, setTplId] = useState(""); const [vars, setVars] = useState<string[]>([]);
   const [source, setSource] = useState("pedido_do_contato"); const [note, setNote] = useState("");
   const optedOut = !!chat.opted_out_at; const optedIn = !!chat.opt_in_at && !optedOut;
   const templates = chat.templates ?? []; const tpl = templates.find((t) => t.id === tplId);
   const pickTemplate = (id: string) => { setTplId(id); const t = templates.find((x) => x.id === id); setVars(Array.from({ length: t?.variable_count ?? 0 }, () => "")); };
+  // custo estimado do modelo (categoria do modelo × tarifa vigente) ANTES de enviar; só administradores veem valores
+  const { hasRole } = useAuth(); const cost = useCostPreview(conversationId, "template", tplId || null, hasRole("manager", "ops_admin") && !!tpl);
+  const notice = tpl && !cost.isError ? noticeFor(cost.data) : null; const sendTip = notice ? (notice.tone === "charged" ? notice.text.replace("Custo estimado ", "≈ ").split(" · ")[0] : null) : null;
   const preview = tpl ? tpl.body_text.replace(/\{\{(\d+)\}\}/g, (_m, n) => vars[Number(n) - 1]?.trim() || `{{${n}}}`) : "";
   const optIn = async (granted: boolean) => {
     const { error } = await supabase.rpc("chat_opt_in_set", { p_person: personId, p_granted: granted, p_source: granted ? source : null, p_note: granted ? note : null });
@@ -56,7 +62,8 @@ const ClosedWindowPanel = ({ personId, name, chat, sender, onMsg, onChanged, onM
             {tpl && (<>
               {vars.map((v, i) => <label key={i} className="grid gap-1">Variável {i + 1}<input value={v} maxLength={200} onChange={(e) => setVars(vars.map((x, j) => (j === i ? e.target.value : x)))} data-testid={`chat-var-${i + 1}`} /></label>)}
               <p className="cv-tpl" data-testid="chat-template-preview">{preview}</p>
-              <div className="flex justify-end"><button type="button" className="cv-btn" disabled={sender.busy || vars.some((x) => !x.trim())} onClick={() => void sender.sendTemplate(tplId, vars)} data-testid="chat-send-template"><Send size={15} aria-hidden />{sender.busy ? "Enviando…" : "Enviar modelo"}</button></div>
+              {notice && <p className="cv-cost" data-tone={notice.tone} data-testid="chat-template-cost" style={{ padding: 0 }}>{notice.text}. O valor final é o que a Meta classificar.</p>}
+              <div className="flex justify-end"><button type="button" className="cv-btn" disabled={sender.busy || vars.some((x) => !x.trim())} onClick={() => void sender.sendTemplate(tplId, vars)} data-testid="chat-send-template"><Send size={15} aria-hidden />{sender.busy ? "Enviando…" : sendTip ? `Enviar modelo (${sendTip})` : "Enviar modelo"}</button></div>
             </>)}
           </div>
         ))}

@@ -7,11 +7,14 @@
 //   GET  /status           → o que está configurado (sem segredos), contas, modelos, fila                  [administrador]
 //   POST /test             → testa credencial, número e inscrição do webhook                               [administrador]
 //   POST /templates/sync   → atualiza o espelho dos modelos aprovados                                      [administrador]
+//   POST /billing/pricing-sync → lê da Meta (SOMENTE LEITURA) o custo e o volume por dia e categoria (pricing_analytics)  [administrador]
+//   POST /billing/sync     → lê a moeda e o id de fuso da conta do WhatsApp na Meta (custos, sprint 02.6)  [administrador]
 import { ApiError } from "../marketing-ads/http.ts";
 import { redact } from "../marketing-ads/redact.ts";
 import type { Env } from "../marketing-ads/server-token.ts";
 import { publicChatConfig, readChatConfig, type ChatConfig } from "./config.ts";
 import { downloadMedia, getJson, mapTemplate, sendMessage, uploadMedia, type GraphCtx, type TemplateRow } from "./graph.ts";
+import { RATE_LIMIT_CODES, analyticsField, chunkPeriod, dayStartUnix, daysBetween, normalizeDataPoints, retryDelay, type PricingRow } from "./pricing.ts";
 import { MAX_BODY_BYTES, parseEvents, verifyHandshake, verifySignature, type ChatEvent } from "./webhook.ts";
 
 export interface ChatDb {
@@ -31,6 +34,7 @@ export interface ChatStorage { get(path: string): Promise<Uint8Array | null>; pu
 export type UserRpc = (req: Request, name: string, args: Record<string, unknown>) => Promise<{ data: any; error: { code?: string; message: string } | null }>;
 export interface Deps { env: Env; fetch: typeof fetch; sleep: (ms: number) => Promise<void>; db: ChatDb; storage: ChatStorage; userRpc: UserRpc; background(work: Promise<unknown>): void; log(message: string): void }
 
+const addDay = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WAMID_OK = /^[A-Za-z0-9._=+/-]{5,200}$/;
 /** Limite interno por arquivo (20 MB), sempre dentro do que a API oficial aceita por tipo. */
@@ -210,6 +214,59 @@ export function createHandler(deps: Deps) {
           }
         }
         return json(req, 200, { ok: true, status: checks.every((x) => x.ok) ? "connected" : "warnings", checks });
+      }
+
+      if (req.method === "POST" && route === "billing/sync") {
+        if (!sendReady(c) || !c.wabaId) return json(req, 409, { error: "not_configured", message: "Faltam credenciais ou a conta do WhatsApp nos Secrets do servidor." });
+        const j = await getJson(graph(c), c.wabaId, { fields: "currency,timezone_id" });
+        const currency = String(j?.currency ?? "").toUpperCase(); const tzId = j?.timezone_id != null && /^[A-Za-z0-9_/+-]{1,40}$/.test(String(j.timezone_id)) ? String(j.timezone_id) : null;
+        if (!/^[A-Z]{3}$/.test(currency)) return json(req, 200, { ok: false, reason: "sem_moeda", message: "A Meta não informou a moeda desta conta (confira a permissão do token)." });
+        const saved = await deps.userRpc(req, "chat_billing_meta_set", { p_currency: currency, p_meta_timezone_id: tzId });
+        if (saved.error || saved.data?.ok !== true) return json(req, 200, { ok: false, reason: "nao_gravou", message: "Não foi possível gravar a moeda lida da Meta." });
+        return json(req, 200, { ok: true, currency, meta_timezone_id: tzId });
+      }
+
+      if (req.method === "POST" && route === "billing/pricing-sync") {
+        let b: any = {}; try { b = await req.json(); } catch { b = {}; }
+        const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);                       // "hoje" em America/Sao_Paulo
+        const from = String(b?.from ?? ""), to = String(b?.to ?? today), gran = String(b?.granularity ?? "DAILY");
+        if (dayStartUnix(from) == null || dayStartUnix(to) == null || from > to || daysBetween(from, to) > 365 || to > today || !["DAILY", "MONTHLY"].includes(gran))
+          return json(req, 400, { error: "invalid_request", message: "Informe um período válido (datas AAAA-MM-DD, até 1 ano, sem datas futuras)." });
+        if (!sendReady(c) || !c.wabaId) return json(req, 409, { error: "not_configured", message: "Faltam credenciais ou a conta do WhatsApp nos Secrets do servidor." });
+        const started = await deps.userRpc(req, "chat_meta_run_start", { p_from: from, p_to: to, p_granularity: gran, p_trigger: "manual" });
+        if (started.error || typeof started.data !== "string" || !UUID.test(started.data)) return json(req, started.error?.code === "42501" ? 403 : 400, { error: "rejected", message: "Não foi possível iniciar a sincronização." });
+        const run: string = started.data;
+        let pages = 0, rowsTotal = 0, retries = 0, status: "ok" | "parcial" | "erro" = "ok", code: string | null = null, msg: string | null = null, http: number | null = null, chunksDone = 0, chunksTotal = 0;
+        try {
+          const chunks = gran === "MONTHLY" ? [{ from, to }] : chunkPeriod(from, to, 31); chunksTotal = chunks.length;
+          for (const ch of chunks) {
+            const points: unknown[] = []; let path = c.wabaId; let query: Record<string, string> | undefined = { fields: analyticsField(dayStartUnix(ch.from)!, dayStartUnix(addDay(ch.to))!, gran) };
+            for (let page = 0; page < 20; page++) {
+              let j: any = null;
+              for (let attempt = 0; ; attempt++) {
+                try { j = await getJson(graph(c), path, query); break; }
+                catch (e) { if (e instanceof ApiError && RATE_LIMIT_CODES.has(e.code) && attempt < 3) { retries++; await deps.sleep(retryDelay(attempt)); continue; } throw e; }
+              }
+              pages++; const pa = j?.pricing_analytics;
+              for (const d of Array.isArray(pa?.data) ? pa.data : []) for (const dp of Array.isArray(d?.data_points) ? d.data_points : []) points.push(dp);
+              const next = pa?.paging?.next ?? j?.paging?.next; if (!next || typeof next !== "string") break; path = next; query = undefined;
+            }
+            const rows: PricingRow[] = normalizeDataPoints(points);
+            for (let i = 0; i < rows.length; i += 1000) {
+              const ing = await deps.userRpc(req, "chat_meta_ingest", { p_run: run, p_waba: c.wabaId, p_rows: rows.slice(i, i + 1000) });
+              if (ing.error || ing.data?.ok !== true) throw new ApiError("nao_gravou", "O banco não aceitou os dados lidos da Meta.");
+              rowsTotal += rows.slice(i, i + 1000).length;
+            }
+            chunksDone++;
+          }
+        } catch (e) {
+          const ae = e instanceof ApiError ? e : null; code = (ae?.code ?? "interno").slice(0, 40); http = ae?.status ?? null; msg = redact(e, c.secrets).slice(0, 280);
+          status = chunksDone > 0 ? "parcial" : "erro"; deps.log(`hp-chat: pricing-sync: ${code}`);
+        }
+        await deps.userRpc(req, "chat_meta_run_finish", { p_run: run, p_status: status, p_pages: pages, p_rows: rowsTotal, p_http: http, p_code: code, p_message: msg, p_retries: retries });
+        const needsPermission = code === "permissao" || code === "credencial";
+        return json(req, 200, { ok: status === "ok", status, run_id: run, rows: rowsTotal, pages, retries, chunks: { done: chunksDone, total: chunksTotal },
+          ...(status === "ok" ? {} : { reason: code, message: needsPermission ? "A Meta recusou a leitura de custos com a credencial atual. Confirme se o token do WhatsApp tem acesso de leitura às análises da conta (a permissão exata ainda precisa ser confirmada com a Meta). Nada foi alterado na Meta." : "A leitura dos custos da Meta não foi concluída. Veja o histórico de sincronizações." }) });
       }
 
       if (req.method === "POST" && route === "templates/sync") {

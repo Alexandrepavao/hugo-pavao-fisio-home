@@ -116,6 +116,8 @@ html.hp-app[data-theme="dark"] .cv-seg button[aria-selected="true"] { background
 .cv-pill { position: absolute; left: 50%; transform: translateX(-50%); bottom: .75rem; z-index: 2; background: var(--cv-brand); color: var(--cv-brand-fg) !important; border-radius: 9999px; padding: .5rem 1rem; font-size: .875rem; font-weight: 600; display: flex; align-items: center; gap: .5rem; box-shadow: var(--cv-shadow); }
 .cv-flash { position: absolute; left: 50%; transform: translateX(-50%); top: .625rem; z-index: 4; max-width: min(34rem, 92%); border-radius: .75rem; padding: .5rem .875rem; font-size: .875rem; font-weight: 500; display: flex; gap: .75rem; align-items: flex-start; box-shadow: var(--cv-shadow); background: var(--cv-surface); border: 1px solid var(--cv-line2); }
 .cv-flash[data-k="err"] { border-color: var(--cv-bad); color: var(--cv-bad); background: var(--cv-surface); } .cv-flash[data-k="ok"] { color: var(--cv-fg); } .cv-flash button { font-weight: 700; color: inherit; }
+.cv-cost { margin: 0; padding: .125rem .75rem 0; font-size: .75rem; color: var(--cv-fg2); }
+.cv-cost[data-tone="charged"] { color: var(--cv-fg); } .cv-cost[data-tone="unknown"] { color: var(--cv-bad); }
 .cv-sched { border-bottom: 1px solid var(--cv-line); background: var(--cv-surface2); padding: .5rem 1rem; display: grid; gap: .375rem; font-size: .875rem; flex: none; }
 
 /* ---------- compositor ---------- */

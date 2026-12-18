@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { Badge, Msg, PageHead, State, btnGhost, btnPrimary, errText, useConfirm } from "@/lib/ui";
 import { callFn, useNote, when } from "../marketing/mktApi";
 import StorageCard from "./StorageCard";
+import BudgetAlertBanner from "./custos/BudgetAlertBanner";
 
 /** HP Chat (WhatsApp Business oficial): estado da integração, conta do número, liberação gradual, teste e fila.
  *  Nenhuma credencial passa pelo navegador: a tela só recebe "configurado / não configurado" e identificadores públicos (App ID, WABA, Phone Number ID). */
@@ -63,6 +64,7 @@ const HpChat = () => {
           <button type="button" className={btnGhost} disabled={!!busy || !s || missing.length > 0} onClick={syncTemplates} data-testid="chat-sync-templates"><RefreshCw size={14} aria-hidden /> {busy === "templates" ? "Sincronizando…" : "Sincronizar modelos"}</button>
           <button type="button" className={btnPrimary} disabled={!!busy || !s} onClick={processNow} data-testid="chat-process">{busy === "process" ? "Processando…" : "Processar fila agora"}</button>
         </>} />
+      <BudgetAlertBanner />
       <Msg m={msg} />
       <State loading={status.isLoading} error={null} />
       {status.isError && <div className="hp-card p-4 mb-4 text-sm" role="alert" data-testid="chat-fn-missing">Não foi possível consultar a função <code>hp-chat</code>: ela pode não estar publicada neste ambiente ou não aceitar esta origem.</div>}
