@@ -34,8 +34,8 @@ export type Level = "estimado" | "classificado" | "conciliado" | "faturado";
 export const LEVEL_INFO: Record<Level, { label: string; short: string; help: string }> = {
   estimado: { label: "Estimado", short: "Estimado", help: "Calculado no envio com a tarifa oficial vigente. Ainda não confirmado pela Meta." },
   classificado: { label: "Classificado pela Meta", short: "Classificado", help: "A Meta informou a categoria e o tipo da mensagem no aviso de status; o valor é a tarifa oficial × essa categoria." },
-  conciliado: { label: "Conciliado", short: "Conciliado", help: "Conferido com a análise de preços da Meta. Disponível na Sprint 02.7." },
-  faturado: { label: "Faturado", short: "Faturado", help: "Igual à fatura da Meta. Disponível na Sprint 02.7." },
+  conciliado: { label: "Conciliado", short: "Conciliado", help: "Total do último mês conferido com a análise de preços da Meta (dados oficiais). Detalhe e divergências na Conciliação." },
+  faturado: { label: "Faturado", short: "Faturado", help: "Valor líquido da última fatura da Meta importada (mês de competência). Nada é pago por aqui." },
 };
 
 // ---------------------------------------------------------------- períodos (sempre em datas ISO de America/Sao_Paulo, a partir do "hoje" que o servidor informa)

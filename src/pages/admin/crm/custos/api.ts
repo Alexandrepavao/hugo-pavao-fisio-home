@@ -96,6 +96,9 @@ function useAction<A>(fn: (a: A) => Promise<Res | void>, keys: string[][]) {
 export const useBudgetSave = () => useAction((a: { amount: number; note: string }) => rpc<Res>("chat_budget_save", { p_amount: a.amount, p_note: a.note || null }), [["chat-costs"]]);
 export const useRecipientsSave = () => useAction((users: string[]) => rpc<Res>("chat_budget_recipients_save", { p_users: users }), [["chat-costs", "budget"]]);
 export const useAlertRead = () => useAction((id: string) => rpc<void>("chat_budget_alert_read", { p_alert: id }), [["chat-costs", "alerts-pending"], ["chat-costs", "budget"]]);
+export interface TzCheck { meta_id: string | null; meta_name?: string; iana?: string; billing_timezone?: string; matches: boolean; confirmed: boolean; source?: string }
+export const useTzCheck = (enabled = true) => useQuery({ queryKey: ["chat-costs", "billing", "tz"], enabled, retry: false, queryFn: () => rpc<TzCheck>("chat_billing_timezone_check") });
+export const useTzConfirm = () => useAction(() => rpc<Res>("chat_billing_timezone_confirm"), [["chat-costs"]]);
 export const useBillingSave = () => useAction((a: { currency: string; timezone: string }) => rpc<Res>("chat_billing_save", { p_currency: a.currency, p_timezone: a.timezone, p_meta_timezone_id: null, p_source: "manual" }), [["chat-costs"]]);
 export const useFxSave = () => useAction((a: { from: string; rate: number; source: string; on: string }) => rpc<Res>("chat_fx_save", { p_from: a.from, p_rate: a.rate, p_source: a.source, p_quoted_on: a.on }), [["chat-costs", "billing"]]);
 export const useReprocess = () => useAction(() => rpc<Res>("chat_cost_reprocess_unknown"), [["chat-costs"]]);

@@ -23,6 +23,10 @@ const db: ChatDb = {
   mediaPending: async (limit) => (await rpc("chat_media_pending", { p_limit: limit })) ?? [],
   mediaMark: async (id, status, o) => { await rpc("chat_media_mark", { p_media: id, p_status: status, p_size: o?.size ?? null, p_error: o?.error ?? null, p_mime: o?.mime ?? null }); },
   mediaQuotaOk: async (org, size) => (await rpc("chat_media_quota_ok", { p_org: org, p_size: size })) === true,
+  autoSyncDue: async () => (await rpc("chat_meta_auto_due", {})) ?? [],
+  autoSyncStart: async (org, from, to) => { const r = await rpc("chat_meta_auto_start", { p_org: org, p_from: from, p_to: to }); return typeof r === "string" ? r : null; },
+  autoSyncIngest: async (org, run, waba, rows) => (await rpc("chat_meta_auto_ingest", { p_org: org, p_run: run, p_waba: waba, p_rows: rows }))?.ok === true,
+  autoSyncFinish: async (org, run, r) => { await rpc("chat_meta_auto_finish", { p_org: org, p_run: run, p_status: r.status, p_pages: r.pages, p_rows: r.rows, p_http: r.http, p_code: r.code, p_message: r.message, p_retries: r.retries }); },
 };
 
 const storage: ChatStorage = {
