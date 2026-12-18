@@ -73,7 +73,7 @@ const Inteligencia = () => {
         <Badge tone="info">{MODEL_LABEL[model] ?? model}</Badge>{k.data && <span>janela de {k.data.window_days} dias · fuso America/Sao_Paulo</span>}
         {badRange && <Badge tone="warning">Informe um período válido (data inicial até a final)</Badge>}
       </p>
-      <Tabs tabs={TABS} value={tab} onChange={go} />
+      <Tabs tabs={TABS} value={tab} onChange={go} wrap />
       <div role="tabpanel" aria-label={TABS.find(([k2]) => k2 === tab)?.[1]}>
         {tab === "visao" && <VisaoGeral {...ctx} />}
         {tab === "funil" && <Funil {...ctx} />}
