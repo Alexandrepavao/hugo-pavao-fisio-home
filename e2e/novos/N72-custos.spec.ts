@@ -7,6 +7,8 @@ import { api, collectErrors, devSql, loginAs, QA, runId, signIn } from "../relea
 test.use({ timezoneId: "America/Sao_Paulo", locale: "pt-BR", viewport: { width: 1440, height: 900 } });
 
 const DIR = "docs/hp-chat-sprint-02/img-02-6-1";
+const DIR3 = "docs/hp-chat-sprint-02/img-02-6-3";
+const shot3 = async (page: Page, name: string, full = true) => { mkdirSync(DIR3, { recursive: true }); await page.screenshot({ path: `${DIR3}/${name}.png`, fullPage: full }); };
 const DIR2 = "docs/hp-chat-sprint-02/img-02-6-2";
 const shot2 = async (page: Page, name: string, full = true) => { mkdirSync(DIR2, { recursive: true }); await page.screenshot({ path: `${DIR2}/${name}.png`, fullPage: full }); };
 const shot = async (page: Page, name: string, full = true) => { mkdirSync(DIR, { recursive: true }); await page.screenshot({ path: `${DIR}/${name}.png`, fullPage: full }); };
@@ -16,7 +18,7 @@ const noOverflow = async (page: Page) => expect(await page.evaluate(() => docume
 test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () => {
   test.setTimeout(240_000);
   const person = `Contato Custos ${runId}`; const ph = `6${String(Date.now()).slice(-14)}`;
-  let convId = ""; let alertsBefore: string[] = [];
+  let convId = ""; let alertsBefore: string[] = []; const startedAt = new Date().toISOString();
   const ids = `select id from public.people where full_name = '${person}'`;
   const clean = async () => {
     await devSql(`set session_replication_role = replica; delete from public.chat_message_cost where provider_message_id like 'wamid.N72E2E${runId}%'`).catch(() => null);
@@ -27,6 +29,7 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
     await devSql(`delete from public.person_contacts where person_id in (${ids})`).catch(() => null);
     await devSql(`delete from public.person_kinds where person_id in (${ids})`).catch(() => null);
     await devSql(`delete from public.people where full_name = '${person}'`).catch(() => null);
+    await devSql(`set session_replication_role = replica; delete from public.chat_notify_outbox where created_at >= '${startedAt}'; delete from public.chat_budget_scope_alert_reads where alert_id in (select id from public.chat_budget_scope_alerts where scope_id in (select id from public.chat_accounts where phone_number_id = '${ph}')); delete from public.chat_budget_scope_alerts where scope_id in (select id from public.chat_accounts where phone_number_id = '${ph}'); update public.chat_notify_settings set email_enabled = false`).catch(() => null);
     await devSql(`delete from public.chat_accounts where phone_number_id = '${ph}'`).catch(() => null);
   };
   test.afterAll(async () => { if (process.env.SUPABASE_ACCESS_TOKEN) { await clean(); const s = await signIn(QA.manager); await api(s).rpc("chat_budget_save", { p_amount: 500, p_note: "Valor inicial restaurado após o teste N72" }); } });
@@ -216,6 +219,33 @@ test.describe.serial("@novos Central de Custos do HP Chat (Sprint 02.6.1)", () =
         await page.waitForTimeout(600); await noOverflow(page); await shot2(page, `${nome}-${aba}`, w < 600 ? false : false);
       }
     }
+  });
+
+  test("02.6.3 · Orçamentos: projeção, orçamento por número com avisos rotulados e e-mail apenas simulado", async ({ page, context }) => {
+    test.skip(!process.env.SUPABASE_ACCESS_TOKEN, "precisa do Dev");
+    const errs = collectErrors(page); await loginAs(context, QA.manager);
+    const acc = (await rows(`select id from public.chat_accounts where phone_number_id = '${ph}'`))[0].id as string;
+    await page.goto("/admin/crm/custos?aba=orcamentos"); await expect(page.getByTestId("custos-orcamento")).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByTestId("orc-projecao")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("orc-projecao-vazia").or(page.getByTestId("proj-fechamento"))).toBeVisible(); await expect(page.getByTestId("orc-projecao")).not.toContainText("NaN");
+    await expect(page.getByTestId("orc-escopos")).toBeVisible(); await expect(page.getByTestId("orc-email")).toContainText("nenhum e-mail real é enviado");
+    // e-mail: ligar a fila (simulada) ANTES de criar o orçamento por número, para os avisos entrarem na fila
+    await page.getByTestId("mail-ligar").click(); await expect(page.getByTestId("mail-ligar")).toBeChecked();
+    await page.getByTestId("esc-tipo").selectOption("account"); await page.getByTestId("esc-alvo").selectOption(acc); await page.getByTestId("esc-valor").fill("1,00"); await page.getByTestId("esc-salvar").click();
+    const linha = page.getByTestId("esc-linha").filter({ hasText: "R$ 1,00" }); await expect(linha.first()).toBeVisible({ timeout: 20_000 });
+    for (const t of ["50% acompanhamento", "75% atenção", "90% crítico", "100% atingido"]) await expect(linha.first()).toContainText(t);
+    await shot3(page, "desktop-1-orcamentos", true);
+    // aviso no Hub, com nome do número e rótulo
+    await page.goto("/admin/crm/custos"); await expect(page.getByTestId("budget-alert").first()).toBeVisible({ timeout: 30_000 }); await expect(page.getByTestId("budget-alert").first()).toContainText("consumiu");
+    // fila de e-mail: pendente → simulado; nunca enviado
+    await page.goto("/admin/crm/custos?aba=orcamentos"); await expect(page.getByTestId("mail-linha").first()).toBeVisible({ timeout: 30_000 }); await expect(page.getByTestId("mail-linha").first()).toContainText("pendente");
+    await page.getByTestId("mail-simular").click(); await expect(page.getByTestId("mail-linha").first()).toContainText("simulado", { timeout: 20_000 }); await expect(page.getByTestId("orc-email")).not.toContainText("enviado:");
+    const enviados = (await rows(`select count(*)::int n from public.chat_notify_outbox where created_at >= '${startedAt}' and status = 'enviado'`))[0].n as number; expect(enviados).toBe(0);
+    await shot3(page, "desktop-2-email-simulado", false);
+    // remover: some da lista (histórico preservado)
+    await page.getByTestId("esc-linha").filter({ hasText: "R$ 1,00" }).first().getByRole("button", { name: "Remover" }).click(); await expect(page.getByTestId("esc-vazio")).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId("mail-ligar").click(); await expect(page.getByTestId("mail-ligar")).not.toBeChecked();
+    expect(errs, errs.join("\n")).toEqual([]);
   });
 
   test("Celular (375 px): visão geral, atendentes, orçamento e compositor sem rolagem lateral", async ({ page, context }) => {

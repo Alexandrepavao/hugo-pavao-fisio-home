@@ -136,3 +136,23 @@ export function statementCsv(rows: StatementRow[]): string {
     r.info_source, RECON_LABEL[r.reconciliation] ?? r.reconciliation].map(csvCell).join(";"));
   return `\uFEFF${[head.map(csvCell).join(";"), ...lines].join("\r\n")}\r\n`;
 }
+
+// ---------------------------------------------------------------- 02.6.3: rótulos dos avisos, risco e projeção inteligente
+export const ALERT_LABEL: Record<number, string> = { 50: "acompanhamento", 75: "atenção", 90: "crítico", 100: "atingido" };
+export const alertLabel = (t: number) => ALERT_LABEL[t] ?? `${t}%`;
+export const RISK_LABEL: Record<string, { label: string; tone: "success" | "info" | "warning" | "danger" }> = {
+  baixo: { label: "Risco baixo", tone: "success" }, medio: { label: "Risco médio", tone: "warning" }, alto: { label: "Risco alto de estourar", tone: "danger" }, estourado: { label: "Orçamento já estourado", tone: "danger" },
+};
+export interface BudgetProjection {
+  month: string; budget_micros: number | null; spent_micros: number; insufficient_history: boolean; history_days: number; days_left: number; days_elapsed?: number; message?: string;
+  balance_micros: number | null; daily_balance_micros?: number | null; pace_recent_micros?: number; pace_month_micros?: number | null;
+  projected_close_micros?: number; projected_close_month_pace_micros?: number | null; exhaustion_date?: string | null; exhausts_this_month?: boolean; risk?: "baixo" | "medio" | "alto" | "estourado";
+  previous: { same_days_micros: number; month_micros: number; change_pct?: number | null };
+}
+/** Frase da data de esgotamento: nunca inventa data quando o ritmo não esgota o orçamento no mês. */
+export function exhaustionText(p: BudgetProjection): string {
+  if (p.insufficient_history) return "sem projeção (histórico insuficiente)";
+  if (p.risk === "estourado") return "o orçamento do mês já foi consumido";
+  if (!p.exhaustion_date) return p.budget_micros === null ? "sem orçamento cadastrado" : "não se esgota neste mês no ritmo atual";
+  return `por volta de ${fmtDay(p.exhaustion_date, true)} no ritmo dos últimos 7 dias`;
+}

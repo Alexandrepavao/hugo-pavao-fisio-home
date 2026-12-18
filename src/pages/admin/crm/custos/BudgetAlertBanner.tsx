@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { useAlertRead, usePendingAlerts } from "./api";
-import { fmtMoney, fmtPct } from "./format";
+import { alertLabel, fmtMoney, fmtPct } from "./format";
 
 /** Aviso de consumo do orçamento, só para quem recebe os alertas (administradores/gestores). Só informa: nada é interrompido. */
 const BudgetAlertBanner = ({ linkToCentral = true }: { linkToCentral?: boolean }) => {
@@ -15,7 +15,7 @@ const BudgetAlertBanner = ({ linkToCentral = true }: { linkToCentral?: boolean }
       style={{ borderColor: danger ? "hsl(var(--destructive) / .45)" : "hsl(var(--warning) / .5)", background: danger ? "hsl(var(--destructive-soft))" : "hsl(var(--warning-soft))" }}>
       <AlertTriangle size={18} aria-hidden className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <b>O HP Chat já consumiu {top.threshold}% do orçamento do mês</b> ({fmtMoney(top.spent_micros)} de {fmtMoney(top.budget_micros)}, {fmtPct(top.percent, 1)}).{" "}
+        <b>{top.scope && top.scope !== "org" ? `${top.scope === "unit" ? "A unidade" : "O número"} ${top.scope_name ?? ""}` : "O HP Chat"} já consumiu {top.threshold}% do orçamento do mês ({top.label ?? alertLabel(top.threshold)})</b> ({fmtMoney(top.spent_micros)} de {fmtMoney(top.budget_micros)}, {fmtPct(top.percent, 1)}).{" "}
         {top.threshold >= 100 ? "Só um aviso: nenhum atendimento foi interrompido." : "Os atendimentos seguem normalmente."}{" "}
         {linkToCentral && <Link to="/admin/crm/custos" className="text-accent hover:underline font-medium">Abrir a Central de Custos</Link>}
       </div>

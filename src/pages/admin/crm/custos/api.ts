@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { callFn } from "../../marketing/mktApi";
-import type { Preview, Projection, StatementRow } from "./format";
+import type { BudgetProjection, Preview, Projection, StatementRow } from "./format";
 
 /** Tipos do que as funções do banco devolvem (migration 259). Valores monetários em "micros" (1 R$ = 1.000.000). */
 export interface CostSum { micros: number; free: number; charged: number; unknown: number; not_charged: number; total: number }
@@ -31,7 +31,16 @@ export interface BudgetInfo {
   alerts: { id: string; month: string; threshold: number; percent: number; spent_micros: number; budget_micros: number; reached_at: string; read: boolean }[];
 }
 export interface BillingInfo { account: { currency: string; currency_source: "assumida" | "meta" | "manual"; billing_timezone: string; timezone_source: "assumida" | "meta" | "manual"; meta_timezone_id: string | null; free_tier_monthly: number; verified_at: string | null } | null; fx: { from_currency: string; rate: number; source: string; quoted_on: string } | null }
-export interface PendingAlert { id: string; threshold: number; percent: number; spent_micros: number; budget_micros: number; reached_at: string; month: string }
+export interface PendingAlert { id: string; threshold: number; percent: number; spent_micros: number; budget_micros: number; reached_at: string; month: string; label?: string; scope?: "org" | "unit" | "account"; scope_name?: string | null }
+export interface ScopeRow { scope_type: "unit" | "account"; scope_id: string; name: string | null; amount_micros: number; since: string; spent_micros: number; alerts: { threshold: number; label: string; reached_at: string; percent: number }[] }
+export interface ScopesInfo {
+  month: string; scopes: ScopeRow[]; history: { scope_type: string; scope_id: string; removed: boolean; amount_micros: number | null; note: string | null; at: string; by: string | null; name: string | null }[];
+  options: { units: { id: string; name: string }[]; accounts: { id: string; name: string }[] };
+}
+export interface NotifyInfo {
+  email_enabled: boolean; delivery: "simulada"; delivery_note: string; counts: Record<string, number> | null;
+  outbox: { id: string; status: "pendente" | "simulado" | "enviado" | "falha" | "ignorado"; subject: string; body: string; created_at: string; processed_at: string | null; threshold: number; label: string; scope: string; recipient: string }[];
+}
 export interface Filters { from?: string; to?: string; unit?: string; user?: string }
 /** Filtros completos da Central (02.6.2): valem para Consumo, Mensagens e exportação. Vazio = sem filtro. */
 export interface CostFilters extends Filters { account?: string; category?: string; charge?: string; status?: string; origin?: string }
@@ -67,6 +76,9 @@ export async function exportStatement(x: CostFilters): Promise<Statement> {
   await rpc<void>("chat_costs_export_log", { p: full(x), p_rows: r.rows.length });
   return r;
 }
+export const useProjection = (enabled = true) => useQuery({ queryKey: ["chat-costs", "projection"], enabled, retry: false, refetchInterval: 120_000, queryFn: () => rpc<BudgetProjection>("chat_budget_projection") });
+export const useScopes = (enabled = true) => useQuery({ queryKey: ["chat-costs", "scopes"], enabled, retry: false, queryFn: () => rpc<ScopesInfo>("chat_budget_scopes_get") });
+export const useNotify = (enabled = true) => useQuery({ queryKey: ["chat-costs", "notify"], enabled, retry: false, queryFn: () => rpc<NotifyInfo>("chat_notify_get") });
 export const useRates = (enabled = true) => useQuery({ queryKey: ["chat-costs", "rates"], enabled, retry: false, queryFn: () => rpc<RatesOverview>("chat_rates_overview") });
 export const useBudget = (enabled = true) => useQuery({ queryKey: ["chat-costs", "budget"], enabled, retry: false, queryFn: () => rpc<BudgetInfo>("chat_budget_get") });
 export const useBilling = (enabled = true) => useQuery({ queryKey: ["chat-costs", "billing"], enabled, retry: false, queryFn: () => rpc<BillingInfo>("chat_billing_get") });
@@ -92,3 +104,7 @@ export const useMetaSync = () => useAction(async () => {
   if (!r.ok) throw new Error(r.data?.message ?? r.data?.error ?? "Não foi possível consultar a Meta.");
   return r.data as Res;
 }, [["chat-costs"]]);
+export const useScopeSave = () => useAction((a: { type: "unit" | "account"; scope: string; amount: number; note: string }) => rpc<Res>("chat_budget_scope_save", { p_type: a.type, p_scope: a.scope, p_amount: a.amount, p_note: a.note || null }), [["chat-costs", "scopes"], ["chat-costs", "alerts-pending"], ["chat-costs", "notify"]]);
+export const useScopeRemove = () => useAction((a: { type: "unit" | "account"; scope: string; note: string }) => rpc<Res>("chat_budget_scope_remove", { p_type: a.type, p_scope: a.scope, p_note: a.note || null }), [["chat-costs", "scopes"]]);
+export const useNotifySave = () => useAction((on: boolean) => rpc<Res>("chat_notify_save", { p_email_enabled: on }), [["chat-costs", "notify"]]);
+export const useNotifySimulate = () => useAction(() => rpc<Res>("chat_notify_simulate"), [["chat-costs", "notify"]]);

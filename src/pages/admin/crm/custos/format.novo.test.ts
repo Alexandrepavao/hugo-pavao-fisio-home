@@ -1,6 +1,6 @@
 // HP Chat · Central de Custos (02.6.1) — regras de apresentação, com valores fictícios.
 import { describe, expect, it } from "vitest";
-import { todaySP, addDays, budgetState, categoryLabel, daysBetween, deltaPct, fmtDay, fmtMoney, fmtRate, freeTierText, noticeFor, periodFor, projectionText, csvCell, microsToDecimal, statementCsv, type StatementRow } from "./format";
+import { todaySP, addDays, budgetState, categoryLabel, daysBetween, deltaPct, fmtDay, fmtMoney, fmtRate, freeTierText, noticeFor, periodFor, projectionText, csvCell, microsToDecimal, statementCsv, alertLabel, exhaustionText, RISK_LABEL, type StatementRow, type BudgetProjection } from "./format";
 
 const nb = (s: string) => s.replace(/\u00a0/g, " ");
 
@@ -93,4 +93,17 @@ describe("02.6.2: exportação e períodos", () => {
   it("“ontem” e período anterior", () => {
     expect(periodFor("ontem", "2026-12-18")).toEqual({ from: "2026-12-17", to: "2026-12-17" }); expect(periodFor("ontem", "2026-01-01")).toEqual({ from: "2025-12-31", to: "2025-12-31" });
   });
+});
+
+describe("02.6.3: rótulos e projeção", () => {
+  it("rótulos dos avisos", () => { expect([50, 75, 90, 100].map(alertLabel)).toEqual(["acompanhamento", "atenção", "crítico", "atingido"]); expect(alertLabel(60)).toBe("60%"); });
+  const base: BudgetProjection = { month: "2026-12", budget_micros: 500_000_000, spent_micros: 100_000_000, insufficient_history: false, history_days: 10, days_left: 13, balance_micros: 400_000_000, previous: { same_days_micros: 0, month_micros: 0 } };
+  it("data de esgotamento: só quando o ritmo esgota dentro do mês", () => {
+    expect(exhaustionText({ ...base, exhaustion_date: "2026-12-28", risk: "alto" })).toBe("por volta de 28/12/2026 no ritmo dos últimos 7 dias");
+    expect(exhaustionText({ ...base, exhaustion_date: null, risk: "baixo" })).toBe("não se esgota neste mês no ritmo atual");
+    expect(exhaustionText({ ...base, budget_micros: null, exhaustion_date: null })).toBe("sem orçamento cadastrado");
+    expect(exhaustionText({ ...base, risk: "estourado", exhaustion_date: "2026-12-18" })).toBe("o orçamento do mês já foi consumido");
+    expect(exhaustionText({ ...base, insufficient_history: true })).toBe("sem projeção (histórico insuficiente)");
+  });
+  it("risco tem rótulo e cor", () => { expect(RISK_LABEL.baixo.tone).toBe("success"); expect(RISK_LABEL.alto.tone).toBe("danger"); expect(RISK_LABEL.estourado.label).toContain("estourado"); });
 });

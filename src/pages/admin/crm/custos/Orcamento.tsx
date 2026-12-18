@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Badge, Msg, State, Table, Td, btnGhost, btnPrimary, errText, inputCls, useMsg } from "@/lib/ui";
 import { useAlertRead, useBudget, useBudgetSave, useRecipientsSave } from "./api";
-import { BUDGET_STEPS, fmtDay, fmtMoney, fmtPct } from "./format";
+import { BUDGET_STEPS, alertLabel, fmtDay, fmtMoney, fmtPct } from "./format";
+import { EmailAvisos, Escopos, Projecao } from "./OrcamentoExtras";
 
 /** Orçamento mensal (valor inicial R$ 500,00, editável) com histórico de alterações, destinatários dos avisos e os avisos já emitidos.
  *  Ao chegar a 100 % o HP Chat só avisa: nada interrompe o atendimento. */
@@ -32,6 +33,8 @@ const Orcamento = () => {
           </form>
         </section>
 
+        <Projecao />
+
         <section className="grid gap-3" aria-label="Quem recebe os avisos">
           <div><h3 className="text-[0.9375rem] font-bold">Quem recebe os avisos</h3>
             <p className="text-xs text-muted-foreground">{d.recipients_default ? "Sem lista própria: todos os administradores e gestores recebem." : "Só as pessoas marcadas recebem."} Os avisos aparecem no topo da Central de Custos e do HP Chat.</p></div>
@@ -48,13 +51,17 @@ const Orcamento = () => {
           </div>
         </section>
 
+        <Escopos currency={d.current?.currency} />
+
+        <EmailAvisos />
+
         <section className="grid gap-3" aria-label="Avisos emitidos">
           <h3 className="text-[0.9375rem] font-bold">Avisos de consumo</h3>
           {d.alerts.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum aviso até agora.</p> : (
             <Table head={["Mês", "Limite", "Consumo no momento", "Quando", ""]} right={[2]}>
               {d.alerts.map((a) => (
                 <tr key={a.id} data-testid="orc-alerta">
-                  <Td>{a.month}</Td><Td><Badge tone={a.threshold >= 90 ? "danger" : a.threshold >= 75 ? "warning" : "info"}>{a.threshold}%</Badge></Td>
+                  <Td>{a.month}</Td><Td><Badge tone={a.threshold >= 90 ? "danger" : a.threshold >= 75 ? "warning" : "info"}>{a.threshold}% · {alertLabel(a.threshold)}</Badge></Td>
                   <Td num>{fmtMoney(a.spent_micros)} de {fmtMoney(a.budget_micros)} ({fmtPct(a.percent, 1)})</Td><Td>{fmtDay(a.reached_at.slice(0, 10), true)}</Td>
                   <Td>{a.read ? <span className="text-xs text-muted-foreground">visto</span> : <button className="text-accent hover:underline text-sm font-medium" onClick={() => read.mutate(a.id)}>Marcar como visto</button>}</Td>
                 </tr>
