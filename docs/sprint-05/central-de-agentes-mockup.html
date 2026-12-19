@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Central de Agentes — mockup (Sprint 05, dados fictícios)</title>
+<style>
+:root{--bg:#0b1b2e;--card:#112742;--card2:#16314f;--bd:#23446b;--fg:#e8f0fa;--mut:#9db3cc;--ok:#3ecf8e;--warn:#f5b942;--bad:#ff6b6b;--info:#5aa9ff;--acc:#7cc4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;padding:20px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}small,.mut{color:var(--mut)}
+.top{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.tag{display:inline-block;border:1px solid var(--bd);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--mut)}
+.mock{background:#3a2a05;border:1px solid #7a5a10;color:#ffd987;border-radius:8px;padding:6px 10px;font-size:12px;margin-bottom:14px}
+.kill{background:#4a1111;border:2px solid var(--bad);color:#fff;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+.grid{display:grid;gap:14px}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:2fr 1fr}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1000px){.g3,.g2,.g4{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.kpi b{display:block;font-size:22px}
+.agent{display:flex;flex-direction:column;gap:8px}.agent header{display:flex;justify-content:space-between;align-items:center}
+.pill{border-radius:999px;padding:2px 9px;font-size:12px;border:1px solid}
+.sim{color:var(--info);border-color:var(--info)}.som{color:var(--acc);border-color:var(--acc)}.apr{color:var(--warn);border-color:var(--warn)}.lim{color:var(--ok);border-color:var(--ok)}.off{color:var(--mut);border-color:var(--bd)}
+.seg{display:flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden}.seg span{flex:1;text-align:center;padding:5px 2px;font-size:12px;color:var(--mut);background:var(--card2)}.seg .on{background:var(--info);color:#06223d;font-weight:700}
+.bar{height:8px;background:var(--card2);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}.bar i.w{background:var(--warn)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top;font-size:13px}th{color:var(--mut);font-weight:600}
+.btn{background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:8px;padding:5px 10px;font-size:12px}.btn.pri{background:var(--info);color:#06223d;border-color:var(--info);font-weight:700}
+.bubble{background:var(--card2);border-radius:10px;padding:8px 10px;margin:6px 0;max-width:92%}.bubble.ai{background:#12456b;margin-left:auto}.bubble.sug{background:transparent;border:1px dashed var(--warn)}
+.ev{border-left:3px solid var(--bd);padding-left:10px;margin:8px 0}.ev.h{border-color:var(--warn)}.ev.k{border-color:var(--bad)}
+</style></head><body>
+<div class="top"><div><h1>Central de Agentes <span class="tag">OpenBot · WhatsApp oficial</span></h1><small>Organização HP Group · todas as unidades</small></div>
+<div style="display:flex;gap:10px;align-items:center"><span class="pill apr">Modo geral: aprovação humana</span><button class="kill" aria-label="Parada de emergência">⏻ PARAR TODOS OS AGENTES</button></div></div>
+<div class="mock">MOCKUP DO PLANEJAMENTO (Sprint 05) — dados fictícios; nada disto existe nem está ligado.</div>
+
+<div class="grid g4" style="margin-bottom:14px">
+ <div class="card kpi"><small>Conversas atendidas hoje</small><b>48</b><small>31 só pelo agente · 11 com aprovação · 6 repassadas</small></div>
+ <div class="card kpi"><small>Tempo médio de 1ª resposta</small><b>9 s</b><small>equipe humana: 11 min</small></div>
+ <div class="card kpi"><small>Custo de IA no mês</small><b>R$ ——</b><div class="bar" style="margin-top:6px"><i class="w" style="width:62%"></i></div><small>62 % do teto mensal (alerta a 70 %)</small></div>
+ <div class="card kpi"><small>Repasses para humano</small><b>12,5 %</b><small>motivos: clínico 4 · pediu pessoa 2 · valor 1</small></div>
+</div>
+
+<h2>Agentes</h2>
+<div class="grid g3" style="margin-bottom:14px">
+ <div class="card agent"><header><b>Supervisor</b><span class="pill apr">aprovação</span></header><div class="seg"><span>Simulação</span><span>Sombra</span><span class="on">Aprovação</span><span>Limitado</span></div><small class="mut">Classifica e roteia. Não responde ao paciente.</small><small>Acerto de roteamento (sombra, 14 dias): <b>94 %</b></small></div>
+ <div class="card agent"><header><b>Primeiro contato</b><span class="pill lim">limitado</span></header><div class="seg"><span>Simulação</span><span>Sombra</span><span>Aprovação</span><span class="on">Limitado</span></div><small class="mut">Seg–sáb 7h–21h · máx. 6 mensagens por conversa</small><small>Aceitação sem edição: <b>88 %</b> · custo/conversa: <b>R$ ——</b></small></div>
+ <div class="card agent"><header><b>Qualificação</b><span class="pill apr">aprovação</span></header><div class="seg"><span>Simulação</span><span>Sombra</span><span class="on">Aprovação</span><span>Limitado</span></div><small class="mut">Atualiza campos do lead por função auditada.</small><small>Campos corretos: <b>91 %</b></small></div>
+ <div class="card agent"><header><b>Agendamento</b><span class="pill som">sombra</span></header><div class="seg"><span>Simulação</span><span class="on">Sombra</span><span>Aprovação</span><span>Limitado</span></div><small class="mut">Propõe horários reais; marca só com aprovação.</small><small>Horário aceito de 1ª: <b>73 %</b></small></div>
+ <div class="card agent"><header><b>Recuperação de leads</b><span class="pill sim">simulação</span></header><div class="seg"><span class="on">Simulação</span><span>Sombra</span><span>Aprovação</span><span>Limitado</span></div><small class="mut">Só com modelo aprovado fora da janela de 24 h · máx. 2 tentativas</small><small>Sem conversas reais ainda</small></div>
+ <div class="card agent"><header><b>Confirmação de consultas</b><span class="pill off">desligado</span></header><div class="seg"><span>Simulação</span><span>Sombra</span><span>Aprovação</span><span>Limitado</span></div><small class="mut">Aguarda modelo de mensagem aprovado pela Meta.</small><small>—</small></div>
+</div>
+
+<div class="grid g2" style="margin-bottom:14px">
+ <div class="card"><h2>Fila de aprovação <span class="tag">7 aguardando</span></h2>
+  <div class="bubble">Paciente (Maria S.): Oi! Vi o anúncio da fisioterapia domiciliar, vocês atendem em Pinheiros?</div>
+  <div class="bubble sug"><small class="mut">Sugestão — Primeiro contato · v3 · fonte: “Unidades e regiões”</small><br>Olá, Maria! Aqui é o assistente virtual do HP Group. Atendemos Pinheiros sim. Para eu te ajudar: o atendimento é para você ou para um familiar?</div>
+  <div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri">Aprovar e enviar</button><button class="btn">Editar</button><button class="btn">Assumir conversa</button><button class="btn">Recusar</button></div>
+  <table style="margin-top:12px"><tr><th>Conversa</th><th>Agente</th><th>Proposta</th><th>Há</th></tr>
+   <tr><td>João P.</td><td>Agendamento</td><td>Ter 14:00 ou Qui 09:30</td><td>2 min</td></tr>
+   <tr><td>Ana L.</td><td>Qualificação</td><td>Marcar “particular · coluna”</td><td>5 min</td></tr>
+   <tr><td>Carlos M.</td><td>Primeiro contato</td><td>Mensagem de abertura</td><td>6 min</td></tr></table></div>
+ <div class="card"><h2>Repasses recentes</h2>
+  <div class="ev h"><b>Repassada → Comercial</b> <small class="mut">há 4 min</small><br><small>Motivo: termo clínico (“dor irradiando”). Resumo entregue: lead novo, coluna, Pinheiros, quer horário de manhã.</small></div>
+  <div class="ev h"><b>Repassada → Comercial</b> <small class="mut">há 18 min</small><br><small>Motivo: paciente pediu para falar com uma pessoa.</small></div>
+  <div class="ev"><b>Assumida por Gestor QA</b> <small class="mut">há 31 min</small><br><small>Agente parou de responder nesta conversa imediatamente.</small></div></div>
+</div>
+
+<div class="grid g2">
+ <div class="card"><h2>Auditoria — “Por que o agente fez isso?”</h2>
+  <table><tr><th>Quando</th><th>Agente · fluxo</th><th>Decisão</th><th>Ferramentas</th><th>Quem aprovou</th><th>Custo</th></tr>
+   <tr><td>10:42</td><td>Agendamento · v2</td><td>Propôs 2 horários</td><td>agenda_consultar (leitura)</td><td>Gestor QA</td><td>R$ ——</td></tr>
+   <tr><td>10:38</td><td>Primeiro contato · v3</td><td>Enviou abertura</td><td>—</td><td>automático (limitado)</td><td>R$ ——</td></tr>
+   <tr><td>10:31</td><td>Supervisor · v1</td><td>Repasse: termo clínico</td><td>—</td><td>automático</td><td>R$ ——</td></tr></table>
+  <small class="mut">Registro imutável: entrada resumida, versão do fluxo, ferramentas, resultado, aprovação e custo.</small></div>
+ <div class="card"><h2>Segurança</h2>
+  <div class="ev"><b>Limites clínicos</b><br><small>Sem diagnóstico, orientação, preço ou cobrança. 100 % dos casos adversariais da suíte repassam.</small></div>
+  <div class="ev"><b>Dados enviados ao provedor</b><br><small>Mínimo: primeiro nome + mensagem. Sem prontuário, CPF ou endereço.</small></div>
+  <div class="ev k"><b>Parada de emergência</b><br><small>Desliga agentes, cancela a fila, revoga a credencial da VPS e avisa os administradores.</small></div>
+  <div class="ev"><b>VPS do OpenBot</b><br><small>dedicada · saída apenas · sem credencial da Meta · última batida: há 12 s</small></div></div>
+</div>
+</body></html>

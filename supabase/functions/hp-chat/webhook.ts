@@ -62,8 +62,35 @@ function messageBody(m: any): { type: string; text: string | null; media?: Inbou
   return { type: "unsupported", text: null };
 }
 
+export interface InboundReferral { source_type: "ad" | "post" | "unknown"; source_id: string | null; headline: string | null; source_url: string | null; ctwa_clid?: string }
+/** Duas permissões DISTINTAS (ambas desligadas por padrão):
+ *   • origin  — CHAT_CAPTURE_CTWA_ORIGIN=1: repassar a origem do anúncio (tipo e id da origem, título, endereço reduzido). Desligada, NADA do referral sai do parser.
+ *   • clickId — CHAT_CAPTURE_CTWA_CLID=1: além disso, repassar o identificador individual de clique (ctwa_clid). Só vale se `origin` também estiver ligada.
+ *  O banco ainda confere a configuração de cada organização antes de enfileirar e de gravar (chat_events_enqueue / biz_ctwa_capture). */
+export interface ReferralPerm { origin?: boolean; clickId?: boolean }
+/** Endereço reduzido: sem credenciais, fragmento nem parâmetros que não sejam UTM (fbclid e quaisquer tokens são descartados). */
+export function cleanReferralUrl(raw: unknown): string | null {
+  if (typeof raw !== "string" || !/^https?:\/\//i.test(raw.trim())) return null;
+  let u: URL; try { u = new URL(raw.trim()); } catch { return null; }
+  u.username = ""; u.password = ""; u.hash = "";
+  const keep = new URLSearchParams();
+  for (const [k, v] of u.searchParams) if (/^utm_(source|medium|campaign|content|term|id)$/i.test(k) && /^[A-Za-z0-9_.~%+ -]{1,100}$/.test(v)) keep.append(k.toLowerCase(), v);
+  u.search = keep.toString();
+  return u.toString().slice(0, 300);
+}
+/** Origem do clique (Click-to-WhatsApp). SOMENTE campos permitidos; nunca o texto, a imagem nem o vídeo do anúncio, nem o payload completo. */
+export function referralOf(r: any, perm: ReferralPerm = {}): InboundReferral | null {
+  if (!perm.origin) return null;
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  const id = String(r.source_id ?? ""); const t = String(r.source_type ?? "").toLowerCase();
+  const out: InboundReferral = { source_type: t === "ad" || t === "post" ? t : "unknown", source_id: /^\d{5,25}$/.test(id) ? id : null, headline: clean(r.headline, 150), source_url: cleanReferralUrl(r.source_url) };
+  const clid = String(r.ctwa_clid ?? ""); if (perm.clickId && /^[A-Za-z0-9_.-]{10,255}$/.test(clid)) out.ctwa_clid = clid;
+  return out.source_id || out.headline || out.source_url ? out : null;
+}
+
 /** Extrai só o necessário (mensagens e status do campo `messages`). Conteúdo bruto do payload nunca é gravado. */
-export function parseEvents(payload: any): { events: ChatEvent[]; ignored: number } {
+const refOf = (r: any, o: ReferralPerm) => referralOf(r, o);
+export function parseEvents(payload: any, opts: ReferralPerm = {}): { events: ChatEvent[]; ignored: number } {
   const events: ChatEvent[] = []; let ignored = 0;
   if (payload?.object !== "whatsapp_business_account" || !Array.isArray(payload.entry)) return { events, ignored: 1 };
   for (const entry of payload.entry) {
@@ -76,7 +103,7 @@ export function parseEvents(payload: any): { events: ChatEvent[]; ignored: numbe
         const from = digitsOf(m?.from); const id = String(m?.id ?? "");
         if (!from || !WAMID.test(id)) { ignored++; continue; }
         const b = messageBody(m);
-        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null, ...(b.media ? { media: b.media } : {}), ...(WAMID.test(String(m?.context?.id ?? "")) ? { reply_to: String(m.context.id) } : {}) } });   // citação feita pelo contato
+        events.push({ key: `m:${id}`, kind: "message", phone_number_id: pn, payload: { wamid: id, from, ts: epoch(m?.timestamp), type: b.type, text: b.text, name: names.get(from) ?? null, ...(b.media ? { media: b.media } : {}), ...(WAMID.test(String(m?.context?.id ?? "")) ? { reply_to: String(m.context.id) } : {}), ...(refOf(m?.referral, opts) ? { referral: refOf(m?.referral, opts) } : {}) } });   // citação feita pelo contato
       }
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
         const id = String(s?.id ?? ""); const st = String(s?.status ?? "");

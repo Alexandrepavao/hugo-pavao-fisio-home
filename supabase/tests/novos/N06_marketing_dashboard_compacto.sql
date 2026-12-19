@@ -33,6 +33,9 @@ begin
   update public.mkt_settings set qualified_stage_ids = array[st_q] where org_id = v_org;
 
   -- duas contas manuais (Meta e Google), uma campanha cada, 5 dias de gasto: Meta 100/dia (1.000 impr., 20 cliques) · Google 50/dia (600 impr., 12 cliques)
+  -- Isolamento: o Dev recebe gasto real da Meta pela coleta horária (marketing-sync-hourly, desde 13/12) na mesma organização.
+  -- Dentro desta transação (sempre desfeita) o gasto coletado é ignorado, para que os totais esperados valham em qualquer estado do Dev.
+  delete from public.mkt_spend_daily where org_id = v_org;
   set local role authenticated; perform pg_temp.as_user(u_mgr);
   acc_m := public.mkt_manual_account_create('meta', 'Conta Meta N06', 'BRL', 'America/Sao_Paulo', ua); camp_m := public.mkt_manual_campaign_create(acc_m, 'Camp Meta N06');
   acc_g := public.mkt_manual_account_create('google', 'Conta Google N06', 'BRL', 'America/Sao_Paulo', ua); camp_g := public.mkt_manual_campaign_create(acc_g, 'Camp Google N06');

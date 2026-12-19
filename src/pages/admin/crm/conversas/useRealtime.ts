@@ -57,6 +57,9 @@ export const useConversasRealtime = ({ myId, selectedId, prefs, onIncoming }: { 
         const row = (p.new ?? p.old ?? {}) as { conversation_id?: string }; touch(row.conversation_id);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "crm_conversations" }, (p) => { touch(((p.new ?? p.old) as { id?: string }).id); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "crm_tasks" }, () => {   // tarefa criada/concluída em outro lugar: a seção Tarefas da ficha atualiza sem recarregar (migration 276 publica a tabela; o RLS decide quem recebe)
+        void qc.invalidateQueries({ queryKey: ["opp-tasks"] }); void qc.invalidateQueries({ queryKey: ["attention-crm-tasks"] });
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "crm_conversation_participants" }, (p) => {
         const row = (p.new ?? p.old ?? {}) as { conversation_id?: string; user_id?: string };
         touch(row.conversation_id);

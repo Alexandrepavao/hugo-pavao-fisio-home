@@ -53,6 +53,7 @@ const CrmTeam = lazy(() => import("./pages/admin/crm/CrmTeam"));
 const CrmConversas = lazy(() => import("./pages/admin/crm/Conversas"));
 const CrmHpChat = lazy(() => import("./pages/admin/crm/HpChat"));
 const CrmCustos = lazy(() => import("./pages/admin/crm/custos/CentralCustos"));
+const CrmInteligencia = lazy(() => import("./pages/admin/crm/inteligencia/Inteligencia"));
 const CrmMensagensAgendadas = lazy(() => import("./pages/admin/crm/MensagensAgendadas"));
 const CrmDisparo = lazy(() => import("./pages/admin/crm/Disparo"));
 const CrmReports = lazy(() => import("./pages/admin/crm/Reports"));
@@ -254,6 +255,7 @@ const App = () => (
                   <Route path="conversas" element={<CrmConversas />} />
                   <Route path="hp-chat" element={g(R.team, <CrmHpChat />)} />
                   <Route path="custos" element={g(R.team, <CrmCustos />)} />
+                  <Route path="inteligencia" element={g(R.team, <CrmInteligencia />)} />
                   <Route path="mensagens-agendadas" element={<FeatureGate feature="crm_scheduled_messages"><CrmMensagensAgendadas /></FeatureGate>} />
                   <Route path="disparo" element={<FeatureGate feature="crm_broadcast"><CrmDisparo /></FeatureGate>} />
                   <Route path="relatorios" element={<CrmReports />} />

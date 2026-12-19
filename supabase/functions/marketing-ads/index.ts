@@ -6,7 +6,7 @@ import { decrypt, encrypt, pkcePair, sameSecret, signState, verifyState } from "
 import { ApiError, defaultDeps } from "./http.ts";
 import { redact } from "./redact.ts";
 import { metaSecrets, metaVersion, serverTokenFor } from "./server-token.ts";
-import { META_SCOPES, metaAccountInfo, metaAuthUrl, metaEntities, metaExchangeCode, metaGrantedScopes, metaInsights, metaListAccounts, metaLongLived, metaMe, metaRevoke, META_METRIC_DEFS, type MetaCfg } from "./meta.ts";
+import { META_SCOPES, metaAccountInfo, metaAuthUrl, metaCreatives, metaEntities, metaExchangeCode, metaGrantedScopes, metaInsights, metaListAccounts, metaLongLived, metaMe, metaRevoke, META_METRIC_DEFS, type MetaCfg } from "./meta.ts";
 import { GOOGLE_METRIC_DEFS, googleAuthUrl, googleDiscover, googleEntities, googleExchangeCode, googleMetrics, googleRefresh, googleRevoke, hasAdsScope, type GoogleCfg } from "./google.ts";
 import { syncAccount, type Adapter, type Db } from "./sync.ts";
 
@@ -77,6 +77,7 @@ function adapterFor(conn: any, acc: any, token: string, cfg: any): Adapter {
     return { platform: "meta", version: c.version, defs: META_METRIC_DEFS,
       accountInfo: async () => { const i = await metaAccountInfo(deps, c, token, act); return { currency: i.currency ?? null, timezone: i.timezone_name ?? null }; },
       entities: (onPage) => metaEntities(deps, c, token, act, onPage),
+      ...(env("MKT_SYNC_CREATIVES") === "1" ? { creatives: (by: Map<string, string>, onPage: (n: number) => void) => metaCreatives(deps, c, token, act, by, onPage) } : {}),   // desligado por padrão
       metrics: (level, since, until, onPage) => metaInsights(deps, c, token, act, level, since, until, onPage) };
   }
   const c = cfg as GoogleCfg; const id = acc.external_id as string; const login = acc.login_customer_id as string | null;
@@ -86,6 +87,7 @@ function adapterFor(conn: any, acc: any, token: string, cfg: any): Adapter {
     metrics: (level, since, until, onPage) => googleMetrics(deps, c, token, id, login, level, since, until, onPage) };
 }
 const dbFor = (sb: any, orgId: string, connId: string, accId: string, userId: string | null, version: string): Db => ({
+  ingestCreatives: async (rows) => { let n = 0; for (let i = 0; i < rows.length; i += 400) { const { data, error } = await sb.rpc("mkt_creatives_ingest", { p_account: accId, p_rows: rows.slice(i, i + 400) }); if (error) throw new ApiError("db", error.message); n += Number(data?.upserted ?? 0); } return n; },
   runStart: async (a) => { const { data, error } = await sb.rpc("mkt_run_start", { p_org: orgId, p_connection: connId, p_account: accId, p_kind: a.kind, p_from: a.from, p_to: a.to, p_user: userId, p_version: version }); if (error) throw new ApiError("db", error.message); return data ?? null; },
   heartbeat: async (run, pages, retries) => { await sb.rpc("mkt_run_heartbeat", { p_run: run, p_pages: pages, p_retries: retries }); },
   finish: async (run, status, rows, code, message, ok, failed) => { const { error } = await sb.rpc("mkt_run_finish", { p_run: run, p_status: status, p_rows: rows, p_error_code: code, p_error_message: message, p_days_ok: ok, p_days_failed: failed }); if (error) throw new ApiError("db", error.message); },

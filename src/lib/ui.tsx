@@ -32,8 +32,9 @@ const LegacyPageHead = ({ eyebrow, title, hint, actions }: { eyebrow?: string; t
   </div>
 );
 
-export const Tabs = ({ tabs, value, onChange }: { tabs: [string, string][]; value: string; onChange: (v: string) => void }) => (
-  <div role="tablist" className="flex gap-1 border-b border-border mb-5 overflow-x-auto">
+/** `wrap`: a partir de telas médias as abas quebram em mais de uma linha (todas visíveis); no celular continuam rolando na horizontal. */
+export const Tabs = ({ tabs, value, onChange, wrap = false }: { tabs: [string, string][]; value: string; onChange: (v: string) => void; wrap?: boolean }) => (
+  <div role="tablist" className={`flex gap-1 border-b border-border mb-5 overflow-x-auto ${wrap ? "md:flex-wrap md:overflow-visible" : ""}`}>
     {tabs.map(([k, l]) => (
       <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
         className={`px-3 h-10 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors ${value === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>

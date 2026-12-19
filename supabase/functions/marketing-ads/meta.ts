@@ -73,13 +73,36 @@ export async function metaRevoke(deps: HttpDeps, cfg: MetaCfg, token: string) {
 export async function metaEntities(deps: HttpDeps, cfg: MetaCfg, token: string, act: string, onPage?: (n: number) => void) {
   const camp = await pages(deps, cfg, token, `${act}/campaigns`, { fields: "id,name,objective,effective_status,created_time,updated_time", limit: "500" }, onPage);
   const sets = await pages(deps, cfg, token, `${act}/adsets`, { fields: "id,name,campaign_id,effective_status", limit: "500" }, onPage);
-  const ads = await pages(deps, cfg, token, `${act}/ads`, { fields: "id,name,campaign_id,adset_id,effective_status,creative{id,name}", limit: "500" }, onPage);
+  const ads = await pages(deps, cfg, token, `${act}/ads`, { fields: "id,name,campaign_id,adset_id,effective_status,created_time,creative{id,name}", limit: "500" }, onPage);
   return {
     campaigns: camp.rows.map((c) => ({ external_id: String(c.id), name: String(c.name ?? c.id), objective: c.objective ?? null, status: c.effective_status ?? null, created_at: c.created_time ?? null, updated_at: c.updated_time ?? null })),
     adsets: sets.rows.map((s) => ({ external_id: String(s.id), campaign_external_id: String(s.campaign_id), name: String(s.name ?? s.id), status: s.effective_status ?? null })),
-    ads: ads.rows.map((a) => ({ external_id: String(a.id), campaign_external_id: String(a.campaign_id), adset_external_id: a.adset_id ? String(a.adset_id) : null, name: String(a.name ?? a.id), status: a.effective_status ?? null, creative_ref: a.creative?.id ?? null, creative_name: a.creative?.name ?? null })),
+    ads: ads.rows.map((a) => ({ external_id: String(a.id), campaign_external_id: String(a.campaign_id), adset_external_id: a.adset_id ? String(a.adset_id) : null, name: String(a.name ?? a.id), status: a.effective_status ?? null, creative_ref: a.creative?.id ?? null, creative_name: a.creative?.name ?? null, created_at: a.created_time ?? null })),
     pages: camp.pages + sets.pages + ads.pages, retries: camp.retries + sets.retries + ads.retries,
   };
+}
+
+/** Campos oficiais do AdCreative (somente leitura) usados na inteligência de criativos. Não há `created_time` no AdCreative: a data de criação vem do anúncio. */
+export const META_CREATIVE_FIELDS = "id,name,status,thumbnail_url,image_url,video_id,body,title,call_to_action_type,object_type,instagram_permalink_url,effective_object_story_id,"
+  + "object_story_spec{link_data{message,name,description,call_to_action,child_attachments},video_data{message,title,link_description,call_to_action,video_id,image_url},photo_data{caption,url}},"
+  + "asset_feed_spec{bodies,titles,descriptions,images,videos,call_to_action_types}";
+const txt = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const firstText = (l: unknown) => (Array.isArray(l) ? txt(l.find((x) => txt(x?.text))?.text) : null);
+/** Normaliza um AdCreative da Meta para o formato gravado em mkt_creatives (a validação final é do banco). `adCreatedAt` = anúncio mais antigo que usa o criativo. */
+export function parseMetaCreative(c: any, adCreatedAt: string | null = null) {
+  const oss = c?.object_story_spec ?? {}; const ld = oss.link_data ?? {}; const vd = oss.video_data ?? {}; const pd = oss.photo_data ?? {}; const afs = c?.asset_feed_spec ?? null;
+  const cnt = (k: string) => (Array.isArray(afs?.[k]) ? afs[k].length : null);
+  const format = afs ? "dynamic" : vd.video_id || c?.video_id ? "video" : Array.isArray(ld.child_attachments) && ld.child_attachments.length > 1 ? "carousel" : pd.url || c?.image_url || ld.picture || ld.image_hash || vd.image_url ? "image" : c?.effective_object_story_id ? "post" : "unknown";
+  const variants: Record<string, number> = {}; if (afs) for (const k of ["bodies", "titles", "descriptions", "images", "videos"]) { const n = cnt(k); if (n != null) variants[k] = n; }
+  return { external_id: String(c.id), name: txt(c.name), status: c.status ?? null, format, thumbnail_url: txt(c.thumbnail_url), image_url: txt(c.image_url) ?? txt(pd.url) ?? txt(vd.image_url),
+    video_ref: txt(c.video_id) ?? txt(vd.video_id), body: txt(c.body) ?? txt(ld.message) ?? txt(vd.message) ?? txt(pd.caption) ?? firstText(afs?.bodies), title: txt(c.title) ?? txt(ld.name) ?? txt(vd.title) ?? firstText(afs?.titles),
+    description: txt(ld.description) ?? txt(vd.link_description) ?? firstText(afs?.descriptions), cta_type: txt(c.call_to_action_type) ?? txt(ld.call_to_action?.type) ?? txt(vd.call_to_action?.type) ?? (Array.isArray(afs?.call_to_action_types) ? txt(afs.call_to_action_types[0]) : null),
+    object_type: txt(c.object_type), instagram_permalink_url: txt(c.instagram_permalink_url), story_ref: txt(c.effective_object_story_id), variants, ad_created_at: adCreatedAt };
+}
+/** Lê a biblioteca de criativos da conta (GET da conta, edge adcreatives; só leitura, mesma permissão ads_read). Miniatura em 320×320. */
+export async function metaCreatives(deps: HttpDeps, cfg: MetaCfg, token: string, act: string, adCreatedBy: Map<string, string>, onPage?: (n: number) => void) {
+  const r = await pages(deps, cfg, token, `${act}/adcreatives`, { fields: META_CREATIVE_FIELDS, thumbnail_width: "320", thumbnail_height: "320", limit: "100" }, onPage);
+  return { rows: r.rows.filter((c) => c?.id).map((c) => parseMetaCreative(c, adCreatedBy.get(String(c.id)) ?? null)), pages: r.pages, retries: r.retries };
 }
 
 /** Ações de lead da Meta. `lead` é o TOTAL (já inclui formulários nativos e leads fora da Meta); as demais são partes dele — somar tudo contaria o mesmo lead mais de uma vez. */

@@ -11,12 +11,15 @@ export interface Adapter {
   accountInfo(): Promise<{ currency: string | null; timezone: string | null }>;
   entities(onPage: (n: number) => void): Promise<{ campaigns: any[]; adsets: any[]; ads: any[]; pages: number; retries: number }>;
   metrics(level: Level, since: string, until: string, onPage: (n: number) => void): Promise<{ rows: any[]; currency?: string | null; pages: number; retries: number }>;
+  /** Opcional (desligado por padrão): metadados dos criativos; melhor esforço, nunca altera o total canônico. `adCreatedBy` = data do anúncio mais antigo por criativo. */
+  creatives?(adCreatedBy: Map<string, string>, onPage: (n: number) => void): Promise<{ rows: any[]; pages: number; retries: number }>;
 }
 export interface Db {
   runStart(a: { kind: string; from: string; to: string }): Promise<string | null>;
   heartbeat(run: string, pages: number, retries: number): Promise<void>;
   finish(run: string, status: "ok" | "partial" | "error", rows: number, code: string | null, message: string | null, daysOk: string[], daysFailed: string[]): Promise<void>;
   ingestEntities(run: string, e: { campaigns: any[]; adsets: any[]; ads: any[] }): Promise<void>;
+  ingestCreatives?(rows: any[]): Promise<number>;
   ingestMetrics(run: string, level: "campaign" | "adset" | "ad" | "breakdown", rows: any[], currency: string, tz: string, defs: unknown): Promise<number>;
 }
 export interface Ctx { kind: "scheduled" | "manual" | "backfill" | "reprocess"; account: { currency: string | null; timezone: string | null }; settings: Settings; coverage: Coverage; now?: Date }
@@ -39,6 +42,12 @@ export async function syncAccount(db: Db, ad: Adapter, ctx: Ctx): Promise<Result
     if (ctx.account.currency && ctx.account.currency.toUpperCase() !== currency) throw new ApiError("currency_changed", `A moeda da conta mudou (${ctx.account.currency} → ${currency}). Nada foi gravado; revise a conta antes de sincronizar.`);
     const ent = await ad.entities(onPage); pages += ent.pages; retries += ent.retries;
     await db.ingestEntities(run, ent);
+    if (ad.creatives && db.ingestCreatives) {                                                           // criativos: melhor esforço (falha vira aviso, nunca zera nem bloqueia o gasto)
+      try {
+        const by = new Map<string, string>(); for (const a of ent.ads) if (a.creative_ref && a.created_at && (!by.has(String(a.creative_ref)) || String(a.created_at) < by.get(String(a.creative_ref))!)) by.set(String(a.creative_ref), String(a.created_at));
+        const cr = await ad.creatives(by, onPage); retries += cr.retries; await db.ingestCreatives(cr.rows);
+      } catch (e) { detailErr ??= `criativos: ${redact(e)}`; }
+    }
     for (const ch of plan.chunks) {
       const days = eachDay(ch.from, ch.to);
       try {

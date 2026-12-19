@@ -1,4 +1,4 @@
-import { BarChart3, CalendarClock, CircleDollarSign, Contact, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, MessageSquareShare, Send, Settings, Target, Timer, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, Crosshair, CircleDollarSign, Contact, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, MessageSquareShare, Send, Settings, Target, Timer, Users, type LucideIcon } from "lucide-react";
 import type { AppRole } from "@/auth/AuthProvider";
 
 import type { FeatureKey } from "@/lib/release";
@@ -31,6 +31,7 @@ export const CRM_NAV: CrmNavSection[] = [
   { label: "Relatórios", items: [
     { to: "/admin/crm/relatorios", label: "Relatórios", icon: BarChart3, end: true },
     { to: "/admin/crm/relatorios/desempenho", label: "Desempenho comercial", icon: Users },
+    { to: "/admin/crm/inteligencia", label: "Inteligência comercial", icon: Crosshair, roles: ["manager", "ops_admin"] },
   ] },
   { label: "Administração", items: [
     { to: "/admin/crm/configuracoes", label: "Configurações do CRM", icon: Settings, managerOnly: true },

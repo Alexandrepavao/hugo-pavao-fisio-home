@@ -69,7 +69,7 @@ export function createHandler(deps: Deps) {
     if (raw.byteLength > MAX_BODY_BYTES) return new Response("too large", { status: 413 });
     if (!(await verifySignature(raw, req.headers.get("x-hub-signature-256"), c.appSecret))) { deps.log("hp-chat: aviso recusado por assinatura inválida"); return new Response("invalid signature", { status: 401 }); }
     let payload: unknown; try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch { return new Response("invalid json", { status: 400 }); }
-    const { events } = parseEvents(payload);
+    const { events } = parseEvents(payload, { origin: env("CHAT_CAPTURE_CTWA_ORIGIN") === "1", clickId: env("CHAT_CAPTURE_CTWA_CLID") === "1" });
     if (events.length) {
       await db.enqueue(events);                                         // PERSISTE antes de responder; se falhar → 500 e a Meta reenvia (a chave única evita duplicidade)
       deps.background(db.drain(100).then(() => processMedia(c, 10)).catch((e) => deps.log(`hp-chat: ${redact(e, c.secrets)}`)));
@@ -316,7 +316,8 @@ export function createHandler(deps: Deps) {
       }
       return json(req, 404, { error: "not_found" });
     } catch (e) {
-      const message = redact(e, c.secrets).slice(0, 200); deps.log(`hp-chat: ${route}: ${message}`);
+      // o webhook recebe conteúdo de terceiros (inclui o referral do anúncio): no log vai só o nome da rotina que falhou, nunca o texto do erro
+      const message = route === "webhook" ? `falha em ${/^([a-z_]{3,60}):/.exec(String((e as Error)?.message ?? ""))?.[1] ?? "processamento"}` : redact(e, c.secrets).slice(0, 200); deps.log(`hp-chat: ${route}: ${message}`);
       if (route === "webhook") return new Response("error", { status: 500 });                      // sem detalhes para quem chama de fora; a Meta reenvia
       return json(req, e instanceof ApiError ? 502 : 500, { error: e instanceof ApiError ? e.code : "internal", message });
     }
