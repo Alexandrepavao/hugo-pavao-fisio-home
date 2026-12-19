@@ -100,8 +100,12 @@ test.describe.serial("@release Captação → CRM → venda (contato existente e
     await sheet.getByRole("tab", { name: "Resumo" }).click(); await sheet.getByTestId("opp-open-conversation").click(); await expect(page).toHaveURL(/\/admin\/crm\/conversas\?c=/, { timeout: 30_000 });
     await expect(page.getByTestId("conv-title")).toHaveText(existing, { timeout: 30_000 });
     const c = await sql<{ person_id: string; opportunity_id: string }>(`select person_id, opportunity_id from public.crm_conversations where id = '${new URL(page.url()).searchParams.get("c")}'`); expect(c).toEqual([{ person_id: S.person, opportunity_id: S.opp }]);
-    await expect(page.getByText(`Retornar contato R21 ${runId}`)).toHaveCount(0);                                    // a ficha está recolhida; a tarefa aparece ao abrir
-    await page.getByTestId("conv-title").click(); await expect(page.getByTestId("lead-tasks")).toContainText(`Retornar contato R21 ${runId}`, { timeout: 20_000 });
+    // Desde a Sprint 02.1 (produção) a ficha do contato abre por padrão (preferência "hp-conv-panel-v3"); a tarefa criada na oportunidade já aparece na seção Tarefas da ficha.
+    await expect(page.getByTestId("lead-tasks")).toContainText(`Retornar contato R21 ${runId}`, { timeout: 20_000 });
+    await page.getByTestId("lead-panel-close").click(); await expect(page.getByText(`Retornar contato R21 ${runId}`)).toHaveCount(0);   // ficha oculta: a tarefa não aparece
+    await page.getByTestId("conv-panel-toggle").click(); await expect(page.getByTestId("lead-tasks")).toContainText(`Retornar contato R21 ${runId}`, { timeout: 20_000 });
+    await page.getByTestId("lead-panel-close").click();                                                                // devolve a preferência ao padrão (aberta) para não afetar outros testes
+    await page.getByTestId("conv-panel-toggle").click();
     await expectNoFatal(page); expect(errors, errors.join("\n")).toEqual([]);
   });
 
@@ -128,9 +132,9 @@ test.describe.serial("@release Captação → CRM → venda (contato existente e
     const pipe = (await sql<{ pipeline_id: string }>(`select pipeline_id from public.opportunities where id = '${S.opp}'`))[0].pipeline_id;
     const dupOpp = await g.rpc("crm_create_opportunity", { p_person_id: S.person, p_pipeline_id: pipe, p_unit_id: S.unit, p_title: "Duplicada", p_source: "manual" }); expect(dupOpp.status).not.toBe(200);
     expect((await sql<{ n: number }>(`select count(*)::int n from public.opportunities where person_id = '${S.person}' and status = 'open'`))[0].n).toBeLessThanOrEqual(1);
-    // confirmar duas vezes (clique repetido) mantém um contrato, um pacote e as parcelas
+    // confirmar duas vezes (clique repetido) mantém um contrato e as parcelas (e nenhum pacote antes do pagamento)
     await page.getByRole("row").filter({ hasText: existing }).getByRole("button", { name: "Confirmar" }).dblclick(); await expect(page.getByText(/Venda confirmada/).first()).toBeVisible({ timeout: 20_000 });
-    expect((await sql<{ n: number; c: number; p: number }>(`select (select count(*) from public.receivables where sale_id = '${S.sale}')::int n, (select count(*) from public.contracts where sale_id = '${S.sale}')::int c, (select count(*) from public.client_packages where sale_id = '${S.sale}')::int p`))[0]).toEqual({ n: 1, c: 1, p: 1 });
+    expect((await sql<{ n: number; c: number; p: number }>(`select (select count(*) from public.receivables where sale_id = '${S.sale}')::int n, (select count(*) from public.contracts where sale_id = '${S.sale}')::int c, (select count(*) from public.client_packages where sale_id = '${S.sale}')::int p`))[0]).toEqual({ n: 1, c: 1, p: 0 });   // desde a migration 131 (16/11) o pacote e o saldo só nascem quando a 1ª parcela da própria venda é paga (jornada pendente → ativo): confirmar não cria pacote
     // a oportunidade avança sozinha para a etapa ganha, leva o valor da venda e mostra a venda confirmada no histórico
     expect((await sql<{ status: string; value_cents: number }>(`select status, value_cents::int value_cents from public.opportunities where id = '${S.opp}'`))[0]).toEqual({ status: "won", value_cents: 90000 });
     expect((await g.get(`interactions?select=summary&opportunity_id=eq.${S.opp}&channel=eq.system`)).body.some((i: { summary: string }) => /Venda confirmada/.test(i.summary))).toBe(true);

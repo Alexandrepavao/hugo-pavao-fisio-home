@@ -1,8 +1,8 @@
-// Teste dos rollbacks 264–272 (Sprint 03) em TRANSAÇÃO DESCARTÁVEL no banco Dev — mesma metodologia do rollback-teste.mjs (259–263).
+// Teste dos rollbacks 264–277 (Sprint 03) em TRANSAÇÃO DESCARTÁVEL no banco Dev — mesma metodologia do rollback-teste.mjs (259–263).
 //   node supabase/tools/rollback-teste-s03.mjs [--gerar]      (--gerar só grava o SQL em supabase/tests/novos/.gerado/ sem executar)
 // Lote único: monta cenário com dados fictícios (N82: origem Click-to-WhatsApp + extras: histórico de custos, agentes), registra a "impressão digital" do esquema (funções, colunas, índices, gatilhos,
-// políticas, permissões) e dos dados, aplica A1 (desativar sem apagar) e A2 (reativar), roda os rollbacks DESTRUTIVOS 272→264, confere as funções existentes restauradas contra os hashes da PRODUÇÃO,
-// reaplica as migrations 264→272 e compara tudo. Termina SEMPRE em erro proposital (RELATORIO_RB3…): nada fica no banco. Só o Dev; recusa COMMIT solto; confere o Dev antes e depois.
+// políticas, permissões) e dos dados, aplica A1 (desativar sem apagar) e A2 (reativar), roda os rollbacks DESTRUTIVOS 277→264, confere as funções existentes restauradas contra os hashes da PRODUÇÃO,
+// reaplica as migrations 264→277 e compara tudo. Termina SEMPRE em erro proposital (RELATORIO_RB3…): nada fica no banco. Só o Dev; recusa COMMIT solto; confere o Dev antes e depois.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -27,7 +27,7 @@ const OWN_TABLES = Object.values(manifest.tables).flat();
 const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const rbSrc = readFileSync(join(ROOT, "supabase/tools/rollback-teste.mjs"), "utf8");
 const FP = rbSrc.slice(rbSrc.indexOf("const FP = `") + 12, rbSrc.indexOf("$f$;`;", rbSrc.indexOf("const FP = `")) + 4);   // mesma impressão digital da Sprint 02
-const ALLOWED = `(case when d.kind = 'fn' then d.key ~ '\\y(${OWN_FNS.join("|")}|chat_apply_message|chat_billing_meta_set|chat_events_enqueue)\\y' else d.key ~ '(^|\\.)(${OWN_TABLES.join("|")}|chat_conv_origin_|mkt_touches_kind_check)' end)`;
+const ALLOWED = `(case when d.kind = 'fn' then d.key ~ '\\y(${OWN_FNS.join("|")}|chat_apply_message|chat_billing_meta_set|chat_events_enqueue)\\y' else d.key ~ '(^|\\.)(${OWN_TABLES.join("|")}|chat_conv_origin_|mkt_touches_kind_check|biz_alert_notif_|biz_alert_occ_|biz_alert_outbox_)' end)`;
 const diff = (a, b, extra = "false") => `(select count(*) from ((select * from pg_temp.${a} except select * from pg_temp.${b}) union all (select * from pg_temp.${b} except select * from pg_temp.${a})) d where not (${ALLOWED}) and not (${extra}))`;
 const dbg = (nome, a, b) => `insert into pg_temp.rb_out(line) select E'\\n   diferenças ${nome}: ' || coalesce(string_agg(d.kind || ' ' || d.key, ' ; ' order by d.key), '(nenhuma)') from ((select * from pg_temp.${a} except select * from pg_temp.${b}) union all (select * from pg_temp.${b} except select * from pg_temp.${a})) d;`;
 const ck = (cond, msg) => `insert into pg_temp.rb_out(line) select pg_temp.chk((${cond}), ${lit(msg)});`;
@@ -41,7 +41,7 @@ const cnts = (stage) => `insert into pg_temp.rb_state(k, v) select ${lit("cnt" +
 const c = (stage, t) => `coalesce(((select v::jsonb from pg_temp.rb_state where k = ${lit("cnt" + stage)}) ->> ${lit(t)})::bigint, 0)`;
 const same = (stage) => `(select count(*) from jsonb_each_text((select v::jsonb from pg_temp.rb_state where k = 'cnt0')) e where e.key <> 'audit_log' and (((select v::jsonb from pg_temp.rb_state where k = ${lit("cnt" + stage)}) ->> e.key)) is distinct from e.value) = 0
   and (select count(*) from public.audit_log) >= ${c(0, "audit_log")} and (select v from pg_temp.rb_state where k = ${lit("touch" + stage)}) = (select v from pg_temp.rb_state where k = 'touch0') and (select v from pg_temp.rb_state where k = ${lit("cost" + stage)}) = (select v from pg_temp.rb_state where k = 'cost0')`;
-const goneFns = (n) => `not exists (select 1 from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and (p.pronamespace::regnamespace::text || '.' || p.proname) = any(array[${manifest.own[n].map(lit).join(",")}]))`;
+const goneFns = (n) => `not exists (select 1 from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and (p.pronamespace::regnamespace::text || '.' || p.proname) = any(array[${manifest.own[n].map(lit).join(",")}]::text[]))`;
 const goneTbl = (n) => (manifest.tables[n] ?? []).map((t) => ` and to_regclass('public.${t}') is null`).join("");
 const asAdm = (body) => `do $x$ declare rep text := ''; u_adm uuid := (select v::uuid from pg_temp.rb_state where k = 'adm'); v_org uuid := (select v::uuid from pg_temp.rb_state where k = 'org'); r jsonb; begin
   set local role authenticated; perform pg_temp.as_user(u_adm);
@@ -69,6 +69,7 @@ export function montar() {
     perform private.biz_agent_log(v_org, conv, g1, 'whatsapp', now() - interval '1 hour', null, g2, 'repasse', null, null, null);
   end;
   perform public.mkt_creatives_ingest(mac, '[{"external_id":"123456789012","name":"Criativo RB3","format":"image","title":"Título RB3"}]'::jsonb);
+  perform private.biz_alert_sync_org(v_org, u_adm);                                    -- notificações dos alertas (276): o rollback também precisa conviver com ocorrências existentes
   insert into pg_temp.rb_state(k, v) values ('org', v_org::text), ('adm', u_adm::text);
   insert into pg_temp.rb_out(line) values (rep);
 end $$;`;
@@ -108,6 +109,12 @@ end $$;`;
   for (const n of nums) {
     p.push(`-- ===== rollback destrutivo ${n}\n` + strip(readFileSync(join(RB, `rollback-destrutivo-${n}.sql`), "utf8")));
     p.push(ck(goneFns(n) + goneTbl(n), `rollback ${n}: todas as funções${(manifest.tables[n] ?? []).length ? " e tabelas" : ""} criadas pela ${n} foram removidas`));
+    if (n === 277) {
+      p.push(ck(`(select prosrc not like '%meta_access%' and prosrc not like '%delivery%' from pg_proc where oid = 'public.biz_creatives(date,date,text,jsonb,int)'::regprocedure)`, 'rollback 277: biz_creatives volta à definição da 274 (sem entrega por criativo nem estado de acesso da Meta)'));
+    }
+    if (n === 276) {
+      p.push(ck(`(select prosrc not like '%email_live%' from pg_proc where oid = 'public.biz_alert_config_get()'::regprocedure) and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('biz_alert_notifications', 'crm_tasks'))`, 'rollback 276: biz_alert_config_get volta à definição da 275 e o Realtime volta a ter só as tabelas de produção (sem crm_tasks nem notificações)'));
+    }
     if (n === 275) {
       p.push(ck(`(select prosrc not like '%biz_alert_cfg%' and prosrc not like '%biz_alerts_eval%' from pg_proc where oid = 'public.biz_alerts(date,date,text,jsonb)'::regprocedure) and (select prosrc not like '%biz_alert_cfg%' from pg_proc where oid = 'public.biz_alert_rules()'::regprocedure)`, 'rollback 275: biz_alerts e biz_alert_rules voltam às definições da 271 (limites fixos, sem leitura de configuração)'));
     }

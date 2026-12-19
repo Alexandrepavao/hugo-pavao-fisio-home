@@ -27,4 +27,16 @@ Branch `feat/sprint-03-inteligencia-comercial` (sobre `fix/sprint-02-encerrament
 | Auditoria visual (12 abas, desktop e celular) | pronto | — | E2E N94 4 | `img-03-homologacao/` |
 | White label | documento | — | — | `preparacao-white-label.md` |
 | Sprints 04/05 | só planejamento | — | — | `proximas-sprints-04-05-planejamento.md` |
-| Homologação final | feita; pendências N06/N07 e R21 registradas | — | ver relatório | `homologacao-final.md`, `estrategia-de-publicacao.md` |
+| Homologação final | feita | — | ver relatório | `homologacao-final.md`, `estrategia-de-publicacao.md` |
+
+## Estabilização final (18/12/2026)
+
+| Item | Estado | Migration | Testes | Documento |
+|---|---|---|---|---|
+| N06/N07 | resolvidos (gasto real da Meta no Dev; isolado na transação) | — | N06 27 · N07 31 | `homologacao-final.md` |
+| R21 | resolvido (2 expectativas antigas; tarefas da ficha em tempo real) | 276 (publicação Realtime) | R21 8/8 · N98 5 | `homologacao-final.md` |
+| Notificações dos alertas | pronto (sem envio) | 276 | N96 SQL 43 · N96 E2E 5 · Vitest 13 | `notificacoes-dos-alertas.md` |
+| Estados dos criativos | pronto (sem sincronização real) | 277 | N97 17 · N99 E2E 5 · Vitest 3 | `criativos-estados-e-homologacao-controlada.md` |
+| Regressão consolidada | feita | 264–277 | SQL 106/106 · Vitest 514 · rollback 76 | `homologacao-final.md` |
+| Procedimento de publicação | pronto, **não executado** | — | — | `estrategia-de-publicacao.md` |
+| OpenBot (Sprint 05) | só planejamento | — | — | `../sprint-05/openbot-planejamento-aprofundado.md` |

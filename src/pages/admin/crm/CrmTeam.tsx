@@ -30,9 +30,9 @@ const CrmTeam = () => {
     if (cents == null || cents <= 0) return m.err("Informe a meta do mês (R$).");
     if (!Number.isFinite(r) || r < 0 || r > 100) return m.err("Taxa de conversão esperada deve ser entre 0 e 100.");
     const { data: org } = await supabase.from("organizations").select("id").single();
-    const month = new Date(); month.setDate(1);
+    const hoje = new Date(); const period = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-01`;   // 1º dia do mês LOCAL (toISOString em UTC gravava o dia 02 depois das 21h de Brasília)
     const { error } = await supabase.from("crm_goals").upsert(
-      { org_id: org?.id, user_id: userId, period_start: month.toISOString().slice(0, 10), target_value_cents: cents, expected_conversion_rate: r },
+      { org_id: org?.id, user_id: userId, period_start: period, target_value_cents: cents, expected_conversion_rate: r },
       { onConflict: "org_id,user_id,period_start" },
     );
     if (error) return m.err(errText(error));

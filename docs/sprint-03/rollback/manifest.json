@@ -76,7 +76,22 @@
    "private.biz_alert_text",
    "private.biz_alert_cfg",
    "private.biz_alert_catalog"
-  ]
+  ],
+  "276": [
+   "private.biz_alert_tab",
+   "private.biz_alert_event",
+   "private.biz_alert_occ_json",
+   "private.biz_alert_sync_org",
+   "private.biz_alert_sync_all",
+   "public.biz_alert_sync",
+   "public.biz_alert_inbox",
+   "public.biz_alert_occurrences",
+   "public.biz_alert_occurrence",
+   "public.biz_alert_mark_read",
+   "public.biz_alert_resolve",
+   "public.biz_alert_email_set"
+  ],
+  "277": []
  },
  "tables": {
   "264": [
@@ -96,6 +111,14 @@
   "275": [
    "biz_alert_config",
    "biz_alert_config_history"
+  ],
+  "276": [
+   "biz_alert_settings",
+   "biz_alert_sync_state",
+   "biz_alert_occurrences",
+   "biz_alert_notifications",
+   "biz_alert_events",
+   "biz_alert_email_outbox"
   ]
  },
  "replaced": {
@@ -112,6 +135,12 @@
   "275": [
    "public.biz_alerts",
    "public.biz_alert_rules"
+  ],
+  "276": [
+   "public.biz_alert_config_get"
+  ],
+  "277": [
+   "public.biz_creatives"
   ]
  },
  "altered": {
@@ -130,7 +159,14 @@
   "public.biz_alert_config_history",
   "public.biz_alert_config_reset",
   "public.biz_alert_config_save",
+  "public.biz_alert_email_set",
+  "public.biz_alert_inbox",
+  "public.biz_alert_mark_read",
+  "public.biz_alert_occurrence",
+  "public.biz_alert_occurrences",
+  "public.biz_alert_resolve",
   "public.biz_alert_rules",
+  "public.biz_alert_sync",
   "public.biz_alerts",
   "public.biz_breakdown",
   "public.biz_costs",
@@ -146,5 +182,11 @@
   "public.biz_records",
   "public.biz_revenue",
   "public.biz_settings_get"
- ]
+ ],
+ "publication": {
+  "276": [
+   "biz_alert_notifications",
+   "crm_tasks"
+  ]
+ }
 }

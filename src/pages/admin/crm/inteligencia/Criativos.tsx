@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Badge, State } from "@/lib/ui";
 import { useCreativeDetail, useCreatives, type CreativeLink, type CreativeRow } from "./api";
 import type { TabCtx } from "./Contexto";
+import { DELIVERY_LABEL, MEDIA_LABEL, mediaState } from "./creativeState";
 import { fmtDate, fmtMoney, fmtNum } from "./fmt";
 
 const FORMAT_LABEL: Record<string, string> = { image: "Imagem", video: "Vídeo", carousel: "Carrossel", dynamic: "Dinâmico", post: "Publicação", unknown: "Formato não informado" };
@@ -16,16 +17,19 @@ const pct = (v: number | null) => (v === null ? "—" : `${fmtNum(v * 100, 2)}%`
 const money = (v: number | null | undefined, cur: string) => (v === null || v === undefined ? "—" : fmtMoney(v, cur));
 const x2 = (v: number | null) => (v === null ? "—" : `${fmtNum(v, 2)}×`);
 
-/** Miniatura da Meta; o endereço é temporário (pode expirar), então há um quadro de reserva. */
+/** Miniatura da Meta; o endereço é assinado e temporário (pode expirar), então há um quadro de reserva que diz POR QUE não há imagem. */
 const Thumb = ({ r, size = "card" }: { r: CreativeRow; size?: "card" | "row" | "large" }) => {
-  const [broken, setBroken] = useState(false); const url = r.meta?.thumbnail_url ?? r.meta?.image_url ?? null;
+  const [broken, setBroken] = useState(false); const url = r.meta?.thumbnail_url ?? r.meta?.image_url ?? null; const st = mediaState(r);
   const box = size === "row" ? "h-10 w-10" : size === "large" ? "h-56 w-full" : "h-36 w-full";
-  if (!url || broken) {
-    const why = r.meta_state === "ok" ? (broken ? "Miniatura expirada" : "Sem miniatura") : r.meta_state === "sem_referencia" ? "Sem criativo" : "Não sincronizado";
-    return <div className={`${box} rounded-md bg-muted/40 border border-dashed flex flex-col items-center justify-center text-muted-foreground`} role="img" aria-label={why}><ImageIcon size={size === "row" ? 16 : 28} aria-hidden />{size !== "row" && <span className="text-xs mt-1">{why}</span>}</div>;
+  if (st !== "imagem" || !url || broken) {
+    const why = broken ? MEDIA_LABEL.expirada : st === "sem_midia" && r.meta?.format === "video" ? "Vídeo sem miniatura" : MEDIA_LABEL[st === "imagem" ? "sem_midia" : st];
+    return <div className={`${box} rounded-md bg-muted/40 border border-dashed flex flex-col items-center justify-center text-muted-foreground`} role="img" aria-label={why} data-testid="biz-thumb-fallback" data-media={broken ? "expirada" : st}><ImageIcon size={size === "row" ? 16 : 28} aria-hidden />{size !== "row" && <span className="text-xs mt-1">{why}</span>}</div>;
   }
-  return <img src={url} alt={`Miniatura de ${r.name}`} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${box} rounded-md object-cover bg-muted/40`} />;
+  return <img src={url} alt={`Miniatura de ${r.name}`} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${box} rounded-md object-cover bg-muted/40`} data-testid="biz-thumb-img" />;
 };
+
+/** Selo de entrega: criativos pausados/inativos ficam visíveis (o status do criativo na Meta, sozinho, não diz se há anúncio rodando). */
+const Entrega = ({ r }: { r: CreativeRow }) => (r.delivery && r.delivery.state !== "ativo" ? <Badge tone={r.delivery.state === "pausado" ? "warning" : "neutral"}><span data-testid="biz-delivery" data-state={r.delivery.state}>{DELIVERY_LABEL[r.delivery.state]}</span></Badge> : null);
 
 const Metrics = ({ r, cur }: { r: CreativeRow; cur: string }) => (
   <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
@@ -74,7 +78,7 @@ const Detalhe = ({ rowKey, c, onClose }: { rowKey: string | null; c: TabCtx; onC
             <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
               <Thumb r={r} size="large" />
               <div className="space-y-2 min-w-0">
-                <div className="flex flex-wrap gap-2">{m && <Badge tone="info">{FORMAT_LABEL[m.format]}</Badge>}{(m?.status ?? r.status) && <Badge tone={statusTone(m?.status ?? r.status)}>{m?.status ?? r.status}</Badge>}{m?.cta_type && <Badge tone="neutral">Botão: {humanize(m.cta_type)}</Badge>}</div>
+                <div className="flex flex-wrap gap-2">{m && <Badge tone="info">{FORMAT_LABEL[m.format]}</Badge>}{(m?.status ?? r.status) && <Badge tone={statusTone(m?.status ?? r.status)}>{m?.status ?? r.status}</Badge>}<Entrega r={r} />{m?.cta_type && <Badge tone="neutral">Botão: {humanize(m.cta_type)}</Badge>}</div>
                 {m?.title && <p className="font-semibold break-words">{m.title}</p>}
                 {m?.body && <p className="text-sm whitespace-pre-line break-words">{m.body}</p>}
                 {m?.description && <p className="text-sm text-muted-foreground break-words">{m.description}</p>}
@@ -108,7 +112,7 @@ const Detalhe = ({ rowKey, c, onClose }: { rowKey: string | null; c: TabCtx; onC
 };
 
 const COMPARE_ROWS: [string, (r: CreativeRow, cur: string) => string][] = [
-  ["Formato", (r) => (r.meta ? FORMAT_LABEL[r.meta.format] : "—")], ["Investimento", (r, c) => money(r.spend_micros, c)], ["Impressões", (r) => fmtNum(r.impressions)], ["CTR", (r) => pct(r.ctr)], ["CPC", (r, c) => money(r.cpc_micros, c)], ["CPM", (r, c) => money(r.cpm_micros, c)],
+  ["Formato", (r) => (r.meta ? FORMAT_LABEL[r.meta.format] : "—")], ["Entrega", (r) => (r.delivery ? DELIVERY_LABEL[r.delivery.state] : "—")], ["Mídia", (r) => MEDIA_LABEL[mediaState(r)]], ["Investimento", (r, c) => money(r.spend_micros, c)], ["Impressões", (r) => fmtNum(r.impressions)], ["CTR", (r) => pct(r.ctr)], ["CPC", (r, c) => money(r.cpc_micros, c)], ["CPM", (r, c) => money(r.cpm_micros, c)],
   ["Leads", (r) => fmtNum(r.leads)], ["Conversas", (r) => fmtNum(r.conversations)], ["Agendamentos", (r) => fmtNum(r.scheduled)], ["Atendimentos", (r) => fmtNum(r.attended)], ["Contratos", (r) => fmtNum(r.contracts)],
   ["Receita contratada", (r, c) => money(r.contracted_micros, c)], ["Receita recebida", (r, c) => money(r.received_micros, c)], ["CPL", (r, c) => money(r.cpl_micros, c)], ["CAC", (r, c) => money(r.cac_micros, c)], ["ROAS contratado", (r) => x2(r.roas_contracted)], ["ROAS recebido", (r) => x2(r.roas_received)],
 ];
@@ -124,6 +128,13 @@ const Criativos = ({ c }: { c: TabCtx }) => {
   const cov = data?.meta_coverage;
   return (
     <div className="space-y-4" data-testid="biz-hier-creative">
+      {data?.meta_access && (data.meta_access.state === "sem_permissao" || data.meta_access.state === "falha") && (
+        <aside className="hp-card p-3 text-sm flex gap-2 items-start border-destructive/40" aria-label="Acesso da Meta aos criativos" data-testid="biz-meta-access" data-state={data.meta_access.state}><ImageIcon size={16} className="mt-0.5 shrink-0 text-destructive" aria-hidden />
+          <p className="text-muted-foreground"><b className="text-foreground">{data.meta_access.state === "sem_permissao" ? "A Meta não permitiu ler os criativos." : "A última importação de criativos falhou."}</b>{" "}
+            {data.meta_access.state === "sem_permissao" ? "A conexão não tem a permissão necessária para essa leitura (somente leitura, a mesma dos anúncios): imagens, textos e botões ficam indisponíveis. " : ""}
+            {data.meta_access.at ? `Última tentativa em ${fmtDate(data.meta_access.at)}. ` : ""}Os números de investimento e resultado continuam válidos, porque vêm das métricas, não dos detalhes do criativo.{data.meta_access.message ? ` Motivo registrado: ${data.meta_access.message}` : ""}</p>
+        </aside>
+      )}
       {data && cov && (cov.with_details < cov.total) && (
         <aside className="hp-card p-3 text-sm flex gap-2 items-start" aria-label="Cobertura dos detalhes dos criativos"><ImageIcon size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
           <p className="text-muted-foreground"><b className="text-foreground">Detalhes de {cov.with_details} de {cov.total} criativos importados.</b>{" "}
@@ -150,7 +161,7 @@ const Criativos = ({ c }: { c: TabCtx }) => {
               <button type="button" className="text-left" onClick={() => setOpen(r.key)} aria-label={`Abrir criativo ${r.name}`}><Thumb r={r} /></button>
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-medium break-words">{r.name}</p>
-                <div className="flex flex-wrap gap-1.5">{r.meta && <Badge tone="info">{FORMAT_LABEL[r.meta.format]}</Badge>}{(r.meta?.status ?? r.status) && <Badge tone={statusTone(r.meta?.status ?? r.status)}>{r.meta?.status ?? r.status}</Badge>}
+                <div className="flex flex-wrap gap-1.5">{r.meta && <Badge tone="info">{FORMAT_LABEL[r.meta.format]}</Badge>}{(r.meta?.status ?? r.status) && <Badge tone={statusTone(r.meta?.status ?? r.status)}>{r.meta?.status ?? r.status}</Badge>}<Entrega r={r} />
                   {Number(r.extra.ads) > 1 && <Badge tone="neutral">{String(r.extra.ads)} anúncios</Badge>}{Array.isArray(r.extra.campaigns) && r.extra.campaigns.length > 1 && <Badge tone="neutral">{r.extra.campaigns.length} campanhas</Badge>}</div>
                 {r.meta?.title && <p className="text-sm text-muted-foreground line-clamp-2">{r.meta.title}</p>}
               </div>
@@ -171,7 +182,7 @@ const Criativos = ({ c }: { c: TabCtx }) => {
               <td><input type="checkbox" checked={sel.includes(r.key)} onChange={() => toggle(r.key)} disabled={!sel.includes(r.key) && sel.length >= 4} aria-label={`Comparar ${r.name}`} /></td>
               <td className="min-w-[16rem]"><div className="flex items-center gap-3"><Thumb r={r} size="row" /><div className="min-w-0"><button type="button" className="font-medium text-left hover:underline break-words" onClick={() => setOpen(r.key)}>{r.name}</button><p className="text-xs text-muted-foreground">{r.external_id ? `ID ${r.external_id}` : "sem criativo informado"} · {String(r.extra.ads)} anúncio(s)</p></div></div></td>
               <td>{r.meta ? FORMAT_LABEL[r.meta.format] : <span className="text-muted-foreground">—</span>}</td>
-              <td>{(r.meta?.status ?? r.status) ? <Badge tone={statusTone(r.meta?.status ?? r.status)}>{r.meta?.status ?? r.status}</Badge> : <span className="text-muted-foreground">—</span>}</td>
+              <td>{(r.meta?.status ?? r.status) ? <Badge tone={statusTone(r.meta?.status ?? r.status)}>{r.meta?.status ?? r.status}</Badge> : <span className="text-muted-foreground">—</span>}<Entrega r={r} /></td>
               <td className="text-right tabular whitespace-nowrap">{money(r.spend_micros, cur)}</td><td className="text-right">{fmtNum(r.impressions)}</td><td className="text-right">{pct(r.ctr)}</td><td className="text-right whitespace-nowrap">{money(r.cpc_micros, cur)}</td><td className="text-right whitespace-nowrap">{money(r.cpm_micros, cur)}</td>
               <td className="text-right">{fmtNum(r.leads)}</td><td className="text-right">{fmtNum(r.conversations)}</td><td className="text-right">{fmtNum(r.scheduled)}</td><td className="text-right">{fmtNum(r.attended)}</td><td className="text-right">{fmtNum(r.contracts)}</td>
               <td className="text-right whitespace-nowrap">{money(r.received_micros, cur)}</td><td className="text-right whitespace-nowrap">{money(r.cac_micros, cur)}</td><td className="text-right">{x2(r.roas_received)}</td>

@@ -64,6 +64,8 @@ App Review negado/demorado; mudanças de política/API da Meta; janela de 24 h b
 ---
 ## SPRINT 05 — OpenBot e agentes de IA
 
+> **Aprofundado em `docs/sprint-05/openbot-planejamento-aprofundado.md`** (OpenBot antes de Instagram/Messenger; VPS Hostinger KVM 4 dedicada, nunca a da Lumina; agentes, repasse, conhecimento, memória, custos, auditoria, kill switch, modos simulação/aprovação humana, limites clínicos, sub-etapas e mockup da Central de Agentes). Nada implementado nem provisionado.
+
 > "OpenBot" é tratado como **runtime de agentes externo ou próprio, ainda a definir** (provedor, hospedagem e contrato não estão documentados no repositório). A primeira decisão da sprint é essa.
 
 ### Arquitetura sugerida

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Bell, ChevronDown, ChevronRight, GraduationCap, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Settings, Sun, UserCog } from "lucide-react";
 import logo from "@/assets/hp-logo.png";
 import { useAuth } from "@/auth/AuthProvider";
@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { BUILD_INFO, IS_PRODUCTION } from "@/lib/release";
 import { ROLE_LABEL } from "./nav";
 import { useAttention } from "./attention";
+import { PRIORITY_LABEL, alertLink, useAlertInbox, useIsAlertAdmin, useMarkAlertsRead } from "@/lib/bizAlertCenter";
 import ThemeMenu, { ThemeRadioItems } from "./ThemeMenu";
 import SelectEnhancer from "./SelectEnhancer";
 import { HelpMenu } from "./ajuda/ajuda";
@@ -29,14 +30,36 @@ const EnvPill = () => {
 
 const Notifications = () => {
   const { items, count, loading } = useAttention();
+  const navigate = useNavigate(); const admin = useIsAlertAdmin(); const inbox = useAlertInbox(admin); const markRead = useMarkAlertsRead();
+  const alerts = inbox.data?.items ?? []; const unread = inbox.data?.unread ?? 0; const total = count + unread;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="hp-hd-iconbtn" aria-label={count ? `Notificações: ${count} pendência(s) pedem atenção` : "Notificações"}>
-          <Bell size={18} />{count > 0 && <span aria-hidden className="hp-hd-dot">{count > 9 ? "9+" : count}</span>}
+        <button className="hp-hd-iconbtn" data-testid="bell" aria-label={total ? `Notificações: ${total} pendência(s) pedem atenção` : "Notificações"}>
+          <Bell size={18} />{total > 0 && <span aria-hidden className="hp-hd-dot" data-testid="bell-count">{total > 9 ? "9+" : total}</span>}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={12} className="w-80 p-0 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto">
+        {admin && (
+          <section aria-label="Alertas comerciais" data-testid="bell-alerts">
+            <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border">
+              <p className="text-sm font-semibold">Alertas comerciais{unread > 0 ? ` (${unread})` : ""}</p>
+              {unread > 0 && <button type="button" className="text-xs underline text-muted-foreground hover:text-foreground" data-testid="bell-mark-all" onClick={() => markRead.mutate(null)}>Marcar todas como lidas</button>}
+            </div>
+            {inbox.isLoading && <p className="px-3 py-3 text-sm text-muted-foreground">Carregando…</p>}
+            {!inbox.isLoading && alerts.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">Nenhum alerta novo.</p>}
+            <ul>{alerts.map((a) => (
+              <li key={a.id} className="border-b border-border">
+                <button type="button" data-testid="bell-alert" data-rule={a.rule} className="block w-full text-left px-3 py-2 hover:bg-muted" onClick={() => { markRead.mutate([a.id]); navigate(alertLink(a)); }}>
+                  <span className="block text-sm font-medium truncate">{a.title}</span>
+                  <span className="block text-xs text-muted-foreground truncate">{[a.entity?.name, a.evidence?.[0]].filter(Boolean).join(" · ")}</span>
+                  <span className={`block text-xs ${a.priority === "alta" ? "text-destructive" : "text-muted-foreground"}`}>{PRIORITY_LABEL[a.priority]}</span>
+                </button>
+              </li>))}
+            </ul>
+            <Link to="/admin/crm/inteligencia?aba=alertas" className="block px-3 py-2 text-sm underline border-b border-border" data-testid="bell-all-alerts">Ver todos os alertas ({inbox.data?.open ?? 0} abertos)</Link>
+          </section>
+        )}
         <p className="px-3 py-2.5 text-sm font-semibold border-b border-border">Precisa da sua atenção</p>
         {loading && <p className="px-3 py-3 text-sm text-muted-foreground">Carregando…</p>}
         {!loading && items.length === 0 && <p className="px-3 py-4 text-sm text-muted-foreground">Nada atrasado sob a sua responsabilidade.</p>}

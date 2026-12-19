@@ -160,8 +160,8 @@ begin
   rep := rep || pg_temp.chk(c0 ->> 'changed' = 'true'
     and (select x -> 'recipients' = jsonb_build_array(u_adm::text) from jsonb_array_elements(public.biz_alert_config_get() -> 'rules') x where x ->> 'rule' = 'melhor_retorno')
     and (select x ->> 'frequency' = 'semanal' from jsonb_array_elements(public.biz_alert_config_get() -> 'rules') x where x ->> 'rule' = 'pico_cac'), 'CFG-09 frequência e destinatários ficam salvos');
-  rep := rep || pg_temp.chk(not (public.biz_alert_config_get() #>> '{delivery,active}')::boolean and public.biz_alert_config_get() #>> '{delivery,note}' ilike '%não está ligado%' and (select count(*) from jsonb_array_elements(public.biz_alert_config_get() -> 'admins')) = 1,
-    'CFG-09 a tela declara que o envio de avisos NÃO está ativo; só o administrador da organização é candidato a destinatário');
+  rep := rep || pg_temp.chk((public.biz_alert_config_get() #>> '{delivery,active}')::boolean and public.biz_alert_config_get() #>> '{delivery,channel}' = 'hub' and not (public.biz_alert_config_get() #>> '{delivery,email_live}')::boolean and public.biz_alert_config_get() #>> '{delivery,note}' ilike '%nenhum e-mail ou WhatsApp é enviado%' and (select count(*) from jsonb_array_elements(public.biz_alert_config_get() -> 'admins')) = 1,
+    'CFG-09 (atualizado na migration 276, mudança intencional) a tela declara aviso dentro do Hub ativo e envio de e-mail/WhatsApp NÃO ativo; só o administrador da organização é candidato a destinatário');
 
   -- ===== CFG-10 histórico
   h := public.biz_alert_config_history();

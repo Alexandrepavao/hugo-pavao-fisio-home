@@ -13,7 +13,7 @@ Central de Inteligência Comercial → **Configurações → Alertas**. Só admi
 | Tempos | horas sem primeira resposta, horas aguardando retorno, mediana da primeira resposta (minutos) |
 | Janela de análise | vazio (período da tela) ou últimos 7/14/30/60/90 dias, por regra |
 | Prioridade | alta/média/baixa; ordena a lista de alertas |
-| Frequência e destinatários | **salvos**, mas o envio de avisos **não existe ainda** (a tela diz isso); nada é enviado |
+| Frequência e destinatários | **valem para as notificações internas do Hub** (sino e Central de notificações, migration 276: ver `notificacoes-dos-alertas.md`); nenhum e-mail ou WhatsApp é enviado |
 | Restaurar padrões | por regra ou todas; fica no histórico |
 
 Os **padrões são os limites originais** (migration 271): sem configuração, o resultado é idêntico ao anterior (regressão N88: 23/23).

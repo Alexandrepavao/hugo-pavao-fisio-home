@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { History, RotateCcw } from "lucide-react";
 import { Badge, Msg, State, errText, inputCls, useMsg } from "@/lib/ui";
+import { useSetAlertEmail } from "@/lib/bizAlertCenter";
 import { useAlertConfig, useAlertHistory, useResetAlertConfig, useSaveAlertConfig, type AlertCfgRule, type AlertParam, type Frequency, type Priority } from "./api";
 import { fmtDateTime } from "./fmt";
 
@@ -69,7 +70,7 @@ const diff = (a: Record<string, unknown> | null, b: Record<string, unknown> | nu
 
 /** Configuração dos alertas (Configurações da Central). Só administradores; por organização; nenhuma opção altera campanhas, orçamentos ou mensagens. */
 const AlertasConfig = () => {
-  const q = useAlertConfig(); const save = useSaveAlertConfig(); const reset = useResetAlertConfig(); const [msg, m] = useMsg(); const d = q.data;
+  const q = useAlertConfig(); const email = useSetAlertEmail(); const save = useSaveAlertConfig(); const reset = useResetAlertConfig(); const [msg, m] = useMsg(); const d = q.data;
   if (q.isLoading || q.error || !d) return <State loading={q.isLoading} error={q.error} />;
   const busy = save.isPending || reset.isPending;
   const onSave = (rule: string, cfg: Record<string, unknown>) => save.mutate({ rule, cfg }, { onSuccess: (r) => m.ok(r.changed ? "Regra salva." : "Nada mudou."), onError: (e) => m.err(errText(e)) });
@@ -80,6 +81,11 @@ const AlertasConfig = () => {
         <button type="button" className="hp-btn hp-btn-secondary inline-flex items-center gap-1.5" disabled={busy || d.rules.every((r) => r.is_default)} onClick={() => onReset(null)}><RotateCcw size={14} aria-hidden />Restaurar todos os padrões</button></div>
       <p className="text-sm text-muted-foreground">{d.note}</p>
       <p className="hp-card p-3 text-sm" role="note"><b>Envio de avisos:</b> {d.delivery.note}</p>
+      <div className="hp-card p-3 text-sm space-y-1" data-testid="biz-alert-email">
+        <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={!!d.delivery.email_enabled} disabled={email.isPending} data-testid="biz-alert-email-toggle"
+          onChange={(e) => email.mutate(e.target.checked, { onSuccess: () => m.ok(e.target.checked ? "E-mails passam a entrar na fila (simulação)." : "Fila de e-mail desligada."), onError: (er) => m.err(errText(er)) })} /> Registrar avisos na fila de e-mail (preparação)</label>
+        <p className="text-muted-foreground">Ligado, cada aviso novo entra numa fila de e-mail <b>sem endereço</b>; o envio real pelo Resend continua desligado e depende de uma etapa de homologação autorizada. Desligado (padrão), os avisos aparecem só no Hub.</p>
+      </div>
       <Msg m={msg} />
       <ul className="space-y-3">{d.rules.map((r) => <Regra key={`${r.rule}-${r.updated_at ?? "padrao"}`} r={r} windows={d.windows} admins={d.admins} busy={busy} onSave={onSave} onReset={onReset} />)}</ul>
       <Historico />

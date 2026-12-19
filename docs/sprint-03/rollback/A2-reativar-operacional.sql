@@ -22,4 +22,11 @@ grant execute on function public.biz_origin_summary(p_days integer) to authentic
 grant execute on function public.biz_records(p_kind text, p_from date, p_to date, p_model text, p_filters jsonb, p_limit integer, p_window integer) to authenticated;
 grant execute on function public.biz_revenue(p_from date, p_to date) to authenticated;
 grant execute on function public.biz_settings_get() to authenticated;
+grant execute on function public.biz_alert_sync(p_force boolean) to authenticated;
+grant execute on function public.biz_alert_inbox(p_limit integer) to authenticated;
+grant execute on function public.biz_alert_occurrences(p_status text, p_rule text, p_limit integer, p_offset integer) to authenticated;
+grant execute on function public.biz_alert_occurrence(p_id uuid) to authenticated;
+grant execute on function public.biz_alert_mark_read(p_ids uuid[]) to authenticated;
+grant execute on function public.biz_alert_resolve(p_occurrence uuid, p_note text) to authenticated;
+grant execute on function public.biz_alert_email_set(p_enabled boolean) to authenticated;
 commit;
